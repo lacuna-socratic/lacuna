@@ -28,7 +28,7 @@ No terminal. Your AI does the setup with you.
 3. **Paste this into the chat:**
    > Set up Lacuna in this folder. Download it from https://github.com/lacuna-socratic/lacuna straight into this folder, not into a subfolder, and don't delete or overwrite anything already here. Then read CLAUDE.md and set me up, one question at a time.
 
-   Rather do it by hand? Click **Code → Download ZIP**, unzip it into your folder, and say **"set me up"**.
+   Rather do it by hand? [Download the ZIP](https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip), unzip it into your folder, and say **"set me up"**.
 4. **Answer its questions.** It checks the folder, checks Python, asks about your exam and the sources you own, builds your Dashboard, and walks you through opening the folder in [Obsidian](https://obsidian.md).
 5. **Study in that same chat or project every time.** Attach your notes, then say **"teach me"**. A chat that isn't attached to the folder can't see your notes or save your answers.
 

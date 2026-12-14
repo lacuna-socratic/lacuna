@@ -50,6 +50,14 @@ export function scrollToSection(id: string) {
 
 export function Navbar({ current }: { current: string }) {
   const [open, setOpen] = useState(false);
+  /* Once the page scrolls, the bar gets a dark frosted backing so text never runs under the logo. */
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   /* On Home, "How It Works" scrolls in place every time, even when #how is already in the address. */
   const onNav = (e: React.MouseEvent, id: string) => {
     setOpen(false);
@@ -61,10 +69,16 @@ export function Navbar({ current }: { current: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <nav className="fixed inset-x-0 top-0 z-50 px-8 py-4 md:px-28" aria-label="Primary">
+    <nav
+      className={cn(
+        "fixed inset-x-0 top-0 z-50 border-b px-6 py-3 transition-[background-color,border-color] duration-200 sm:px-8 md:px-28 md:py-4",
+        scrolled || open ? "border-white/5 bg-black/75 backdrop-blur-md" : "border-transparent"
+      )}
+      aria-label="Primary"
+    >
       <div className="flex items-center justify-between gap-6">
         <div className="flex items-center gap-10">
-          <a href="index.html" className="flex items-center gap-2.5" aria-label="Lacuna home">
+          <a href="index.html" className="-my-2 flex min-h-11 items-center gap-2.5" aria-label="Lacuna home">
             <LogoMark />
             <span className="text-lg font-bold tracking-tight">Lacuna</span>
           </a>
@@ -148,14 +162,14 @@ export function Navbar({ current }: { current: string }) {
 
 export function Footer() {
   return (
-    <footer className="border-t border-border/30 px-8 py-12 md:px-28">
+    <footer className="border-t border-border/30 px-6 sm:px-8 py-12 md:px-28">
       <p className="mb-8 max-w-3xl text-xs leading-relaxed text-muted-foreground/80">
         Lacuna is independent and not affiliated with the NBME, the NBOME, the USMLE, any question bank or review book,
         Anthropic, Jane Street, or Obsidian. Study aid, not medical advice. Never put patient information in your vault.
       </p>
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <p className="text-sm text-muted-foreground">© 2026 Lacuna contributors. Free and open source.</p>
-        <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
+        <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground [&_a]:inline-block [&_a]:py-2.5 md:[&_a]:py-0">
           <li><a className="transition-colors hover:text-foreground" href={LINKS.license}>Code & skills: MIT</a></li>
           <li><a className="transition-colors hover:text-foreground" href={LINKS.licenseContent}>Templates & docs: CC BY 4.0</a></li>
           <li><a className="transition-colors hover:text-foreground" href={LINKS.method}>The method</a></li>
@@ -227,7 +241,7 @@ export function CopyBox({ text, label = "Copy", className = "" }: { text: string
 }
 
 export function Label({ children }: { children: ReactNode }) {
-  return <p className="mb-6 text-xs uppercase tracking-[3px] text-muted-foreground">{children}</p>;
+  return <p className="mb-6 text-xs uppercase tracking-[2px] text-muted-foreground sm:tracking-[3px]">{children}</p>;
 }
 
 export function Serif({ children }: { children: ReactNode }) {
@@ -249,7 +263,7 @@ export function Section({
   return (
     <section
       id={id}
-      className={cn("relative overflow-hidden border-t border-border/30 px-8 py-20 md:px-28 md:py-24", className)}
+      className={cn("relative overflow-hidden border-t border-border/30 px-6 sm:px-8 py-20 md:px-28 md:py-24", className)}
     >
       {glow && (
         <div
@@ -296,7 +310,7 @@ export function CopyLine({ text, prompt = "$", className }: { text: string; prom
 
 export function PageHeader({ label, title, children }: { label: string; title: ReactNode; children?: ReactNode }) {
   return (
-    <header className="px-8 pb-16 pt-40 md:px-28 md:pb-20 md:pt-44">
+    <header className="px-6 sm:px-8 pb-16 pt-40 md:px-28 md:pb-20 md:pt-44">
       <div className="mx-auto max-w-6xl text-center">
         <motion.div {...fadeIn(0)}><Label>{label}</Label></motion.div>
         <motion.h1 {...fadeUp(0)} className="text-5xl font-medium tracking-[-2px] md:text-7xl lg:text-8xl">
