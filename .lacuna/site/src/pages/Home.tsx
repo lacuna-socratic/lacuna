@@ -68,8 +68,8 @@ function Hero() {
     <section className="relative flex min-h-screen min-h-[100dvh] items-center justify-center overflow-hidden px-6 pb-24 pt-28 md:pt-32">
       <LoopVideo {...VIDEOS.hero} className="absolute inset-0 h-full w-full object-cover" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-background to-transparent" />
-      <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center text-center">
-        <motion.h1 {...fadeUp(0)} className="text-5xl font-medium leading-[1.02] tracking-[-2px] md:text-7xl lg:text-8xl">
+      <div className="relative z-10 mx-auto flex w-full min-w-0 max-w-5xl flex-col items-center text-center">
+        <motion.h1 {...fadeUp(0)} className="text-[2.75rem] font-medium leading-[1.04] tracking-[-1.5px] min-[400px]:text-5xl min-[400px]:tracking-[-2px] md:text-7xl lg:text-8xl">
           Find the <Serif>gaps</Serif> in what you know. Close&nbsp;them.
         </motion.h1>
 
@@ -78,15 +78,15 @@ function Hero() {
           spots, teaches only from your notes, and organizes according to your gaps.
         </motion.p>
 
-        <motion.div {...fadeUp(0.14)} className="liquid-glass mt-10 flex w-full max-w-lg items-center gap-2 rounded-full p-2">
-          <p className="min-w-0 flex-1 truncate px-4 text-left text-sm text-muted-foreground">
+        <motion.div {...fadeUp(0.14)} className="liquid-glass mt-10 flex w-full max-w-lg flex-col items-stretch gap-2 rounded-3xl p-2 sm:flex-row sm:items-center sm:rounded-full">
+          <p className="min-w-0 flex-1 px-4 pb-1 pt-2 text-center text-sm text-muted-foreground sm:truncate sm:py-0 sm:text-left">
             Make a folder. Open it in your AI. Say "set me up".
           </p>
           <motion.a
             href="#get"
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.98 }}
-            className="shrink-0 rounded-full bg-foreground px-8 py-3 text-sm font-semibold tracking-wide text-background"
+            className="shrink-0 rounded-full bg-foreground px-8 py-3.5 text-center text-sm font-semibold tracking-wide text-background sm:py-3"
           >
             GET LACUNA
           </motion.a>
@@ -95,7 +95,7 @@ function Hero() {
         <motion.a
           {...fadeIn(0.18)}
           href="install.html"
-          className="mt-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="mt-4 inline-flex min-h-11 items-center gap-1.5 px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           Install guide <ArrowRight className="h-3.5 w-3.5" />
         </motion.a>
@@ -118,7 +118,7 @@ function PartIcon({ Icon }: { Icon: typeof FileText }) {
 
 function Parts() {
   return (
-    <section className="px-8 pb-6 pt-32 md:px-28 md:pb-9 md:pt-40">
+    <section className="px-6 sm:px-8 pb-6 pt-32 md:px-28 md:pb-9 md:pt-40">
       <div className="mx-auto max-w-6xl text-center">
         <motion.h2 {...fadeUp(0)} className="text-5xl font-medium tracking-[-2px] md:text-7xl lg:text-8xl">
           Three parts. One <Serif>loop.</Serif>
@@ -183,7 +183,7 @@ function Mission() {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "end 0.45"] });
   return (
-    <section className="px-8 pb-24 pt-0 md:px-28 md:pb-32">
+    <section className="px-6 sm:px-8 pb-24 pt-0 md:px-28 md:pb-32">
       <div className="mx-auto max-w-5xl">
         <motion.div {...fadeUp(0)} className="mx-auto mb-16 aspect-square w-full max-w-[800px]">
           <LoopVideo {...VIDEOS.mission} className="h-full w-full object-cover" />
@@ -212,7 +212,7 @@ function Mission() {
 function HowItWorks() {
   return (
     <section id="how" className="border-t border-border/30">
-      <div className="relative overflow-hidden px-8 py-28 md:px-28 md:py-36">
+      <div className="relative overflow-hidden px-6 sm:px-8 py-28 md:px-28 md:py-36">
         <LoopVideo {...VIDEOS.solution} className="absolute inset-0 h-full w-full object-cover" />
         {/* Darken behind the heading, then fade into black at the top and bottom edges. */}
         <div className="absolute inset-0 bg-gradient-to-r from-background/80 via-background/45 to-background/10" />
@@ -225,7 +225,7 @@ function HowItWorks() {
           </motion.h2>
         </div>
       </div>
-      <div className="px-8 pb-24 pt-12 md:px-28 md:pb-32">
+      <div className="px-6 sm:px-8 pb-24 pt-12 md:px-28 md:pb-32">
         <div className="mx-auto grid max-w-6xl gap-x-8 gap-y-12 sm:grid-cols-2 md:grid-cols-4">
           {FEATURES.map((f, i) => (
             <motion.div key={f.title} {...fadeUp(stagger(i % 4))}>
@@ -303,7 +303,7 @@ function Boundaries() {
 
 function GetLacuna() {
   return (
-    <section id="get" className="relative overflow-hidden border-t border-border/30 px-8 py-32 md:px-28 md:py-44">
+    <section id="get" className="relative overflow-hidden border-t border-border/30 px-6 sm:px-8 py-32 md:px-28 md:py-44">
       <OnceVideo {...VIDEOS.cta} className="absolute inset-0 z-0 h-full w-full object-cover" />
       <div className="absolute inset-0 z-[1] bg-background/45" />
       <div className="relative z-10 mx-auto flex max-w-2xl flex-col items-center text-center">

@@ -125,7 +125,7 @@ export default function Technicals() {
           help build it.
         </PageHeader>
 
-        <section className="px-8 pb-24 md:px-28 md:pb-32">
+        <section className="px-6 sm:px-8 pb-24 md:px-28 md:pb-32">
           <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-3">
             {LAYERS.map((l, i) => (
               <motion.div key={l.name} {...fadeUp(stagger(i))} className="liquid-glass rounded-2xl p-8">
