@@ -1,0 +1,5 @@
+#!/bin/sh
+# Lacuna pre-commit: block third-party text, patient details and private names before they reach history.
+# Turn on once per clone:  git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+python3 .lacuna/scripts/content_check.py || exit 1

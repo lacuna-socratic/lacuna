@@ -1,0 +1,96 @@
+# The Lacuna method
+
+A *lacuna* is a gap. This method finds the gaps in what you know and closes them, judged by timed, unassisted practice exams and never by how a study session felt.
+
+This file is the one place the method is written down. The vault, the skills and the plain prompts all follow it.
+
+## The three parts
+
+1. **Your notes** (`Sources/`). Markdown you made or own. The tutor teaches only from them and cites the file and line. When something isn't there, it says so.
+2. **Your misses** (`System/misses.csv`). Every wrong answer, one row each, tagged with *why* you missed it.
+3. **Your tutor.** Asks one question at a time, puts your old trap in the answer choices, and logs every answer to `Sessions/`.
+
+A small Python engine (`System/lacuna.py`) reads the misses and the session logs and rebuilds the **Dashboard**: what to study next, what's due for a cold retest, where you're overconfident, and which systems have no evidence yet.
+
+## The loop
+
+```
+practice exam (timed, alone)  ->  misses.csv  ->  Dashboard picks the biggest gap
+        ^                                              |
+        |                                              v
+  later exam confirms it   <-  cold retests on spaced days  <-  tutor drills the decision
+```
+
+## Why you missed it: five error types
+
+| Type | What happened | What fixes it |
+|---|---|---|
+| `knowledge` | You didn't know the fact | Learn it from your notes, then retest cold |
+| `misread` | You misread the stem or took the bait | Slow reading habits: underline the ask, name the age and setting |
+| `wrong-branch` | Right idea, wrong next step | Drill the decision point: "what comes before that?" |
+| `guideline` | You missed a number, cutoff or interval | One-line rule cards, retested cold |
+| `ai-override` | You were right, asked an AI, and switched | Commit to an answer and a reason before you ask anything |
+
+When most misses are `wrong-branch` or `misread`, more content won't help. The Dashboard says so.
+
+## How a topic moves
+
+Each missed topic (a short code like `siadh-workup`) has a status:
+
+| Status | Means |
+|---|---|
+| **Open** | Missed, no cold right answer since |
+| **Retesting** | One cold right answer |
+| **Holding** | Two or more cold right answers, on different days |
+| **Fixed** | Holding, then right again on a practice exam |
+| **Didn't transfer** | You got it right in tutoring, then missed it on a practice exam |
+
+- *Cold* means the tutor asked it without teaching it first in that session.
+- Only one cold right answer counts per day: spacing, not cramming.
+- A wrong answer, a hint, or a guess resets the count.
+- Retests come back 0, 3, 10 and 30 days after each cold right answer.
+
+## How priority is set
+
+Each topic gets a score:
+
+```
+score = sqrt(evidence) x status multiplier x system weight / average system weight
+```
+
+- **Evidence** is the misses on that topic, each fading by half every 180 days, plus a little extra for wrong answers (0.7) and hints or guesses (0.3) in tutoring.
+- **Square root**, so the sixth miss on a topic adds less than the first.
+- **Status multiplier:** Didn't transfer 1.5, Open 1.0, Retesting 0.6, Holding 0.3, Fixed 0.05.
+- **System weight** is the middle of the published exam range for that system. For Step 2 CK these come from the USMLE content outline. Setup lets you change them.
+- Missing the same topic from two different sources adds 25%.
+
+## Guesses and confidence
+
+Every answer can carry `sure` or `unsure`, and a right answer can be logged as `GUESSED`.
+
+- **A guess earns no credit.** `GUESSED` resets the cold count like a hint does.
+- **Overconfident:** topics where you said *sure* and were wrong. These feel known, so they're the easiest to skip. The Dashboard lists them.
+- **How sure you were:** how often *sure* and *unsure* answers were right. If *unsure* is right as often as *sure*, trust yourself more on test day; if *sure* is often wrong, slow down.
+
+## Grounded in your notes
+
+- The tutor searches your notes with `System/find.py` and cites `file:line` for every explanation.
+- If the notes don't cover it, it says "that's not in your notes", teaches from standard knowledge marked as such, and logs `GAP | topic`.
+- The Dashboard's **Notes gaps** lists those topics. Add a note to `Sources/` that covers one, and it clears by itself.
+
+## Untested isn't strong
+
+A system with no misses might be strong, or might never have been tested. The **Untested** section lists systems with fewer than three data points, biggest share of the exam first, so silence isn't mistaken for strength.
+
+## Practice exams
+
+- Take them timed, in one sitting, with nothing looked up. Write how you took it in `exams.csv` under `conditions`.
+- A score taken any other way teaches the system the wrong thing.
+- Never ask an AI for help during a practice exam, graded quiz or real exam.
+
+## What goes in, and what doesn't
+
+- Only material you own: your notes, your own exports, review books you bought. Keep them in your private vault, never in a public repo.
+- Nothing about real patients.
+- The tutor never invents a score, date, cutoff or guideline number. Unknown is "unknown".
+- This is a study aid, not medical advice.

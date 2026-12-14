@@ -1,0 +1,29 @@
+name: Bug
+description: Something in Lacuna doesn't work the way the docs say
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't paste study material, question text, or anything about a patient. Describe the problem instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What you did, and what happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: output
+    attributes:
+      label: Error message
+      description: The PROBLEM lines from `python3 System/lacuna.py check`, if any.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Lacuna version
+      placeholder: "v0.1.0"

@@ -1,0 +1,39 @@
+name: Setup help
+description: Stuck installing or running Lacuna for the first time
+labels: ["setup", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Lacuna. Please don't paste any study material, question text, or anything about a patient.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Computer
+      options: [Mac, Windows, Linux]
+    validations:
+      required: true
+  - type: dropdown
+    id: ai
+    attributes:
+      label: AI tool
+      options: [Claude (Code tab or Claude Code), Claude Cowork project, ChatGPT, Gemini, Another AI]
+  - type: input
+    id: step
+    attributes:
+      label: Which install step stopped you?
+      placeholder: "Connecting the folder to Obsidian"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Copy the exact message you saw, if there was one.
+    validations:
+      required: true
+  - type: input
+    id: minutes
+    attributes:
+      label: Roughly how long had setup taken when you got stuck?
+      placeholder: "10 minutes"

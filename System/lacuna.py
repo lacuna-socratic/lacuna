@@ -1,0 +1,668 @@
+#!/usr/bin/env python3
+"""Lacuna engine. Reads your ledger and tutoring logs, writes the Dashboard. No AI, no internet, no installs.
+
+  python3 System/lacuna.py setup     first-run questions (runs by itself if there is no config yet)
+  python3 System/lacuna.py           rebuild Dashboard.md, Weak Spots/ and System/brief.md
+  python3 System/lacuna.py check     only validate the data
+  python3 System/lacuna.py hello     one-line status, for an AI tool's session-start hook
+
+You edit:       System/misses.csv  System/exams.csv  System/config.json  Sessions/*.md
+It rebuilds:    Dashboard.md  Weak Spots/*.md  System/brief.md   (never hand-edit these)
+"""
+import collections, csv, datetime as dt, json, os, re, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG = ROOT / "System/config.json"
+MISSES = ROOT / "System/misses.csv"
+EXAMS = ROOT / "System/exams.csv"
+MISS_FIELDS = ["id", "date", "subject", "source", "q", "system", "concept", "picked_to_answer", "rule", "error", "error_by", "weight"]
+EXAM_FIELDS = ["date", "subject", "exam", "kind", "score", "conditions"]
+
+GAPS = [0, 3, 10, 30]          # days to the next cold retest after 0, 1, 2, 3+ cold-correct answers in a row
+HALF_LIFE = 180                # a miss counts half as much after this many days
+STATUS_MULT = {"Didn't transfer": 1.5, "Open": 1.0, "Retesting": 0.6, "Holding": 0.3, "Fixed": 0.05}
+ERRORS = {"knowledge": "Didn't know it", "misread": "Misread the stem or took the bait",
+          "wrong-branch": "Right idea, wrong next step", "guideline": "Missed a number, cutoff or interval",
+          "ai-override": "Was right, then switched after asking an AI"}
+KINDS = ("CORRECT", "GUESSED", "HINT", "WRONG", "FORM-OK", "NEW", "GAP")
+LINE = re.compile(r"^\s*[-*]\s*(%s)\s*\|(.*)$" % "|".join(KINDS))
+LOOKS_LIKE = re.compile(r"^\s*[-*]?\s*(%s)\b" % "|".join(KINDS), re.I)
+CONF = {"sure", "unsure"}
+CODE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+def today():
+    v = os.environ.get("LACUNA_TODAY")
+    return dt.date.fromisoformat(v) if v else dt.date.today()
+
+
+def nice(d):
+    """Mon Jan 5, 2027, without platform-specific strftime flags."""
+    return f"{d:%a %b} {d.day}, {d.year}"
+
+
+def short(d):
+    return f"{d:%b} {d.day}, {d.year}"
+
+
+# ---------------------------------------------------------------- first-run setup
+
+# USMLE Step 2 CK content specifications (usmle.org, checked Dec 2026). Ranges in %; "subject to change".
+STEP2_SYSTEMS = {
+    "ethics-safety": ["Ethics, Professionalism and Patient Safety", 10, 15],
+    "renal-repro": ["Renal, Urinary and Reproductive", 7, 13],
+    "cardio": ["Cardiovascular", 6, 12],
+    "msk-skin": ["Musculoskeletal and Skin", 6, 12],
+    "behavioral": ["Behavioral Health", 5, 10],
+    "blood-immune": ["Blood and Immune", 5, 10],
+    "gi": ["Gastrointestinal", 5, 10],
+    "neuro": ["Nervous System and Special Senses", 5, 10],
+    "respiratory": ["Respiratory", 5, 10],
+    "multisystem": ["Multisystem and Infection", 4, 8],
+    "endocrine": ["Endocrine", 3, 7],
+    "pregnancy": ["Pregnancy, Childbirth and Postpartum", 3, 7],
+    "biostats": ["Biostatistics and Epidemiology", 3, 5],
+    "development": ["Human Development and Well Care", 2, 4],
+}
+SHELVES = {"fm": "Family Medicine", "im": "Internal Medicine", "surgery": "Surgery", "peds": "Pediatrics",
+           "obgyn": "OB-GYN", "psych": "Psychiatry", "neurology": "Neurology", "em": "Emergency Medicine"}
+EXAM_CHOICES = [("step2", "Step 2 CK"), ("comlex2", "COMLEX Level 2-CE"), ("shelves", "Clerkship shelf exams only"), ("other", "Something else")]
+SOURCE_CHOICES = ["A question bank", "A high-yield review book or PDF", "A flashcard deck", "Practice exams (self-assessments)",
+                  "Lecture or class notes", "My own notes"]
+AI_CHOICES = [("claude-code", "Claude Code (recommended)"), ("claude-app", "The Claude desktop app"), ("other-ai", "Another AI (ChatGPT, Gemini, ...)"),
+              ("none", "None yet. The Dashboard works, but the tutor needs an AI")]
+
+
+def ask(prompt, options=None, default=None, multi=False):
+    """Plain-terminal question. Options are numbered; multi accepts '1,3'. Returns a number, a list or text."""
+    print()
+    print(prompt)
+    if options:
+        for i, o in enumerate(options, 1):
+            print(f"  {i}. {o}")
+    hint = f"[{default}] " if default not in (None, "") else ""
+    while True:
+        try:
+            raw = input("> " + hint).strip()
+        except EOFError:
+            raw = ""
+        if not raw and default is not None:
+            raw = str(default)
+        if not options:
+            return raw
+        if multi and not raw:
+            return []
+        try:
+            picks = [int(x) for x in re.split(r"[,\s]+", raw) if x]
+            if picks and all(1 <= p <= len(options) for p in picks) and (multi or len(picks) == 1):
+                return picks if multi else picks[0]
+        except ValueError:
+            pass
+        print("  Type " + ("one or more numbers, like 1,3" if multi else "one number") + ".")
+
+
+def parse_date(s):
+    try:
+        return dt.date.fromisoformat((s or "").strip()).isoformat()
+    except ValueError:
+        return None
+
+
+def build_config(a):
+    """Turn setup answers into config.json. Keys of `a`: exam, exam_name, exam_date, goal, shelves,
+    shelf_dates, systems ('blueprint' or 'custom'), custom_systems, sources, ai_tool, ask_confidence."""
+    exam_key = a.get("exam", "step2")
+    exam_name = a.get("exam_name") or dict(EXAM_CHOICES).get(exam_key, "My exam")
+    exams = []
+    if exam_key != "shelves":
+        d = parse_date(a.get("exam_date"))
+        exams.append(dict(key=exam_key, name=exam_name, date=d, approx=d is None, goal=a.get("goal") or None))
+    subjects = []
+    for key in a.get("shelves", []):
+        if key in SHELVES:
+            subjects.append(SHELVES[key])
+            d = parse_date((a.get("shelf_dates") or {}).get(key))
+            exams.append(dict(key=key, name=f"{SHELVES[key]} shelf", date=d, approx=d is None, goal=None))
+    subjects.append("General")
+    if a.get("systems") == "custom" and a.get("custom_systems"):
+        systems = {re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-"): [n.strip(), 1, 1] for n in a["custom_systems"]}
+    else:
+        systems = {k: list(v) for k, v in STEP2_SYSTEMS.items()}
+    return {
+        "version": 1,
+        "created": today().isoformat(),
+        "exams": exams,
+        "subjects": subjects,
+        "systems": systems,
+        "systems_note": "Each system: [name, low %, high %] of the exam. Step 2 CK ranges come from usmle.org; for any other exam, edit them to match its published blueprint.",
+        "sources_owned": a.get("sources", []),
+        "ai_tool": a.get("ai_tool", "claude-code"),
+        "ask_confidence": bool(a.get("ask_confidence", True)),
+        "names": {},
+        "acronyms": ["acs", "aki", "ckd", "copd", "ct", "dka", "dvt", "ecg", "gerd", "hcg", "hcm", "hiv", "ibd", "ivf", "mi", "mri", "mtx", "pe", "siadh", "sle", "ssri", "tia", "uti"],
+    }
+
+
+def interactive_answers():
+    print("Lacuna first-run setup: seven short questions. Press Enter to take the [default].")
+    print("Nothing leaves this computer. Change any answer later in System/config.json, or run setup again.")
+    a = {}
+    i = ask("1. What are you studying for?", [n for _, n in EXAM_CHOICES], 1)
+    a["exam"] = EXAM_CHOICES[i - 1][0]
+    if a["exam"] == "other":
+        a["exam_name"] = ask("   What's it called?") or "My exam"
+    if a["exam"] != "shelves":
+        while True:
+            a["exam_date"] = ask("2. Exam date as YYYY-MM-DD (leave blank if you don't know yet):", default="")
+            if not a["exam_date"] or parse_date(a["exam_date"]):
+                break
+            print("  That isn't a date like 2027-03-15.")
+        a["goal"] = ask("   A goal score, if you have one (or leave blank):", default="")
+    keys = list(SHELVES)
+    picks = ask("3. Which clerkship subjects are you studying now? Pick any, or press Enter to skip.", [SHELVES[k] for k in keys], default="", multi=True)
+    a["shelves"] = [keys[p - 1] for p in picks]
+    if a["shelves"]:
+        raw = ask("   Any shelf dates? Type like  psych 2027-01-20, peds 2027-03-02  (or leave blank):", default="")
+        a["shelf_dates"] = dict(re.findall(r"([a-z-]+)\s+(\d{4}-\d{2}-\d{2})", raw.lower()))
+    s = ask("4. Which body systems should Lacuna track?", ["The Step 2 CK blueprint systems (recommended)", "My own list"], 1)
+    if s == 2:
+        a["systems"] = "custom"
+        a["custom_systems"] = [x.strip() for x in ask("   Type them separated by commas:").split(",") if x.strip()]
+    picks = ask("5. Which of these do you own or have access to? Lacuna only works with material you own.", SOURCE_CHOICES, default="6", multi=True)
+    a["sources"] = [SOURCE_CHOICES[p - 1] for p in picks]
+    i = ask("6. The tutor is an AI that reads this folder. Which one will you use?", [n for _, n in AI_CHOICES], 1)
+    a["ai_tool"] = AI_CHOICES[i - 1][0]
+    i = ask("7. After each answer, should the tutor ask whether you were sure? It catches lucky guesses.", ["Yes (recommended)", "No"], 1)
+    a["ask_confidence"] = i == 1
+    return a
+
+
+def setup(argv):
+    if "--answers" in argv:
+        a = json.loads(Path(argv[argv.index("--answers") + 1]).read_text(encoding="utf8"))
+    elif "--defaults" in argv:
+        a = {}
+    else:
+        if CONFIG.exists():
+            try:
+                if input("\nA setup already exists. Replace it? [y/N] ").strip().lower() != "y":
+                    print("Kept your current setup.")
+                    return 0
+            except EOFError:
+                return 0
+        a = interactive_answers()
+    cfg = build_config(a)
+    CONFIG.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf8")
+    for path, fields in ((MISSES, MISS_FIELDS), (EXAMS, EXAM_FIELDS)):
+        if not path.exists():
+            with open(path, "w", newline="", encoding="utf8") as f:
+                csv.writer(f).writerow(fields)
+    for sub in cfg["subjects"]:
+        (ROOT / "Sources" / sub).mkdir(parents=True, exist_ok=True)
+    build(load_cfg())
+    next_steps = {
+        "claude-code": "start every study session in Claude with this folder open, and say \"teach me\".",
+        "claude-app": "start every study session in the Claude project linked to this folder, and say \"teach me\".",
+        "other-ai": "start every study session in the AI project or chat linked to this folder, and say \"teach me\". If it can't open the folder, paste Tutor/Prompts/tutor.md and System/brief.md instead.",
+        "none": "drop your notes in Inbox/ and open Dashboard.md in Obsidian. To be tutored, set up Claude Code or another AI, then run setup again.",
+    }[cfg["ai_tool"]]
+    print("\nDone. Saved System/config.json and built your Dashboard.")
+    print("Next: " + next_steps)
+    return 0
+
+
+# ---------------------------------------------------------------- reading the data
+
+def load_cfg():
+    if not CONFIG.exists():
+        return None
+    return json.loads(CONFIG.read_text(encoding="utf8"))
+
+
+def clean_line(line):
+    """Undo what copy-paste and Google Docs do to a log: escapes, fancy bullets, a missing dash."""
+    line = re.sub(r"\\+([-|#*_=>.+!()\[\]~])", r"\1", line).strip().lstrip("\ufeff")
+    line = re.sub(r"^[•●–—]\s*", "- ", line)
+    return re.sub(r"^(%s)\s*\|" % "|".join(KINDS), r"- \1 |", line)
+
+
+def parse_result(line, systems):
+    """One log line -> (kind, fields), (None, problem text), or None if it isn't a result line."""
+    m = LINE.match(clean_line(line))
+    if not m:
+        return (None, "can't read this line") if LOOKS_LIKE.match(line.strip()) else None
+    kind, parts = m.group(1), [x.strip() for x in m.group(2).split("|")]
+    conf = parts.pop().lower() if len(parts) > 1 and parts[-1].lower() in CONF else ""
+    if kind == "GAP":
+        return (kind, dict(topic=" | ".join(parts))) if parts and parts[0] else (None, "GAP needs a topic: GAP | what your notes didn't cover")
+    if kind == "NEW":
+        if len(parts) != 6:
+            return None, "NEW needs: subject | system | code | picked → answer | rule | error type"
+        subject, system, code, swap, rule, err = parts
+        if system not in systems:
+            return None, f"unknown system '{system}' (use one of: {', '.join(systems)})"
+        if not CODE.match(code):
+            return None, f"code '{code}' must be lowercase-with-dashes"
+        if err not in ERRORS:
+            return None, f"error type '{err}' must be one of: {', '.join(ERRORS)}"
+        return kind, dict(subject=subject, system=system, concept=code, picked_to_answer=swap, rule=rule, error=err, conf=conf)
+    if not parts or not CODE.match(parts[0]):
+        return None, f"{kind} needs a topic code: {kind} | code | note"
+    return kind, dict(concept=parts[0], note=" | ".join(parts[1:]), conf=conf)
+
+
+def load(cfg):
+    errors, results, sessions, gaps = [], [], [], []
+    systems = cfg["systems"]
+    misses = []
+    if MISSES.exists():
+        with open(MISSES, newline="", encoding="utf8") as f:
+            misses = list(csv.DictReader(f))
+    seen = set()
+    for r in misses:
+        for k in MISS_FIELDS:
+            r[k] = (r.get(k) or "").strip()
+        if r["id"] in seen:
+            errors.append(f"misses.csv: duplicate id {r['id']}")
+        seen.add(r["id"])
+        if r["system"] not in systems:
+            errors.append(f"misses.csv: {r['id']} has unknown system '{r['system']}'")
+        if r["error"] and r["error"] not in ERRORS:
+            errors.append(f"misses.csv: {r['id']} has unknown error type '{r['error']}'")
+        try:
+            r["d"], r["w"] = dt.date.fromisoformat(r["date"]), float(r["weight"] or 1)
+        except ValueError:
+            errors.append(f"misses.csv: {r['id']} has a bad date or weight")
+            r["d"], r["w"] = today(), 0.0
+        r["conf"], r["from"] = "", "form"
+    misses = [r for r in misses if r["system"] in systems]
+    known = {r["concept"] for r in misses}
+    parsed = []
+    for p in sorted((ROOT / "Sessions").glob("*.md")):
+        if p.name.startswith("_"):
+            continue
+        m = re.match(r"(\d{4}-\d{2}-\d{2})", p.name)
+        day = parse_date(m.group(1)) if m else None
+        if not day:
+            errors.append(f"Sessions/{p.name}: the name must start with YYYY-MM-DD")
+            continue
+        parsed.append((p, dt.date.fromisoformat(day), p.read_text(encoding="utf8").splitlines()))
+    for p, day, lines in parsed:                      # NEW lines first, so any log can use their codes
+        for n, line in enumerate(lines, 1):
+            r = parse_result(line, systems)
+            if r and r[0] == "NEW":
+                f = r[1]
+                row = dict(id=f"{p.stem}-{n}", date=day.isoformat(), d=day, subject=f["subject"], source=f"Tutoring {day}", q="",
+                           system=f["system"], concept=f["concept"], picked_to_answer=f["picked_to_answer"], rule=f["rule"],
+                           error=f["error"], error_by="tutor", weight="0.7", w=0.7, conf=f["conf"])
+                row["from"] = "tutor"
+                misses.append(row)
+                known.add(f["concept"])
+    for p, day, lines in parsed:
+        count = collections.Counter()
+        for n, line in enumerate(lines, 1):
+            r = parse_result(line, systems)
+            if r is None:
+                continue
+            kind, f = r
+            if kind is None:
+                errors.append(f"Sessions/{p.name} line {n}: {f}: '{line.strip()[:70]}'")
+                continue
+            count[kind] += 1
+            if kind == "GAP":
+                gaps.append(dict(d=day, topic=f["topic"], file=p.stem))
+            elif kind != "NEW":
+                if f["concept"] not in known:
+                    errors.append(f"Sessions/{p.name} line {n}: '{f['concept']}' isn't a topic yet (use NEW to add it)")
+                else:
+                    results.append(dict(d=day, kind=kind, concept=f["concept"], conf=f["conf"]))
+        if not count:
+            errors.append(f"Sessions/{p.name}: no results found in this log")
+        sessions.append((p, day, count))
+    exams = []
+    if EXAMS.exists():
+        with open(EXAMS, newline="", encoding="utf8") as f:
+            for r in csv.DictReader(f):
+                try:
+                    exams.append(dict(r, d=dt.date.fromisoformat(r["date"].strip()), s=float(r["score"])))
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    errors.append(f"exams.csv: can't read the row for '{r.get('exam', '?')}' (date YYYY-MM-DD, score a number)")
+    return misses, results, sessions, gaps, exams, errors
+
+
+# ---------------------------------------------------------------- the model
+
+def title(slug, cfg):
+    if slug in cfg.get("names", {}):
+        return cfg["names"][slug]
+    words = [w.upper() if w in cfg.get("acronyms", []) else w for w in slug.split("-")]
+    return (words[0] if words[0].isupper() else words[0].capitalize()) + "".join(" " + w for w in words[1:])
+
+
+def weight(cfg, system):
+    s = cfg["systems"].get(system, ["", 1, 1])
+    return (float(s[1]) + float(s[2])) / 2
+
+
+def concepts(cfg, misses, results):
+    by, res = collections.defaultdict(list), collections.defaultdict(list)
+    for r in misses:
+        by[r["concept"]].append(r)
+    for r in results:
+        res[r["concept"]].append(r)
+    mean_w = sum(weight(cfg, k) for k in cfg["systems"]) / max(1, len(cfg["systems"]))
+    out = []
+    for slug, rows in by.items():
+        ev = sorted([(r["d"], 0, "MISS", r["from"], r["conf"]) for r in rows] + [(r["d"], 1, r["kind"], "", r["conf"]) for r in res[slug]])
+        streak, last_day, moved, formok, extra, sure_wrong = 0, None, False, False, 0.0, []
+        for day, _, kind, src, conf in ev:
+            if kind == "MISS":
+                moved = moved or (src == "form" and streak >= 1)
+                streak, formok, last_day = 0, False, None
+                if conf == "sure":
+                    sure_wrong.append(day)
+            elif kind in ("WRONG", "HINT", "GUESSED"):     # a lucky guess earns no credit: it isn't knowing
+                streak, formok, last_day = 0, False, None
+                extra += 0.7 if kind == "WRONG" else 0.3
+                if kind == "WRONG" and conf == "sure":
+                    sure_wrong.append(day)
+            elif kind == "CORRECT" and day != last_day:     # one credit per day: spaced, not crammed
+                streak, last_day = streak + 1, day
+                moved = moved and streak < 2
+            elif kind == "FORM-OK":                         # right on a form: counts as a cold answer too
+                formok = streak >= 2
+                streak, last_day = streak + 1, day
+        status = "Didn't transfer" if moved else "Fixed" if formok else ["Open", "Retesting", "Holding"][min(streak, 2)]
+        system = collections.Counter(r["system"] for r in rows).most_common(1)[0][0]
+        evidence = sum(r["w"] * 0.5 ** (max(0, (today() - r["d"]).days) / HALF_LIFE) for r in rows) + extra
+        srcs = {r["source"] for r in rows}
+        base = evidence ** 0.5 * STATUS_MULT[status] * (1.25 if len(srcs) > 1 else 1)   # sqrt: the 6th miss adds less than the 1st
+        out.append(dict(slug=slug, name=title(slug, cfg), base=base, score=base * weight(cfg, system) / mean_w, system=system, status=status,
+                        streak=streak, due=ev[-1][0] + dt.timedelta(days=GAPS[min(streak, 3)]), sources=srcs, sure_wrong=sure_wrong,
+                        rows=sorted(rows, key=lambda r: r["d"], reverse=True), subjects={r["subject"] for r in rows}))
+    return sorted(out, key=lambda c: -c["score"])
+
+
+def pick(c):
+    r = max(c["rows"], key=lambda r: (r["w"], r["d"]))
+    swap = r["picked_to_answer"]
+    return r["rule"], "" if swap.startswith("?") else swap
+
+
+def calibration(results, misses):
+    t = collections.Counter()
+    for r in results:
+        if r["kind"] == "GUESSED":
+            t["guessed"] += 1
+        elif r["conf"] and r["kind"] in ("CORRECT", "WRONG"):
+            t[(r["conf"], r["kind"] == "CORRECT")] += 1
+    for r in misses:
+        if r["from"] == "tutor" and r["conf"]:
+            t[(r["conf"], False)] += 1
+    return t
+
+
+def untested(cfg, misses, results, cs):
+    """Systems with fewer than 3 data points, biggest share of the exam first. Silence isn't strength."""
+    sys_of = {c["slug"]: c["system"] for c in cs}
+    n = collections.Counter(r["system"] for r in misses)
+    for r in results:
+        if r["concept"] in sys_of:
+            n[sys_of[r["concept"]]] += 1
+    rows = [(weight(cfg, k), k, v[0], n[k]) for k, v in cfg["systems"].items() if n[k] < 3]
+    return sorted(rows, key=lambda x: (x[3], -x[0]))
+
+
+def open_gaps(gaps):
+    """Notes gaps the tutor logged that Sources/ still doesn't cover."""
+    sys.path.insert(0, str(ROOT / "System"))
+    try:
+        import find
+    except ImportError:
+        return gaps
+    out, seen = [], set()
+    for g in sorted(gaps, key=lambda g: g["d"], reverse=True):
+        key = g["topic"].lower()
+        if key not in seen:
+            seen.add(key)
+            if not find.covered(g["topic"]):
+                out.append(g)
+    return out
+
+
+# ---------------------------------------------------------------- writing the pages
+
+def cell(s):
+    return str(s).replace("|", "/").replace("\n", " ")
+
+
+def link(c, cfg, table=True):
+    return f"[[Weak Spots/{cfg['systems'][c['system']][0]}#{c['name']}{chr(92) if table else ''}|{c['name']}]]"
+
+
+def targets(cs, cfg):
+    o = ["| Target | What to lock in | Your trap | Evidence |", "|---|---|---|---|"]
+    for c in cs:
+        rule, swap = pick(c)
+        n = len(c["rows"])
+        o.append(f"| **{link(c, cfg)}** | {cell(rule)} | {cell(swap)} | {n} miss{'es' if n != 1 else ''}, {c['status'].lower()} |")
+    return o
+
+
+def next_exam(cfg):
+    dated = sorted([e for e in cfg["exams"] if e.get("date")], key=lambda e: e["date"])
+    ahead = [e for e in dated if dt.date.fromisoformat(e["date"]) >= today()]
+    return ahead, (ahead[0] if ahead else None)
+
+
+def countdown(ahead):
+    if not ahead:
+        return ["*No exam date set yet. Add one in `System/config.json`.*", ""]
+    return ["| " + " | ".join(f"**{e['name']}**" for e in ahead) + " |", "|" + "---|" * len(ahead),
+            "| " + " | ".join(f"{(dt.date.fromisoformat(e['date']) - today()).days} days<br>{short(dt.date.fromisoformat(e['date']))}" for e in ahead) + " |", ""]
+
+
+def gaps_section(gaps):
+    og = open_gaps(gaps)
+    if not og:
+        return []
+    L = ["## Notes gaps", "", "The tutor looked for these in your notes and found nothing. Add a note to `Sources/` and they clear by themselves.", ""]
+    return L + [f"- {cell(g['topic'])} (asked {short(g['d'])})" for g in og[:10]] + [""]
+
+
+def empty_dashboard(cfg, attention, gaps):
+    ahead, _ = next_exam(cfg)
+    L = ["---", "cssclasses: [dashboard]", "---", "# Lacuna", "", f"*Updated {nice(today())}. This page rebuilds itself; don't edit it.*", ""]
+    L += countdown(ahead) + attention
+    L += ["## No data yet. Start here", "",
+          "1. **Drop your own notes in `Inbox/`.** They become searchable notes in `Sources/`.",
+          "2. **Take a practice exam, timed and alone.** Drop the results in `Inbox/` and say \"sync\" to your AI.",
+          "3. **Say \"teach me\".** Every answer is logged, and this page fills in with your real gaps.", "",
+          "Until then, every system below is untested: Lacuna can't yet tell a strong one from an unseen one.", "",
+          "| System | Share of the exam |", "|---|---|"]
+    L += [f"| {v[0]} | {v[1]}-{v[2]}% |" for v in sorted(cfg["systems"].values(), key=lambda v: -(float(v[1]) + float(v[2])))]
+    L += [""] + gaps_section(gaps)
+    L += ["---", "[[Start Here]] · [[Tutor/Rules|Rules]] · [[Tutor/Error Types|Error types]]"]
+    return L
+
+
+def build(cfg):
+    misses, results, sessions, gaps, exams, errors = load(cfg)
+    cs = concepts(cfg, misses, results)
+    ahead, nxt = next_exam(cfg)
+    inbox = sorted(p.name for p in (ROOT / "Inbox").iterdir() if not p.name.startswith((".", "_"))) if (ROOT / "Inbox").exists() else []
+    qp, tp = ROOT / "System/review-queue.md", ROOT / "System/tidy-report.md"
+    queue = [x[2:].strip() for x in qp.read_text(encoding="utf8").splitlines() if x.startswith("- ")] if qp.exists() else []
+    tidy_n = sum(x.startswith("- ") for x in tp.read_text(encoding="utf8").splitlines()) if tp.exists() else 0
+    attention = []
+    if inbox or queue or errors or tidy_n:
+        attention = ["> [!warning] Needs attention"] + [f"> - Waiting in Inbox: {n}" for n in inbox] + [f"> - Filed but not logged yet: {n} (say \"sync\")" for n in queue]
+        attention += [f"> - {e}" for e in errors] + ([f"> - [[System/tidy-report|{tidy_n} housekeeping item(s)]]: say \"tidy\""] if tidy_n else []) + [""]
+
+    ws = ROOT / "Weak Spots"
+    ws.mkdir(exist_ok=True)
+    for p in ws.glob("*.md"):
+        p.unlink()
+
+    if not cs:
+        (ROOT / "Dashboard.md").write_text("\n".join(empty_dashboard(cfg, attention, gaps)) + "\n", encoding="utf8")
+        write_brief(cfg, nxt, [], [])
+        return misses, cs, sessions, errors
+
+    live = [c for c in cs if c["status"] != "Fixed"]
+    due = sorted([c for c in live if c["due"] <= today()], key=lambda c: (c["due"], -c["score"]))
+    L = ["---", "cssclasses: [dashboard]", "---", "# Lacuna", "", f"*Updated {nice(today())}. This page rebuilds itself; don't edit it.*", ""]
+    L += countdown(ahead) + attention
+    L += ["## Do this next" + (f": {nxt['name']}" if nxt else ""), "", "Your biggest gaps, weighted by how much of the exam they cover.", ""] + targets(live[:8], cfg) + [""]
+    L += ["## Retest cold today", ""]
+    L += ([f"- **{link(c, cfg, False)}**: {c['status'].lower()}, {c['streak']} cold in a row" for c in due[:6]]
+          or ["Nothing due. Retests come back 3, 10 and 30 days after each cold right answer."]) + [""]
+
+    sure = [c for c in live if c["sure_wrong"]]
+    if sure:
+        L += ["## Overconfident", "", "You said you were sure, and you were wrong. These feel known, so they're the easiest to skip.", ""]
+        L += [f"- **{link(c, cfg, False)}**: sure and wrong {len(c['sure_wrong'])}x, last on {short(max(c['sure_wrong']))}"
+              for c in sorted(sure, key=lambda c: -len(c["sure_wrong"]))[:8]] + [""]
+
+    un = untested(cfg, misses, results, cs)
+    if un:
+        L += ["## Untested", "", "Little or no evidence yet, biggest share of the exam first. No misses here doesn't mean you know it.", "",
+              "| System | Share of the exam | Data points |", "|---|---|---|"]
+        L += [f"| {name} | {cfg['systems'][k][1]}-{cfg['systems'][k][2]}% | {n} |" for w, k, name, n in un] + [""]
+
+    L += ["## By system", "", "| System | Share of the exam | Misses | Still open | Priority |", "|---|---|---|---|---|"]
+    agg = []
+    for k, v in cfg["systems"].items():
+        g = [c for c in cs if c["system"] == k]
+        if g:
+            agg.append((sum(c["score"] for c in g), v[0], f"{v[1]}-{v[2]}%", sum(len(c["rows"]) for c in g),
+                        sum(c["status"] in ("Open", "Didn't transfer") for c in g), len(g)))
+    top = max(a[0] for a in agg) or 1
+    for s, name, share, n, op, tot in sorted(agg, reverse=True):
+        L.append(f"| [[Weak Spots/{name}\\|{name}]] | {share} | {n} | {op} of {tot} | {'█' * max(1, round(10 * s / top))} |")
+    L += [""]
+
+    err = collections.Counter(r["error"] for r in misses if r["error"])
+    if err:
+        tot = sum(err.values())
+        L += ["## How you lose points", "", "| Why | Misses | Share |", "|---|---|---|"]
+        L += [f"| {ERRORS.get(k, k)} | {v} | {100 * v / tot:.0f}% |" for k, v in err.most_common()] + [""]
+        if err.get("wrong-branch", 0) + err.get("misread", 0) > err.get("knowledge", 0):
+            L += ["More of your misses are reasoning than missing facts. More content won't fix that; drilling the decision will.", ""]
+
+    cal = calibration(results, misses)
+    if sum(cal.values()):
+        def rate(conf):
+            r, w = cal[(conf, True)], cal[(conf, False)]
+            return f"{r} of {r + w} right ({100 * r / (r + w):.0f}%)" if r + w else "no answers yet"
+        L += ["## How sure you were", "", f"- **Sure:** {rate('sure')}", f"- **Unsure:** {rate('unsure')}",
+              f"- **Guessed and got it right:** {cal['guessed']}. A guess earns no retest credit until you get it right cold.", ""]
+
+    if exams:
+        L += ["## Practice and real scores", "", "| Date | Exam | Kind | Score | Conditions |", "|---|---|---|---|---|"]
+        L += [f"| {short(e['d'])} | {cell(e['exam'])} | {e['kind']} | {e['s']:g} | {cell(e.get('conditions') or '')} |"
+              for e in sorted(exams, key=lambda e: e["d"], reverse=True)[:10]]
+        drops = []
+        for e in [x for x in exams if x["kind"] == "real"]:
+            forms = [x["s"] for x in exams if x["kind"] == "form" and x["subject"] == e["subject"] and x["d"] <= e["d"]]
+            if forms:
+                drops.append(sum(forms) / len(forms) - e["s"])
+        if drops:
+            L += ["", f"Your real exams have come in **{sum(drops) / len(drops):.0f} points below** your practice average. Only timed, unassisted, never-seen forms predict anything."]
+        L += [""]
+
+    L += gaps_section(gaps)
+
+    L += ["## Recent sessions", ""]
+    L += [f"- [[Sessions/{p.stem}|{p.stem}]]: " + ", ".join(f"{v} {k.lower()}" for k, v in n.items())
+          for p, d, n in sorted(sessions, key=lambda x: x[1], reverse=True)[:5]] or ["None yet. Say \"teach me\" to start one."]
+    log = ROOT / "Tutor/Coach Log.md"
+    if log.exists():
+        m = re.search(r"^## (.+?)\n(.*?)(?=^## |\Z)", log.read_text(encoding="utf8"), re.S | re.M)
+        if m:
+            L += ["", f"> [!tip] Latest weekly review: {m.group(1).strip()}"] + ["> " + x for x in m.group(2).strip().splitlines()]
+    L += ["", "---", "[[Start Here]] · [[Tutor/Plan|Plan]] · [[Tutor/Rules|Rules]] · [[Tutor/Playbook|Playbook]] · [[Tutor/Error Types|Error types]]"]
+    (ROOT / "Dashboard.md").write_text("\n".join(L) + "\n", encoding="utf8")
+
+    for k, v in cfg["systems"].items():
+        g = [c for c in cs if c["system"] == k]
+        if not g:
+            continue
+        o = [f"# {v[0]}", "", f"*About {v[1]}-{v[2]}% of the exam. Most important first. This page rebuilds itself.*", ""]
+        for c in g:
+            o += [f"## {c['name']}", "", f"**{c['status']}** · {', '.join(sorted(c['subjects']))} · code `{c['slug']}` · next cold retest {short(c['due'])}", "",
+                  f"> {pick(c)[0]}", "", "| You picked → answer | Rule | Why missed | From |", "|---|---|---|---|"]
+            o += [f"| {cell(r['picked_to_answer'])} | {cell(r['rule'])} | {r['error'] or '?'} | {cell(r['source'])}{' Q' + r['q'] if r['q'] else ''} |" for r in c["rows"]] + [""]
+        (ws / f"{v[0]}.md").write_text("\n".join(o), encoding="utf8")
+    write_brief(cfg, nxt, live, due)
+    return misses, cs, sessions, errors
+
+
+def write_brief(cfg, nxt, live, due):
+    """Plain-text brief any AI tool can read: what to retest, what to drill, and the codes to log with."""
+    b = [f"Lacuna brief, {today().isoformat()}", ""]
+    b.append(f"NEXT EXAM: {nxt['name']}, {nxt['date']}, {(dt.date.fromisoformat(nxt['date']) - today()).days} days." if nxt else "NEXT EXAM: no date set (edit System/config.json).")
+    b += ["", "RETEST COLD FIRST (2 or 3 per session, no warning, trap in the choices)"]
+    b += [f"- [{c['slug']}] {pick(c)[0]}" for c in due[:8]] or ["- Nothing due."]
+    b += ["", "DRILL THESE (most important first). Log with the code in [brackets]."]
+    for i, c in enumerate(live[:12], 1):
+        rule, swap = pick(c)
+        b.append(f"{i}. [{c['slug']}] {rule}" + (f" TRAP: {swap.split('→')[0].strip()}." if "→" in swap else ""))
+    if not live:
+        b.append("No data yet. Ask what they want to study, or start with the biggest system on the blueprint.")
+    b += ["", "SYSTEM CODES for new topics: " + ", ".join(cfg["systems"]),
+          "ERROR TYPES: " + ", ".join(ERRORS),
+          "ASK HOW SURE THEY WERE after each answer: " + ("yes" if cfg.get("ask_confidence", True) else "no"),
+          "", "Log format and tutoring rules: Tutor/Rules.md and Sessions/_template.md."]
+    (ROOT / "System/brief.md").write_text("\n".join(b) + "\n", encoding="utf8")
+
+
+# ---------------------------------------------------------------- entry points
+
+def hello(cfg):
+    """Printed into an AI session when it opens in this vault. Kept short: it costs tokens every time."""
+    if (ROOT / ".lacuna/dev-mode").exists():
+        print("Lacuna source repo (developer copy). Follow .lacuna/CLAUDE.md. Don't run student setup or tutoring here unless asked.")
+        return 0
+    if cfg is None:
+        print("Lacuna is not set up yet. Before anything else, run the first-run setup with the user in this chat: follow the lacuna-setup skill (.claude/skills/lacuna-setup/SKILL.md).")
+        return 0
+    notes = []
+    inbox = [p for p in (ROOT / "Inbox").iterdir() if not p.name.startswith((".", "_"))] if (ROOT / "Inbox").exists() else []
+    if inbox:
+        notes.append(f"{len(inbox)} file(s) waiting in Inbox (run python3 System/ingest.py)")
+    tp = ROOT / "System/tidy-report.md"
+    if tp.exists() and any(x.startswith("- ") for x in tp.read_text(encoding="utf8").splitlines()):
+        notes.append("housekeeping items in System/tidy-report.md (lacuna-tidy, after the user's request, never mid-tutoring)")
+    if notes:
+        print("Lacuna: " + "; ".join(notes) + ".")
+    return 0
+
+
+def main(argv):
+    if argv[:1] == ["setup"]:
+        return setup(argv[1:])
+    cfg = load_cfg()
+    if argv[:1] == ["hello"]:
+        return hello(cfg)
+    if cfg is None:
+        if sys.stdin.isatty():
+            print("No setup found, so let's do that first.")
+            return setup([])
+        print("PROBLEM: Lacuna isn't set up yet. Run: python3 System/lacuna.py setup")
+        return 1
+    if argv[:1] == ["check"]:
+        errors = load(cfg)[-1]
+        print(f"Checked. {len(errors)} problem(s).")
+    else:
+        misses, cs, ss, errors = build(cfg)
+        _, nxt = next_exam(cfg)
+        print(f"Built: {len(misses)} misses, {len(cs)} topics, {len(ss)} sessions." + (f" Next exam: {nxt['name']} {nxt['date']}." if nxt else ""))
+    for e in errors:
+        print("PROBLEM:", e)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

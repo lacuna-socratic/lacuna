@@ -1,0 +1,50 @@
+# This folder is both the Lacuna repo and a student's vault.
+# Everything a student adds stays out of git, so updates never touch it
+# and a contributor can't commit their own notes by accident.
+
+# Your originals stay on this computer only
+Library/*
+!Library/_About Library.md
+
+# Your notes, misses, scores, settings and logs
+Sources/*
+!Sources/.gitkeep
+Inbox/*
+!Inbox/_What to drop here.md
+Sessions/*
+!Sessions/_template.md
+Weak Spots/*
+!Weak Spots/.gitkeep
+Archive/*
+!Archive/.gitkeep
+System/config.json
+System/misses.csv
+System/exams.csv
+System/brief.md
+System/tidy-report.md
+System/.answers.json
+
+# Obsidian's per-device state
+.obsidian/workspace*.json
+.obsidian/cache
+
+# A contributor's own files (see .github/CONTRIBUTING.md)
+.lacuna/dev-mode
+.lacuna/private-words.txt
+
+# The website's build output
+.lacuna/site/dist/
+
+# Dev-only design skill (installed with `npx skills add emilkowalski/skills --skill apple-design`)
+.claude/skills/apple-design/
+skills-lock.json
+landing-variants/
+.claude/settings.local.json
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+node_modules/
+*.tsbuildinfo

@@ -1,0 +1,10 @@
+id,date,subject,source,q,system,concept,picked_to_answer,rule,error,error_by,weight
+demo-pe1-q4,2026-11-20,Internal Medicine,Practice exam 1 (demo),4,renal-repro,siadh-workup,SIADH → check TSH and cortisol first,Euvolemic low sodium with concentrated urine: exclude hypothyroidism and adrenal insufficiency before calling it SIADH,wrong-branch,student,1.0
+demo-pe1-q11,2026-11-20,Internal Medicine,Practice exam 1 (demo),11,renal-repro,siadh-normal-saline,normal saline → fluid restriction,SIADH with mild symptoms: restrict fluid; saline can lower sodium further,wrong-branch,student,1.0
+demo-pe1-q17,2026-11-20,Internal Medicine,Practice exam 1 (demo),17,renal-repro,sodium-correction-rate,correct to normal → limited rise per 24 h,Chronic low sodium: cap the daily rise to avoid osmotic demyelination,guideline,student,1.0
+demo-pe1-q23,2026-11-20,Internal Medicine,Practice exam 1 (demo),23,cardio,syncope-head-ct,head CT → ECG,Syncope without head injury or focal signs: ECG and orthostatics; no head CT,misread,student,1.0
+demo-pe1-q30,2026-11-20,Internal Medicine,Practice exam 1 (demo),30,cardio,hcm-preload,nitrate → beta blocker,HCM: anything that lowers preload worsens the obstruction,knowledge,student,1.0
+demo-pe1-q38,2026-11-20,OB-GYN,Practice exam 1 (demo),38,pregnancy,ectopic-unstable,transvaginal ultrasound → surgery,Positive pregnancy test and unstable: resuscitate and operate; no imaging first,wrong-branch,student,1.0
+demo-pe2-q9,2026-12-06,OB-GYN,Practice exam 2 (demo),9,pregnancy,ectopic-mtx-contraindications,methotrexate → laparoscopy,Breastfeeding is a contraindication to methotrexate for ectopic,guideline,student,1.0
+demo-pe2-q15,2026-12-06,Internal Medicine,Practice exam 2 (demo),15,renal-repro,siadh-workup,SIADH → check TSH and cortisol first,Same trap as exam 1: exclude thyroid and adrenal causes first,wrong-branch,student,1.0
+demo-pe2-q27,2026-12-06,Internal Medicine,Practice exam 2 (demo),27,cardio,orthostatic-meds,tilt table → stop the new antihypertensive,Faint on standing in an older patient: review the medication list first,ai-override,student,1.0

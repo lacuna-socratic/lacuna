@@ -1,0 +1,54 @@
+name: content-check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # The oldest Python Lacuna supports. Hosted runners no longer ship 3.9, so use the official image.
+  oldest-python:
+    runs-on: ubuntu-latest
+    container: python:3.9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Block third-party text, patient details and private names
+        run: python3 .lacuna/scripts/content_check.py --all
+      - name: Engine tests
+        run: python3 -m unittest discover -s .lacuna/tests -v
+
+  newest-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - name: Engine tests
+        run: python3 -m unittest discover -s .lacuna/tests -v
+
+  # The website: it must build, and it must not load anything from another server.
+  site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .lacuna/site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: .lacuna/site/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+      - name: No media or scripts from other servers
+        run: |
+          if grep -rEho "https?://[^\"' )]+\.(mp4|m3u8|webm|js|css|woff2?)" dist; then
+            echo "The built site loads a file from another server. Serve it from public/ instead."; exit 1
+          fi
+          test -f dist/_headers

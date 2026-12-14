@@ -1,0 +1,46 @@
+# Lacuna — public repo
+
+## What this is
+Free, open-source scaffold for an AI-tutored Obsidian vault for
+Step 2 CK / COMLEX Level 2 and clerkship shelf prep. Ships the METHOD
+(structure, templates, engine, skills, prompts, error taxonomy), never content.
+
+## Hard rules
+- Never add third-party question-bank, review-book, flashcard-deck or
+  practice-exam text: no question stems, explanations, answer keys or card exports.
+- Never add patient information or rotation case details.
+- Never reference or read any private vault.
+- Sample notes are written fresh from public guidelines.
+- No claims of score improvement anywhere.
+- Run `python3 .lacuna/scripts/content_check.py` before every commit (the pre-commit
+  hook does this; enable it with `git config core.hooksPath .githooks`).
+
+## Licenses
+MIT for code and skills (`LICENSE`); CC BY 4.0 for templates and docs (`LICENSE-CONTENT`).
+
+## Architecture
+The repo's top level IS the student's vault: they download Lacuna into a folder, open it in their AI, and setup runs in chat. So the root `CLAUDE.md` and `AGENTS.md` are the tutor's instructions, not these. This file is for contributors; `.lacuna/dev-mode` (untracked, `touch` it once per clone) tells the AI and the session hook this copy is for development.
+- Top level — the Obsidian vault: `Start Here.md`, `Dashboard.md`, `Sources/`, `Inbox/`, `Sessions/`, `Tutor/`, `Weak Spots/`, `Library/`, `Archive/`, `.obsidian/`. Student data in them is gitignored.
+- `System/` — the engine (Python 3.9+, stdlib only).
+- `.claude/skills/` — Claude skills (SKILL.md folders); `lacuna-setup` is the whole first run.
+- `Tutor/Prompts/` — the same method as plain prompts for any other AI tool.
+- `.lacuna/samples/` — three topic notes and a small demo ledger, written from scratch.
+- `.lacuna/scripts/content_check.py` — the content check.
+- `.lacuna/site/` — the website (React + Vite). CI builds it; Cloudflare Pages builds and hosts it (root `.lacuna/site`, `npm ci && npm run build`, output `dist`). Videos are local only; `public/_headers` sets the security headers. `.gitattributes` keeps it out of the ZIP download.
+- `.lacuna/docs/METHOD.md` — the single source for the method.
+- `.lacuna/private-words.txt` (untracked) — your own name, school or private project names for the content check to block. Never commit it.
+- `.lacuna/tests/` — `python3 -m unittest discover -s .lacuna/tests`.
+- Nothing may store the vault's full path (a test checks), so students can move the folder.
+
+## Error taxonomy (core concept)
+knowledge | misread | wrong-branch | guideline | ai-override
+
+## Audience and voice
+Med students, many non-technical. Plain language, short steps,
+Mac and Windows parity. No hype.
+
+## Workflow
+- Plan mode for structural changes; stop for review between steps.
+- Semantic version tags; update .lacuna/CHANGELOG.md every release.
+- Keep the README quickstart under 10 steps.
+- Engine changes need a test in `.lacuna/tests/` and must stay Python 3.9-compatible with no dependencies.

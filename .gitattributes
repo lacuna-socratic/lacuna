@@ -1,0 +1,3 @@
+# Leave the website and its videos out of GitHub's "Download ZIP", so a student's
+# vault stays small. A git clone still gets everything.
+.lacuna/site export-ignore

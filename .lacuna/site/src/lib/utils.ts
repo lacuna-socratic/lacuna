@@ -1,0 +1,56 @@
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+/* Strong ease-out (Emil Kowalski's --ease-out) instead of the weak built-in "easeOut". */
+export const EASE_OUT = [0.23, 1, 0.32, 1] as const;
+
+/* Lead and support: fade + 20px rise. */
+export const fadeUp = (delay: number) => ({
+  initial: { opacity: 0, y: 20 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: "-100px" },
+  transition: { duration: 0.6, delay, ease: EASE_OUT },
+});
+
+/* Decoration (labels, badges, footnotes): fade only, no movement. */
+export const fadeIn = (delay: number) => ({
+  initial: { opacity: 0 },
+  whileInView: { opacity: 1 },
+  viewport: { once: true, margin: "-100px" },
+  transition: { duration: 0.5, delay, ease: EASE_OUT },
+});
+
+/* Non-uniform stagger for groups: gaps shrink (70, 50, 40, 30ms...) and cap at ~220ms total. */
+export const stagger = (i: number) => {
+  const steps = [0, 0.07, 0.12, 0.16, 0.19, 0.21];
+  return steps[Math.min(i, steps.length - 1)];
+};
+
+export const REPO = "https://github.com/lacuna-socratic/lacuna";
+
+/** The one sentence a student pastes into their AI. Same wording as the setup skill expects. */
+export const SETUP_SENTENCE = `Set up Lacuna in this folder. Download it from ${REPO} straight into this folder, not into a subfolder, and don't delete or overwrite anything already here. Then read CLAUDE.md and set me up, one question at a time.`;
+
+export const LINKS = {
+  zip: `${REPO}/archive/refs/heads/main.zip`,
+  method: `${REPO}/blob/main/.lacuna/docs/METHOD.md`,
+  license: `${REPO}/blob/main/LICENSE`,
+  licenseContent: `${REPO}/blob/main/LICENSE-CONTENT`,
+  contributing: `${REPO}/blob/main/.github/CONTRIBUTING.md`,
+  issues: `${REPO}/issues/new/choose`,
+  janeStreet: "https://github.com/janestreet/agent_skills/blob/master/socratic-tutor/SKILL.md",
+  obsidian: "https://obsidian.md/download",
+  python: "https://www.python.org/downloads/",
+};
+
+/* Lacuna's own clips, served from this site only (public/videos/). Nothing loads from another server. */
+export const VIDEOS = {
+  hero: { src: "videos/hero.mp4" },
+  mission: { src: "videos/mission.mp4" },
+  solution: { src: "videos/solution.mp4" },
+  cta: { src: "videos/cta.mp4" },
+};

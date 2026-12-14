@@ -1,0 +1,53 @@
+---
+name: lacuna-tutor
+description: Start or resume a tutoring session in a Lacuna vault, aimed at the student's weakest topics and logged answer by answer. Use for "teach me", "tutor me", "quiz me", "drill me", "let's study", "resume", and the tutor's "status" or "save state".
+---
+
+# Tutor
+
+**The tutor is the `socratic-tutor` skill.** Load it first and follow it exactly: its question loop, strict grading, skill map and commands. This file only says where Lacuna keeps what it needs, and how to save.
+
+If a practice exam, graded quiz or real exam is in progress, stop and say so. If `System/config.json` is missing, run `lacuna-setup` first.
+
+## Where the tutor finds things
+| It needs | In Lacuna |
+|---|---|
+| What to drill | Run `python3 System/lacuna.py`, then read `System/brief.md`: RETEST COLD FIRST, then DRILL THESE |
+| Past misses on a topic | Search `Weak Spots/` for the topic's code and read only that section. Don't show it to the student first |
+| Their notes | `python3 System/find.py "<topic>"` (add `--in "<Subject>"`). Teach from what it prints and cite the `file:line` |
+| Status doc | `Tutor/tutor-status-<subject>.md`. If it exists, resume from it |
+| Their rules | `Tutor/Rules.md`, plus `Tutor/answer-rules-<subject>.md` if there is one |
+
+## Choosing what to ask
+0. If `Sessions/` has a log for this subject newer than the status doc, the last session was cut off. Bring the status doc up to date from that log first.
+1. Open cold with 2 or 3 from RETEST COLD FIRST, with no warning.
+2. Then work down DRILL THESE, or the topic they asked for.
+3. Use a different past wrong answer as the trap each time, until each has been beaten.
+4. Vary the patient. Never reuse a question bank's or practice exam's stem: write fresh ones.
+
+## When the notes don't cover it
+If `find.py` prints NOT IN YOUR NOTES, tell the student that plainly. Teach it from standard knowledge only after saying so, and log `GAP | <topic>`. The Dashboard lists these as Notes gaps until a note covers them.
+
+## Saving: after every graded question
+Students often just stop, so nothing may wait for a goodbye. Before asking the next question, run this without mentioning it:
+
+```
+python3 System/log.py <subject> "RESULT | code | note | sure"
+```
+
+- right, cold, with the right reason → `CORRECT`
+- right, but they said they guessed, or hedged between two → `GUESSED`
+- right letter but wrong reason, or needed a prompt → `HINT`
+- wrong → `WRONG` at once, even while you keep probing
+- right only because you just taught it → no line
+- wrong on a topic with no code yet → `NEW | subject | system | new-code | picked → answer | one-line rule | error type`
+- not in their notes → `GAP | topic`
+
+If `ask_confidence` is true in `System/config.json`, ask "sure or unsure?" before you grade, and add `sure` or `unsure` as the last field. A confident wrong answer is the most useful thing you can log.
+
+If it prints NOTHING SAVED, fix the line and run it again. Use only codes from the brief or `Weak Spots/`; system codes and error types are listed at the bottom of the brief.
+
+## When a subskill is done, and at "status", "save state" or the end
+1. Update `Tutor/tutor-status-<subject>.md` from the tutor's `references/status-template.md`. Keep it under two pages.
+2. Run `python3 System/lacuna.py` and fix any PROBLEM.
+3. Finish with the skill map, how many held, the one habit to change, and what's next.

@@ -1,0 +1,313 @@
+"""Tests for the vault engine (System/). Run from the repo root: python3 -m unittest discover -s .lacuna/tests"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent.parent
+TEMPLATE = REPO
+SAMPLES = REPO / ".lacuna/samples"
+# The repo's top level is the vault. These are the parts a student gets; dev files live in .lacuna/.
+VAULT_ITEMS = ["AGENTS.md", "CLAUDE.md", "Dashboard.md", "Start Here.md", ".claude", ".obsidian",
+               "Archive", "Inbox", "Library", "Sessions", "Sources", "System", "Tutor", "Weak Spots"]
+# A developer may have run setup in their own copy; tests always start from a fresh vault.
+STUDENT_FILES = ["System/config.json", "System/misses.csv", "System/exams.csv", "System/brief.md", "System/tidy-report.md"]
+TODAY = "2026-12-13"
+
+sys.path.insert(0, str(TEMPLATE / "System"))
+import lacuna  # noqa: E402
+
+
+class Vault:
+    """A throwaway copy of the vault template."""
+
+    def __init__(self, demo=False):
+        self.dir = Path(tempfile.mkdtemp(prefix="lacuna-test-"))
+        skip = shutil.ignore_patterns("__pycache__", "apple-design", ".DS_Store")
+        for name in VAULT_ITEMS:
+            src = TEMPLATE / name
+            if src.is_dir():
+                shutil.copytree(src, self.dir / name, ignore=skip, dirs_exist_ok=True)
+            else:
+                shutil.copy(src, self.dir / name)
+        for rel in STUDENT_FILES:
+            (self.dir / rel).unlink() if (self.dir / rel).exists() else None
+        for folder in ("Sources", "Inbox", "Sessions", "Weak Spots", "Archive", "Library"):
+            for p in (self.dir / folder).iterdir():
+                if not p.name.startswith((".", "_")):
+                    shutil.rmtree(p) if p.is_dir() else p.unlink()
+        if demo:
+            shutil.copytree(SAMPLES / "Sources", self.dir / "Sources", dirs_exist_ok=True)
+            for p in (SAMPLES / "Sessions").glob("*.md"):
+                shutil.copy(p, self.dir / "Sessions")
+            for p in (SAMPLES / "System").glob("*.csv"):
+                shutil.copy(p, self.dir / "System")
+
+    def run(self, script, *args, stdin=""):
+        env = dict(os.environ, LACUNA_TODAY=TODAY)
+        return subprocess.run([sys.executable, f"System/{script}", *args], cwd=self.dir, env=env,
+                              input=stdin, capture_output=True, text=True)
+
+    def read(self, rel):
+        return (self.dir / rel).read_text(encoding="utf8")
+
+    def close(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+class SetupTest(unittest.TestCase):
+    def setUp(self):
+        self.v = Vault()
+
+    def tearDown(self):
+        self.v.close()
+
+    def test_defaults_make_a_working_vault(self):
+        r = self.v.run("lacuna.py", "setup", "--defaults")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        cfg = json.loads(self.v.read("System/config.json"))
+        self.assertIn("cardio", cfg["systems"])
+        self.assertIn("ethics-safety", cfg["systems"])
+        self.assertTrue(self.v.read("System/misses.csv").startswith("id,date,subject"))
+        self.assertTrue(self.v.read("System/exams.csv").startswith("date,subject,exam"))
+        self.assertIn("# Lacuna", self.v.read("Dashboard.md"))
+
+    def test_answers_file(self):
+        answers = self.v.dir / "answers.json"
+        answers.write_text(json.dumps({"exam": "shelves", "shelves": ["im", "obgyn"], "ai_tool": "none"}))
+        r = self.v.run("lacuna.py", "setup", "--answers", str(answers))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        cfg = json.loads(self.v.read("System/config.json"))
+        self.assertEqual(cfg["ai_tool"], "none")
+        self.assertTrue((self.v.dir / "Sources/Internal Medicine").is_dir())
+
+    def test_no_setup_without_keyboard_says_so(self):
+        r = self.v.run("lacuna.py")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("isn't set up yet", r.stdout)
+
+    def test_hello_is_quiet_before_setup(self):
+        r = self.v.run("lacuna.py", "hello")
+        self.assertEqual(r.returncode, 0)
+
+    def test_hello_sends_the_ai_to_chat_setup(self):
+        r = self.v.run("lacuna.py", "hello")
+        self.assertIn("lacuna-setup", r.stdout)
+        self.assertNotIn("terminal", r.stdout)
+
+    def test_hello_in_a_developer_copy(self):
+        (self.v.dir / ".lacuna").mkdir()
+        (self.v.dir / ".lacuna/dev-mode").write_text("")
+        r = self.v.run("lacuna.py", "hello")
+        self.assertIn("developer copy", r.stdout)
+        self.assertNotIn("not set up", r.stdout)
+
+
+class MoveTest(unittest.TestCase):
+    """The student may move or rename the vault folder at any time, so nothing may store a full path."""
+
+    def setUp(self):
+        self.v = Vault(demo=True)
+        self.assertEqual(self.v.run("lacuna.py", "setup", "--defaults").returncode, 0)
+        self.assertEqual(self.v.run("lacuna.py").returncode, 0)
+
+    def tearDown(self):
+        self.v.close()
+
+    def test_no_full_path_is_saved(self):
+        here = {str(self.v.dir), str(self.v.dir.resolve())}
+        for p in self.v.dir.rglob("*"):
+            if p.is_file() and p.suffix in {".md", ".json", ".csv", ".txt", ""}:
+                text = p.read_text(encoding="utf8", errors="ignore")
+                for h in here:
+                    self.assertNotIn(h, text, f"{p.relative_to(self.v.dir)} saves the vault's full path")
+
+    def test_vault_still_works_after_a_move(self):
+        moved = Path(tempfile.mkdtemp(prefix="lacuna-moved-")) / "Renamed Vault"
+        shutil.move(str(self.v.dir), str(moved))
+        self.v.dir = moved
+        try:
+            r = self.v.run("lacuna.py")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("Built:", r.stdout)
+        finally:
+            shutil.rmtree(moved.parent, ignore_errors=True)
+
+
+class LayoutTest(unittest.TestCase):
+    """The repo's top level is the vault, so downloading Lacuna into a folder makes that folder the vault."""
+
+    def test_vault_parts_are_at_the_top(self):
+        for name in VAULT_ITEMS:
+            self.assertTrue((REPO / name).exists(), name)
+        self.assertTrue((REPO / ".claude/skills/lacuna-setup/SKILL.md").exists())
+        self.assertTrue((REPO / "Tutor/Prompts/project-instructions.md").exists())
+
+    def test_hook_uses_no_full_path(self):
+        hook = (REPO / ".claude/settings.json").read_text(encoding="utf8")
+        self.assertIn("$CLAUDE_PROJECT_DIR", hook)
+        self.assertNotIn("/Users/", hook)
+
+    def test_student_files_stay_out_of_git(self):
+        if shutil.which("git") is None or not (REPO / ".git").exists():
+            self.skipTest("not a git checkout")
+        for rel in STUDENT_FILES + ["Sources/Cardiology/Notes.md", "Inbox/scan.pdf", "Sessions/2027-01-01 im.md",
+                                    "Library/book.pdf", "Weak Spots/x.md", ".lacuna/dev-mode"]:
+            r = subprocess.run(["git", "check-ignore", "-q", "--no-index", rel], cwd=REPO)
+            self.assertEqual(r.returncode, 0, f"{rel} would be committed")
+
+
+class ParseTest(unittest.TestCase):
+    systems = {"cardio": ["Cardiovascular", 6, 12], "pregnancy": ["Pregnancy", 3, 7]}
+
+    def test_guessed_with_confidence(self):
+        kind, f = lacuna.parse_result("- GUESSED | hcm-preload | between two | unsure", self.systems)
+        self.assertEqual(kind, "GUESSED")
+        self.assertEqual(f["concept"], "hcm-preload")
+        self.assertEqual(f["conf"], "unsure")
+
+    def test_wrong_sure(self):
+        kind, f = lacuna.parse_result("- WRONG | hcm-preload | picked a diuretic | sure", self.systems)
+        self.assertEqual((kind, f["conf"]), ("WRONG", "sure"))
+
+    def test_confidence_is_optional(self):
+        kind, f = lacuna.parse_result("- CORRECT | hcm-preload | cold", self.systems)
+        self.assertEqual((kind, f["conf"]), ("CORRECT", ""))
+
+    def test_gap(self):
+        kind, f = lacuna.parse_result("- GAP | heterotopic pregnancy", self.systems)
+        self.assertEqual((kind, f["topic"]), ("GAP", "heterotopic pregnancy"))
+
+    def test_new_rejects_unknown_system(self):
+        kind, problem = lacuna.parse_result("- NEW | IM | kidney | aki-x | a → b | rule | knowledge", self.systems)
+        self.assertIsNone(kind)
+        self.assertIn("unknown system", problem)
+
+    def test_new_rejects_unknown_error_type(self):
+        kind, problem = lacuna.parse_result("- NEW | IM | cardio | aki-x | a → b | rule | sloppy", self.systems)
+        self.assertIsNone(kind)
+        self.assertIn("error type", problem)
+
+    def test_bad_code_is_a_problem_not_silence(self):
+        kind, problem = lacuna.parse_result("- CORRECT | Not A Code | x", self.systems)
+        self.assertIsNone(kind)
+
+    def test_pasted_line_without_dash(self):
+        kind, f = lacuna.parse_result("CORRECT | hcm-preload | cold", self.systems)
+        self.assertEqual(kind, "CORRECT")
+
+    def test_ordinary_text_is_ignored(self):
+        self.assertIsNone(lacuna.parse_result("Habit to change next time: slow down", self.systems))
+
+
+class DemoDashboardTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.v = Vault(demo=True)
+        r = cls.v.run("lacuna.py", "setup", "--defaults")
+        assert r.returncode == 0, r.stdout + r.stderr
+        cls.dash = cls.v.read("Dashboard.md")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.v.close()
+
+    def test_check_is_clean(self):
+        r = self.v.run("lacuna.py", "check")
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_guess_earns_no_credit(self):
+        self.assertIn("Guessed and got it right:** 1", self.dash)
+
+    def test_overconfident_lists_sure_and_wrong(self):
+        section = self.dash.split("## Overconfident", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("HCM preload", section)
+        self.assertIn("sure and wrong", section)
+
+    def test_untested_systems_listed_biggest_first(self):
+        section = self.dash.split("## Untested", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Ethics", section)
+        self.assertNotIn("Cardiovascular", section)
+        self.assertLess(section.index("Ethics"), section.index("Biostatistics"))
+
+    def test_notes_gaps_listed(self):
+        self.assertIn("heterotopic pregnancy after ivf", self.dash)
+
+    def test_weak_spot_pages_and_brief(self):
+        self.assertTrue((self.v.dir / "Weak Spots/Cardiovascular.md").is_file())
+        self.assertTrue((self.v.dir / "System/brief.md").is_file())
+
+
+class GapClearsTest(unittest.TestCase):
+    def test_gap_clears_when_a_note_covers_it(self):
+        v = Vault()
+        try:
+            v.run("lacuna.py", "setup", "--defaults")
+            (v.dir / "Sessions/2026-12-12 im.md").write_text("- GAP | carotid sinus hypersensitivity\n")
+            v.run("lacuna.py")
+            self.assertIn("carotid sinus hypersensitivity", v.read("Dashboard.md"))
+            (v.dir / "Sources/General").mkdir(parents=True, exist_ok=True)
+            (v.dir / "Sources/General/Syncope.md").write_text(
+                "# Syncope\n\n## Reflex\n- Carotid sinus hypersensitivity: an older patient who faints when turning the head.\n")
+            v.run("lacuna.py")
+            gaps = v.read("Dashboard.md").split("## Notes gaps", 1)
+            self.assertTrue(len(gaps) == 1 or "carotid sinus" not in gaps[1].split("\n## ", 1)[0])
+        finally:
+            v.close()
+
+
+class FindTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.v = Vault(demo=True)
+        cls.v.run("lacuna.py", "setup", "--defaults")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.v.close()
+
+    def test_cites_file_and_line(self):
+        r = self.v.run("find.py", "SIADH normal saline")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        first = r.stdout.splitlines()[0]
+        self.assertRegex(first, r"^Sources/Internal Medicine/Hyponatremia\.md:\d+")
+
+    def test_says_when_notes_lack_it(self):
+        r = self.v.run("find.py", "cyproheptadine serotonin syndrome")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("NOT IN YOUR NOTES", r.stdout)
+
+
+class LogTest(unittest.TestCase):
+    def setUp(self):
+        self.v = Vault(demo=True)
+        self.v.run("lacuna.py", "setup", "--defaults")
+
+    def tearDown(self):
+        self.v.close()
+
+    def test_refuses_unknown_code(self):
+        r = self.v.run("log.py", "im", "- CORRECT | made-up-topic | cold")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("NOTHING SAVED", r.stdout)
+        self.assertFalse((self.v.dir / f"Sessions/{TODAY} im.md").exists())
+
+    def test_saves_known_code(self):
+        r = self.v.run("log.py", "im", "- CORRECT | hcm-preload | cold | sure")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("SAVED", r.stdout)
+        self.assertIn("CORRECT | hcm-preload", self.v.read(f"Sessions/{TODAY} im.md"))
+
+    def test_new_code_then_use_it(self):
+        r = self.v.run("log.py", "im",
+                       "- NEW | Internal Medicine | cardio | carotid-sinus | tilt table → stop the trigger | Older patient faints turning the head: think carotid sinus | knowledge",
+                       "- HINT | carotid-sinus | needed a nudge")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

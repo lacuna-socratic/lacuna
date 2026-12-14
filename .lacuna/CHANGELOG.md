@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
+
+## [0.1.0] - unreleased
+
+First public release.
+
+### Added
+- Obsidian vault template with Dashboard, Weak Spots pages, Inbox, Sources, Sessions and Tutor folders.
+- The repo's top level is the vault: download Lacuna into a folder and that folder is your vault. Developer files and the website live in the hidden `.lacuna/` folder.
+- First-run setup happens in the AI chat, with no terminal: a folder-safety check, a Python check, the questions (exam, date, systems and weights, sources owned, AI tool, confidence), then opening the folder in Obsidian and keeping the AI attached to it. `python3 System/lacuna.py setup` still works in a terminal.
+- Engine (`System/lacuna.py`, Python 3.9+, no installs): topic status, spaced cold retests, priority weighted by exam share.
+- Guesses count differently: `GUESSED` results earn no credit; optional `sure` / `unsure` on every answer; Overconfident list and a "How sure you were" section.
+- Tutor cites your notes: `System/find.py` prints `file:line` for every passage and says "not in your notes" when nothing matches; `GAP` lines feed a Notes gaps list that clears itself.
+- Untested systems section, biggest share of the exam first.
+- `System/log.py` (validated session logging), `System/ingest.py` (Inbox to notes), `System/tidy.py` (housekeeping report).
+- Claude skills: socratic-tutor, lacuna-setup, lacuna-tutor, lacuna-sync, lacuna-coach, lacuna-tidy, hy-source-outline, incorrects-merger, core-pass-layer, practice-exam-converter.
+- Plain prompts for other AI tools.
+- Three sample topic notes and a demo ledger; say "show me a demo" for a separate demo vault.
+- Content check (`.lacuna/scripts/content_check.py`), pre-commit hook and CI; CI also builds the website and checks it loads nothing from another server.
+- Tests that fail if anything saves the vault's full path, so the folder can be moved or renamed any time.
+- Website (`.lacuna/site`, React + Vite): home, install guide and technicals, with Lacuna's own videos served locally and security headers for Cloudflare Pages.

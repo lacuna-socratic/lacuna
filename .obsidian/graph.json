@@ -1,0 +1,22 @@
+{
+  "search": "-path:Archive -path:System -file:_",
+  "showTags": false,
+  "showAttachments": false,
+  "hideUnresolved": true,
+  "showOrphans": true,
+  "colorGroups": [
+    { "query": "path:Sources", "color": { "a": 1, "rgb": 9480447 } },
+    { "query": "path:\"Weak Spots\"", "color": { "a": 1, "rgb": 16743744 } },
+    { "query": "path:Sessions", "color": { "a": 1, "rgb": 11965439 } },
+    { "query": "path:Tutor", "color": { "a": 1, "rgb": 7726992 } }
+  ],
+  "showArrow": false,
+  "textFadeMultiplier": -1,
+  "nodeSizeMultiplier": 1,
+  "lineSizeMultiplier": 0.6,
+  "centerStrength": 0.5,
+  "repelStrength": 12,
+  "linkStrength": 1,
+  "linkDistance": 220,
+  "scale": 0.8
+}
