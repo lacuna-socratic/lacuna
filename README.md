@@ -6,7 +6,7 @@ A free study vault and AI tutor for Step 2 CK, COMLEX Level 2-CE and the clerksh
 
 Lacuna is one folder you keep on your computer. Open it in [Obsidian](https://obsidian.md) to read your notes and see what to study next. Open it with an AI such as Claude, and the AI becomes your tutor: it quizzes you on your weak spots, teaches only from your notes, and keeps score. Everything stays in plain files you own.
 
-Website: https://lacuna-socratic.github.io/lacuna · Method: [METHOD.md](.lacuna/docs/METHOD.md)
+Website: https://lacunamethod.net · Method: [METHOD.md](.lacuna/docs/METHOD.md)
 
 <!-- Demo GIF goes here -->
 
@@ -34,11 +34,11 @@ No terminal. Your AI does the setup with you.
 
 Want to look around first? Once Lacuna is in your folder, say **"show me a demo"**.
 
-Step by step, with ChatGPT and Gemini too: [the install guide](https://lacuna-socratic.github.io/lacuna/install.html).
+Step by step, with ChatGPT and Gemini too: [the install guide](https://lacunamethod.net/install).
 
 ## Works with
 
-Use one AI chat or project for Lacuna, attached to your vault folder, and study only there. That's where you add files and get tutored. Step by step for each app: [Connect your AI](https://lacuna-socratic.github.io/lacuna/install.html#connect).
+Use one AI chat or project for Lacuna, attached to your vault folder, and study only there. That's where you add files and get tutored. Step by step for each app: [Connect your AI](https://lacunamethod.net/install#connect).
 
 | AI | How it connects |
 |---|---|

@@ -9,7 +9,7 @@ npm run dev      # local preview
 npm run build    # static site in dist/
 ```
 
-CI builds it on every push. Cloudflare Pages builds and hosts it: root directory `.lacuna/site`, build command `npm ci && npm run build`, output directory `dist`.
+CI builds it on every push. Cloudflare Pages builds and hosts it at https://lacunamethod.net: production branch `main`, root directory `.lacuna/site`, build command `npm ci && npm run build`, output directory `dist`, environment variable `NODE_VERSION` = `22`.
 
 ## Videos
 
