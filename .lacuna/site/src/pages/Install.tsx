@@ -34,7 +34,7 @@ const SETUP: Step[] = [
     title: "Paste this into the chat:",
     body: null,
     paste: true,
-    note: <>Rather download it yourself? <A href={LINKS.zip}>Download the ZIP</A>, unzip it, and drag the <C>lacuna-main</C> folder into your vault folder. Then just say <span className="text-foreground">"set me up"</span>: your AI moves everything into place.</>,
+    note: <>Rather download it yourself? <A href={LINKS.zip}>Download the ZIP</A>, unzip it, and drag the <C>lacuna</C> folder into your vault folder. Then just say <span className="text-foreground">"set me up"</span>: your AI moves everything into place.</>,
   },
   {
     title: "Answer its questions.",
@@ -145,7 +145,7 @@ export default function Install() {
           your vault: it holds everything.
         </PageHeader>
 
-        <section className="px-8 pb-24 md:px-28 md:pb-32">
+        <section className="px-6 sm:px-8 pb-24 md:px-28 md:pb-32">
           <div className="mx-auto grid max-w-6xl gap-12 md:grid-cols-3 md:gap-8">
             {NEEDS.map((n, i) => (
               <motion.div key={n.name} {...fadeUp(stagger(i))} className="text-center">
@@ -194,7 +194,7 @@ export default function Install() {
                 <div className="liquid-glass mx-auto mb-8 grid h-[200px] w-[200px] place-items-center rounded-full">
                   <div className="text-center">
                     <span className="block font-serif text-4xl italic">{ai.name}</span>
-                    {ai.tag && <span className="mt-2 block text-[11px] uppercase tracking-[3px] text-muted-foreground">{ai.tag}</span>}
+                    {ai.tag && <span className="mt-2 block text-xs uppercase tracking-[3px] text-muted-foreground">{ai.tag}</span>}
                   </div>
                 </div>
                 <h3 className="mb-2 text-center text-base font-semibold">{ai.name}</h3>

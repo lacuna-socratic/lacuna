@@ -36,7 +36,8 @@ export const REPO = "https://github.com/lacuna-socratic/lacuna";
 export const SETUP_SENTENCE = `Set up Lacuna in this folder. Download it from ${REPO} straight into this folder, not into a subfolder, and don't delete or overwrite anything already here. Then read CLAUDE.md and set me up, one question at a time.`;
 
 export const LINKS = {
-  zip: `${REPO}/archive/refs/heads/main.zip`,
+  /* A release asset, so GitHub counts downloads. .github/workflows/release-zip.yml attaches it to every release. */
+  zip: `${REPO}/releases/latest/download/lacuna.zip`,
   method: `${REPO}/blob/main/.lacuna/docs/METHOD.md`,
   license: `${REPO}/blob/main/LICENSE`,
   licenseContent: `${REPO}/blob/main/LICENSE-CONTENT`,

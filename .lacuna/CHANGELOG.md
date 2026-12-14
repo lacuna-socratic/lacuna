@@ -2,7 +2,7 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-14
 
 First public release.
 
@@ -17,6 +17,8 @@ First public release.
 - `System/log.py` (validated session logging), `System/ingest.py` (Inbox to notes), `System/tidy.py` (housekeeping report).
 - Claude skills: socratic-tutor, lacuna-setup, lacuna-tutor, lacuna-sync, lacuna-coach, lacuna-tidy, hy-source-outline, incorrects-merger, core-pass-layer, practice-exam-converter.
 - Plain prompts for other AI tools.
+- `lacuna.zip` attached to every GitHub Release (website left out); the site's Download ZIP links to the latest one.
+- The website works on phones: the layout fits 360px screens, the menu bar stays readable while scrolling, and buttons are easy to tap.
 - Three sample topic notes and a demo ledger; say "show me a demo" for a separate demo vault.
 - Content check (`.lacuna/scripts/content_check.py`), pre-commit hook and CI; CI also builds the website and checks it loads nothing from another server.
 - Tests that fail if anything saves the vault's full path, so the folder can be moved or renamed any time.

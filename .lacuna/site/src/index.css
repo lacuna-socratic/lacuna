@@ -37,6 +37,10 @@
   ::selection { background: hsl(0 0% 100% / 0.9); color: #000; }
   :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
   code { @apply font-mono text-[0.9em] text-secondary-foreground; overflow-wrap: anywhere; }
+  /* Grid children may shrink below their content, so a long code line scrolls inside its box instead of widening the page. */
+  .grid > * { min-width: 0; }
+  /* No grey flash when tapping links on phones. */
+  a, button { -webkit-tap-highlight-color: transparent; }
 }
 
 .liquid-glass {

@@ -27,6 +27,7 @@ The repo's top level IS the student's vault: they download Lacuna into a folder,
 - `.lacuna/samples/` — three topic notes and a small demo ledger, written from scratch.
 - `.lacuna/scripts/content_check.py` — the content check.
 - `.lacuna/site/` — the website (React + Vite). CI builds it; Cloudflare Pages builds and hosts it (root `.lacuna/site`, `npm ci && npm run build`, output `dist`). Videos are local only; `public/_headers` sets the security headers. `.gitattributes` keeps it out of the ZIP download.
+- Releases: publishing a GitHub Release (tag `vX.Y.Z`) runs `.github/workflows/release-zip.yml`, which attaches `lacuna.zip` (git archive, so export-ignore holds). The site's Download ZIP links to `releases/latest/download/lacuna.zip`, and GitHub counts those downloads.
 - `.lacuna/docs/METHOD.md` — the single source for the method.
 - `.lacuna/private-words.txt` (untracked) — your own name, school or private project names for the content check to block. Never commit it.
 - `.lacuna/tests/` — `python3 -m unittest discover -s .lacuna/tests`.

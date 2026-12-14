@@ -1,0 +1,40 @@
+name: release-zip
+
+# Builds lacuna.zip for every GitHub Release, so the website's Download ZIP
+# button can link to releases/latest/download/lacuna.zip and GitHub counts
+# each download. git archive honours .gitattributes, so the website and its
+# videos stay out of the student's ZIP.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build the ZIP for (for example v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Build lacuna.zip from the tag
+        run: git archive --format=zip --prefix=lacuna/ -o lacuna.zip "refs/tags/$TAG"
+      - name: Check the ZIP holds the vault and not the website
+        run: |
+          unzip -l lacuna.zip > list.txt
+          grep -q "lacuna/System/lacuna.py" list.txt
+          grep -q "lacuna/CLAUDE.md" list.txt
+          if grep -q "lacuna/.lacuna/site/" list.txt; then echo "The website leaked into the ZIP"; exit 1; fi
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" lacuna.zip --clobber
