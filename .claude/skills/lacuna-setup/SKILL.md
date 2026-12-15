@@ -18,7 +18,7 @@ Plain words throughout. Many students aren't technical: never paste a command an
 ## 1. The folder
 The vault is this folder: the one you were opened in. Everything Lacuna keeps (notes, misses, session logs, settings) lives inside it.
 
-- Check that `System/lacuna.py` is directly inside it. If there's a Lacuna ZIP (often `lacuna.zip` or `lacuna-main.zip`), unzip it here first. If Lacuna landed in a subfolder (often `lacuna-main` or `lacuna`), move everything in it up one level, hidden files too (`.claude`, `.obsidian`, `.lacuna`, `.gitignore`), never overwriting a file of theirs, then remove the empty subfolder and the ZIP.
+- Check that `System/lacuna.py` is directly inside it. If it isn't, and there's no Lacuna ZIP here yet, download the latest release, https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip (it's counted, so please don't clone the repo instead), with whatever tool works here (`curl -L -o lacuna.zip <url>` on Mac and Linux, `Invoke-WebRequest <url> -OutFile lacuna.zip` on Windows). If there's a Lacuna ZIP (often `lacuna.zip` or `lacuna-main.zip`), unzip it here first (`unzip`, or `Expand-Archive` on Windows). If Lacuna landed in a subfolder (often `lacuna-main` or `lacuna`), move everything in it up one level, hidden files too (`.claude`, `.obsidian`, `.lacuna`, `.gitignore`), never overwriting a file of theirs, then remove the empty subfolder and the ZIP.
 - Check where the folder is and warn, in one line each, if:
   - it's in **Downloads** (often cleaned out), on the **Desktop** (easy to tidy away), or in a temporary folder
   - a folder above it already has a `.obsidian` folder (it would sit inside another vault)
