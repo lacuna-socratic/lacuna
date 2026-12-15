@@ -260,6 +260,46 @@ export default function Technicals() {
             </div>
           </div>
         </Section>
+
+        <Section id="legal">
+          <div className="grid gap-16 md:grid-cols-2">
+            <div>
+              <Heading label="Privacy">Your notes <Serif>stay yours.</Serif></Heading>
+              <motion.p {...fadeUp(0)} className="text-sm leading-relaxed text-muted-foreground">
+                Lacuna has no accounts, no server and no tracking inside the vault. Its scripts never send anything over
+                the network. The only download is Lacuna itself, from GitHub, when you set it up.
+              </motion.p>
+              <motion.p {...fadeUp(0)} className="mt-6 text-sm leading-relaxed text-muted-foreground">
+                The AI app you connect reads the files you let it read, under that app's own privacy terms. Lacuna
+                can't change what it does with them, so check its settings before you add anything sensitive, and
+                never add patient information.
+              </motion.p>
+              <motion.p {...fadeUp(0)} className="mt-6 text-sm leading-relaxed text-muted-foreground">
+                This website sets no cookies and has no forms. It is hosted on Cloudflare, which handles visitors' IP
+                addresses to serve and protect the site, and it counts page views with Cloudflare Web Analytics,
+                which is cookie-free and doesn't track you across sites. GitHub counts downloads of the ZIP.
+              </motion.p>
+            </div>
+            <div>
+              <Heading label="Legal">The <Serif>fine print.</Serif></Heading>
+              <motion.p {...fadeUp(0)} className="text-sm leading-relaxed text-muted-foreground">
+                Lacuna is a study aid, not medical advice, and not a substitute for a question bank, a review book or
+                your school's teaching. AI tutors make mistakes: check every number and cutoff against current
+                guidelines. Lacuna can't promise any score.
+              </motion.p>
+              <motion.p {...fadeUp(0)} className="mt-6 text-sm leading-relaxed text-muted-foreground">
+                It is provided as is, without warranty of any kind, under the <A href={LINKS.license}>MIT</A> and{" "}
+                <A href={LINKS.licenseContent}>CC BY 4.0</A> licenses. Only add material you have the right to use.
+              </motion.p>
+              <motion.p {...fadeUp(0)} className="mt-6 text-sm leading-relaxed text-muted-foreground">
+                Lacuna is independent and not affiliated with or endorsed by any organization named on this site.
+                USMLE is a joint program of the FSMB and the NBME. COMLEX-USA is a registered trademark of the NBOME.
+                All other names and trademarks belong to their owners and are used only to describe what Lacuna works
+                alongside.
+              </motion.p>
+            </div>
+          </div>
+        </Section>
       </main>
       <Footer />
     </div>

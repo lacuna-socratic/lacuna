@@ -74,7 +74,15 @@ When Claude opens the folder, a small hook in `.claude/settings.json` runs `pyth
 
 ## Disclaimer
 
-Lacuna is an independent project. It is not affiliated with or endorsed by the NBME, the NBOME, the USMLE, UWorld, AMBOSS, Mehlman Medical, AnKing, First Aid, Jane Street, Anthropic, OpenAI, Google or Obsidian. Their names are used only to say what Lacuna can work alongside. You are responsible for only putting in material you have the right to use, and for keeping your own vault private.
+Lacuna is an independent project. It is not affiliated with or endorsed by the NBME, the NBOME, the FSMB, the USMLE, UWorld, AMBOSS, Mehlman Medical, AnKing, First Aid, Jane Street, Anthropic, OpenAI, Google or Obsidian. Their names are used only to say what Lacuna can work alongside. You are responsible for only putting in material you have the right to use, and for keeping your own vault private.
+
+USMLE is a joint program of the FSMB and the NBME. COMLEX-USA is a registered trademark of the NBOME. All other names and trademarks belong to their owners.
+
+Lacuna is provided as is, without warranty of any kind (see the licenses). AI tutors make mistakes: check every number and cutoff against current guidelines.
+
+## Privacy
+
+Lacuna has no accounts, no server and no telemetry. Its scripts never send anything over the network, and your vault's notes, misses and settings stay in your folder. The AI app you connect reads the files you let it read, under that app's own privacy terms. The website sets no cookies, is hosted on Cloudflare, and counts page views with cookie-free Cloudflare Web Analytics. GitHub counts ZIP downloads.
 
 ## Licenses
 

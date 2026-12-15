@@ -164,8 +164,10 @@ export function Footer() {
   return (
     <footer className="border-t border-border/30 px-6 sm:px-8 py-12 md:px-28">
       <p className="mb-8 max-w-3xl text-xs leading-relaxed text-muted-foreground/80">
-        Lacuna is independent and not affiliated with the NBME, the NBOME, the USMLE, any question bank or review book,
-        Anthropic, Jane Street, or Obsidian. Study aid, not medical advice. Never put patient information in your vault.
+        Lacuna is independent and not affiliated with or endorsed by the NBME, the NBOME, the FSMB, the USMLE, any question
+        bank or review book, Anthropic, OpenAI, Google, Jane Street or Obsidian. All trademarks belong to their owners.
+        Study aid, not medical advice; AI tutors make mistakes. Provided as is, without warranty. Never put patient
+        information in your vault.
       </p>
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <p className="text-sm text-muted-foreground">© 2026 Lacuna contributors. Free and open source.</p>
@@ -173,6 +175,7 @@ export function Footer() {
           <li><a className="transition-colors hover:text-foreground" href={LINKS.license}>Code & skills: MIT</a></li>
           <li><a className="transition-colors hover:text-foreground" href={LINKS.licenseContent}>Templates & docs: CC BY 4.0</a></li>
           <li><a className="transition-colors hover:text-foreground" href={LINKS.method}>The method</a></li>
+          <li><a className="transition-colors hover:text-foreground" href="technicals.html#legal">Privacy & legal</a></li>
           <li><a className="transition-colors hover:text-foreground" href={REPO}>GitHub</a></li>
         </ul>
       </div>
