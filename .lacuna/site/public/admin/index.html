@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Lacuna stats</title>
+  <link rel="stylesheet" href="/admin/admin.css" />
+  <script type="module" src="/admin/admin.js"></script>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div>
+        <p class="eyebrow">Lacuna · private</p>
+        <h1>Stats</h1>
+      </div>
+      <div class="meta">
+        <span id="updated">Loading…</span>
+        <button id="refresh" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <p id="error" class="banner" hidden></p>
+
+    <section class="tiles" id="tiles" aria-label="Totals"></section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Website visitors</h2>
+        <p class="sub" id="site-sub">lacunamethod.net, last 30 days</p>
+      </div>
+      <div id="site-chart" class="chart"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>GitHub repo views</h2>
+        <p class="sub">github.com/lacuna-socratic/lacuna, daily since launch</p>
+      </div>
+      <div id="repo-chart" class="chart"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>ZIP downloads</h2>
+        <p class="sub">Running total of release ZIP downloads</p>
+      </div>
+      <div id="dl-chart" class="chart"></div>
+    </section>
+
+    <section class="grid">
+      <div class="card"><h2>Top pages on the site</h2><div id="site-paths"></div></div>
+      <div class="card"><h2>Where site visitors come from</h2><div id="site-refs"></div></div>
+      <div class="card"><h2>Countries</h2><div id="site-countries"></div></div>
+      <div class="card"><h2>Where repo visitors come from</h2><p class="sub">GitHub, last 14 days</p><div id="gh-refs"></div></div>
+      <div class="card"><h2>Most viewed repo pages</h2><p class="sub">GitHub, last 14 days</p><div id="gh-paths"></div></div>
+      <div class="card"><h2>Downloads by release</h2><div id="gh-assets"></div></div>
+    </section>
+
+    <footer class="foot">
+      Site numbers come from Cloudflare Web Analytics. Repo numbers come from GitHub, saved daily to lacuna-stats because GitHub keeps only 14 days.
+      Unique visitors are counted per day, so one person on three days counts three times.
+    </footer>
+  </main>
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+</body>
+</html>
