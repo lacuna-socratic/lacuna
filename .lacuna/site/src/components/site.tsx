@@ -227,7 +227,7 @@ export function CopyBox({ text, label = "Copy", className = "" }: { text: string
   };
   return (
     <div className={`liquid-glass rounded-2xl p-6 text-left md:p-8 ${className}`}>
-      <p className="font-mono text-sm leading-relaxed text-foreground/90">{text}</p>
+      <p className="font-mono text-sm leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">{text}</p>
       <button
         type="button"
         onClick={copy}
