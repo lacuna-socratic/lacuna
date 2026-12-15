@@ -32,12 +32,15 @@ export const stagger = (i: number) => {
 
 export const REPO = "https://github.com/lacuna-socratic/lacuna";
 
-/** The one sentence a student pastes into their AI. Same wording as the setup skill expects. */
-export const SETUP_SENTENCE = `Set up Lacuna in this folder. Download it from ${REPO} straight into this folder, not into a subfolder, and don't delete or overwrite anything already here. Then read CLAUDE.md and set me up, one question at a time.`;
+export const ZIP = `${REPO}/releases/latest/download/lacuna.zip`;
+
+/** The one sentence a student pastes into their AI. It downloads the release ZIP, so GitHub counts AI installs too.
+ *  Same wording as README.md (a test checks) and what the lacuna-setup skill expects. */
+export const SETUP_SENTENCE = `Set up Lacuna in this folder. Download ${ZIP}, unzip it here, and move everything from the lacuna folder inside it into this folder, hidden files too. Don't delete or overwrite anything already here. Then read CLAUDE.md and set me up, one question at a time.`;
 
 export const LINKS = {
   /* A release asset, so GitHub counts downloads. .github/workflows/release-zip.yml attaches it to every release. */
-  zip: `${REPO}/releases/latest/download/lacuna.zip`,
+  zip: ZIP,
   method: `${REPO}/blob/main/.lacuna/docs/METHOD.md`,
   license: `${REPO}/blob/main/LICENSE`,
   licenseContent: `${REPO}/blob/main/LICENSE-CONTENT`,
