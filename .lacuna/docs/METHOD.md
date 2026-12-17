@@ -75,7 +75,8 @@ Every answer can carry `sure` or `unsure`, and a right answer can be logged as `
 ## Grounded in your notes
 
 - The tutor searches your notes with `System/find.py` and cites `file:line` for every explanation.
-- If the notes don't cover it, it says "that's not in your notes", teaches from standard knowledge marked as such, and logs `GAP | topic`.
+- It searches every name for a topic at once (`find.py "DKA | diabetic ketoacidosis"`), because matching is word for word and an abbreviation alone misses the spelled-out term.
+- If no name is in the notes, it says "that's not in your notes", teaches from standard knowledge marked as such, and logs `GAP | topic | other names`.
 - The Dashboard's **Notes gaps** lists those topics. Add a note to `Sources/` that covers one, and it clears by itself.
 
 ## Untested isn't strong

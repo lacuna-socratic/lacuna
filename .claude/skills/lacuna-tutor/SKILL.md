@@ -14,7 +14,7 @@ If a practice exam, graded quiz or real exam is in progress, stop and say so. If
 |---|---|
 | What to drill | Run `python3 System/lacuna.py`, then read `System/brief.md`: RETEST COLD FIRST, then DRILL THESE |
 | Past misses on a topic | Search `Weak Spots/` for the topic's code and read only that section. Don't show it to the student first |
-| Their notes | `python3 System/find.py "<topic>"` (add `--in "<Subject>"`). Teach from what it prints and cite the `file:line` |
+| Their notes | `python3 System/find.py "<topic> \| <other name>"` (add `--in "<Subject>"`). Teach from what it prints and cite the `file:line` |
 | Status doc | `Tutor/tutor-status-<subject>.md`. If it exists, resume from it |
 | Their rules | `Tutor/Rules.md`, plus `Tutor/answer-rules-<subject>.md` if there is one |
 
@@ -25,8 +25,13 @@ If a practice exam, graded quiz or real exam is in progress, stop and say so. If
 3. Use a different past wrong answer as the trap each time, until each has been beaten.
 4. Vary the patient. Never reuse a question bank's or practice exam's stem: write fresh ones.
 
+## Searching under every name
+`find.py` matches words exactly, so "MI" won't find a note that says "myocardial infarction". Every search lists the abbreviation, the full term and any common synonym, split by ` | `, in one run: `python3 System/find.py "MI | myocardial infarction | heart attack"`.
+
 ## When the notes don't cover it
-If `find.py` prints NOT IN YOUR NOTES, tell the student that plainly. Teach it from standard knowledge only after saying so, and log `GAP | <topic>`. The Dashboard lists these as Notes gaps until a note covers them.
+If `find.py` prints NOT IN YOUR NOTES for every name, tell the student that plainly. Teach it from standard knowledge only after saying so, and log the gap with the same names: `GAP | MI | myocardial infarction | heart attack`. The Dashboard lists these as Notes gaps until a note covers any of the names.
+
+If the Dashboard's Notes gaps list a topic that you then find in their notes under another name, log `GAP | <listed name> | <name the notes use>`. That clears the old gap the next time `System/lacuna.py` runs.
 
 ## Saving: after every graded question
 Students often just stop, so nothing may wait for a goodbye. Before asking the next question, run this without mentioning it:
@@ -41,7 +46,7 @@ python3 System/log.py <subject> "RESULT | code | note | sure"
 - wrong → `WRONG` at once, even while you keep probing
 - right only because you just taught it → no line
 - wrong on a topic with no code yet → `NEW | subject | system | new-code | picked → answer | one-line rule | error type`
-- not in their notes → `GAP | topic`
+- not in their notes under any name → `GAP | topic | other names`
 
 If `ask_confidence` is true in `System/config.json`, ask "sure or unsure?" before you grade, and add `sure` or `unsure` as the last field. A confident wrong answer is the most useful thing you can log.
 

@@ -3,8 +3,12 @@
 
   python3 System/find.py "hyponatremia workup"
   python3 System/find.py "ectopic methotrexate" --in "OB-GYN" -n 5
+  python3 System/find.py "MI | myocardial infarction | heart attack"
 
-The tutor answers from what this prints and cites the file:line. When nothing matches, it says
+Notes are matched word for word, so an abbreviation won't find the spelled-out term. Give
+other names after " | " and every name is searched in one run.
+
+The tutor answers from what this prints and cites the file:line. When no name matches, it says
 "not in your notes" instead of answering from memory, and logs the topic as a GAP.
 """
 import math, re, sys
@@ -83,9 +87,25 @@ def search(query, subject=None, n=3):
     return hits[:n]
 
 
+def names(query):
+    """Split "MI | myocardial infarction" into the names to search for."""
+    return [q.strip() for q in query.split("|") if q.strip()]
+
+
+def search_any(query, subject=None, n=3):
+    """Search each name in the query; keep the best passages across all of them."""
+    best = {}
+    for q in names(query):
+        for h in search(q, subject, n):
+            key = (h["path"], h["line"])
+            if key not in best or (h["coverage"], h["score"]) > (best[key]["coverage"], best[key]["score"]):
+                best[key] = h
+    return sorted(best.values(), key=lambda h: (-h["coverage"], -h["score"]))[:n]
+
+
 def covered(query):
-    """True when your notes have a passage with most of the query's words: used to clear Notes gaps."""
-    best = search(query, n=1)
+    """True when your notes have a passage with most of the words of any name in the query: used to clear Notes gaps."""
+    best = search_any(query, n=1)
     return bool(best) and best[0]["coverage"] >= 0.75
 
 
@@ -97,7 +117,7 @@ def main(argv):
     n = int(argv[argv.index("-n") + 1]) if "-n" in argv else 3
     skip = {i + 1 for i, a in enumerate(argv) if a in ("--in", "-n")} | {i for i, a in enumerate(argv) if a in ("--in", "-n")}
     query = " ".join(a for i, a in enumerate(argv) if i not in skip)
-    hits = [h for h in search(query, subject, n) if h["coverage"] >= 0.5]
+    hits = [h for h in search_any(query, subject, n) if h["coverage"] >= 0.5]
     if not hits:
         print(f'NOT IN YOUR NOTES: "{query}".')
         print(f"Say so plainly, teach from standard sources only if the user asks, and log:  GAP | {query}")

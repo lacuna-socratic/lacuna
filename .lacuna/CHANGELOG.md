@@ -2,6 +2,12 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## [0.1.1] - 2026-12-17
+
+### Fixed
+- Abbreviations no longer cause false Notes gaps. Note search matches words exactly, so a search for "MI" missed a note that says "myocardial infarction" and logged a gap the notes already covered. `System/find.py` now takes several names in one search ("MI | myocardial infarction | heart attack"), and the tutor always searches the abbreviation, the full term and common synonyms together. It logs a gap only when every name misses.
+- A Notes gap clears when a note covers any of its names. To clear an old gap logged under an abbreviation, the tutor logs `GAP | <old name> | <name the notes use>`.
+
 ## [0.1.0] - 2026-12-14
 
 First public release.

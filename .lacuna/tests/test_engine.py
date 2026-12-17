@@ -275,6 +275,41 @@ class GapClearsTest(unittest.TestCase):
             v.close()
 
 
+class AbbreviationTest(unittest.TestCase):
+    """find.py matches words exactly, so the tutor searches every name for a topic at once."""
+
+    def setUp(self):
+        self.v = Vault()
+        self.v.run("lacuna.py", "setup", "--defaults")
+        (self.v.dir / "Sources/Endocrine").mkdir(parents=True, exist_ok=True)
+        (self.v.dir / "Sources/Endocrine/Ketoacidosis.md").write_text(
+            "# Diabetic ketoacidosis\n\n- Diabetic ketoacidosis: replace potassium before insulin when it is below 3.3.\n")
+
+    def tearDown(self):
+        self.v.close()
+
+    def test_abbreviation_alone_misses(self):
+        self.assertEqual(self.v.run("find.py", "DKA").returncode, 1)
+
+    def test_any_name_finds_it(self):
+        r = self.v.run("find.py", "DKA | diabetic ketoacidosis")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertRegex(r.stdout.splitlines()[0], r"^Sources/Endocrine/Ketoacidosis\.md:\d+")
+
+    def test_gap_names_all_miss(self):
+        r = self.v.run("find.py", "HHS | hyperosmolar hyperglycemic state")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("GAP | HHS | hyperosmolar hyperglycemic state", r.stdout)
+
+    def test_old_abbreviation_gap_clears(self):
+        (self.v.dir / "Sessions/2026-12-10 im.md").write_text("- GAP | DKA\n")
+        (self.v.dir / "Sessions/2026-12-12 im.md").write_text("- GAP | DKA | diabetic ketoacidosis\n")
+        r = self.v.run("lacuna.py")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        gaps = self.v.read("Dashboard.md").split("## Notes gaps", 1)
+        self.assertTrue(len(gaps) == 1 or "DKA" not in gaps[1].split("\n## ", 1)[0])
+
+
 class FindTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

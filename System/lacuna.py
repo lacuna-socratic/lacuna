@@ -421,14 +421,17 @@ def open_gaps(gaps):
         import find
     except ImportError:
         return gaps
-    out, seen = [], set()
+    out, seen, found = [], set(), set()
     for g in sorted(gaps, key=lambda g: g["d"], reverse=True):
         key = g["topic"].lower()
         if key not in seen:
             seen.add(key)
-            if not find.covered(g["topic"]):
+            if find.covered(g["topic"]):
+                found.update(name.lower() for name in find.names(g["topic"]))
+            else:
                 out.append(g)
-    return out
+    # A gap logged as "MI" is cleared once any gap naming MI, such as "MI | myocardial infarction", is covered.
+    return [g for g in out if not any(name.lower() in found for name in find.names(g["topic"]))]
 
 
 # ---------------------------------------------------------------- writing the pages
