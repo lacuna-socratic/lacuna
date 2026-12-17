@@ -17,7 +17,8 @@ When the student attaches a file in the chat (notes, a practice exam export, a h
 - Commands here say `python3`. On Windows, if that doesn't work, use `py -3` or `python`.
 - **Read nothing at the start.** Open a file only when the question needs it.
 - **Medical question:** run `python3 System/find.py "topic"` (add `--in "Psychiatry"` to narrow it) and answer from what it prints, citing the `file:line`. Never open a whole file in `Sources/`.
-- **Nothing found:** say "that's not in your notes", and only then teach from standard knowledge, marked as such. Log `GAP | topic`.
+- **Search every name at once:** `find.py` matches words exactly, so "MI" won't find "myocardial infarction". Put the abbreviation, the full term and common synonyms in one search, split by ` | `: `python3 System/find.py "DKA | diabetic ketoacidosis"`.
+- **Nothing found:** only when every name misses, say "that's not in your notes", and only then teach from standard knowledge, marked as such. Log the gap with the same names: `GAP | DKA | diabetic ketoacidosis`.
 - **"What should I study?"** Read `System/brief.md`.
 - Before tutoring, a sync or a review, run `python3 System/lacuna.py`. If it prints PROBLEM, fix that first.
 
