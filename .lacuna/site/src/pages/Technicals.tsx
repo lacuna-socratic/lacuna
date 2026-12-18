@@ -207,7 +207,7 @@ export default function Technicals() {
           <motion.p {...fadeUp(0)} className="mb-16 max-w-3xl text-base leading-relaxed text-muted-foreground">
             A skill is a set of instructions your AI follows for one job. Each is a folder with a <C>SKILL.md</C> file: a
             description that tells Claude when to use it, then the steps. They live in the vault's{" "}
-            <C>.claude/skills/</C>, where Claude finds them by itself. The same method is in <C>Tutor/Prompts/</C> as plain text for ChatGPT, Gemini or any other
+            <C>.claude/skills/</C>, where Claude finds them by itself. The same method is in <C>Tutor/Skills/</C> as plain text for ChatGPT, Gemini or any other
             AI. The tutoring loop is adapted from Jane Street's open-source <A href={LINKS.janeStreet}>Socratic tutor skill</A> (MIT).
           </motion.p>
           <div className="grid gap-16 md:grid-cols-2">

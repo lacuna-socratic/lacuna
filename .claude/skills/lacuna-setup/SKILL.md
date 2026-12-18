@@ -81,11 +81,11 @@ Ask them to say "done" or tell you what they see. If Obsidian asks whether to tr
 Set it up for the app you're in, then tell them exactly where to go each day:
 - **Claude, Code tab (or Claude Code):** this is already attached. Each day: open Claude, go to the Code tab, choose this folder (it stays in the recent list) and start a new session. Optional: a Cowork project made from this folder works too.
 - **A Claude Cowork project:** this project is the place. Each day, start a new task inside it.
-- **ChatGPT desktop:** in the project's menu choose **Edit project** → **Add folder** and pick this folder if it isn't added yet, then paste `Tutor/Prompts/project-instructions.md` (the part in the box) into the project's instructions. Each day, start a new chat inside that project.
+- **ChatGPT desktop:** in the project's menu choose **Edit project** → **Add folder** and pick this folder if it isn't added yet, then paste `Tutor/Skills/project-instructions.md` (the part in the box) into the project's instructions. Each day, start a new chat inside that project.
 - **Gemini (Mac app):** keep this folder in **Connected folders** and start each session from a chat that has it attached.
 - **Any other app:** tell them what you found. If it can't keep the folder attached, recommend Claude for tutoring.
 
-If the app has a project instructions field, paste `Tutor/Prompts/project-instructions.md` there for them, or show it and ask them to paste it. Claude's Code tab reads `AGENTS.md` by itself, so it needs nothing.
+If the app has a project instructions field, paste `Tutor/Skills/project-instructions.md` there for them, or show it and ask them to paste it. Claude's Code tab reads `AGENTS.md` by itself, so it needs nothing.
 
 ## Finish
 End with four short lines:

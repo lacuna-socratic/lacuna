@@ -43,7 +43,7 @@ Use one AI chat or project for Lacuna, attached to your vault folder, and study 
 | AI | How it connects |
 |---|---|
 | Claude (recommended) | Desktop app, Code tab: choose the vault folder (or a Cowork project made from it). The skills load by themselves |
-| ChatGPT | Desktop app: make a project, then Edit project → Add folder. Setup asks you to paste `Tutor/Prompts/project-instructions.md` |
+| ChatGPT | Desktop app: make a project, then Edit project → Add folder. Setup asks you to paste `Tutor/Skills/project-instructions.md` |
 | Gemini | Mac app: add the vault under Connected folders. On the web, paste a prompt and upload your brief each session |
 
 It works with what you already use: question-bank exports, a review book you own, NBME or COMSAE practice exams, your own notes. It doesn't come with any of them.
@@ -57,7 +57,7 @@ The top level of this repo **is** the vault, so the folder you download Lacuna i
 | `Start Here.md`, `Dashboard.md`, `Sources/`, `Inbox/`, `Sessions/`, `Tutor/`, … | The Obsidian vault. Your own notes and data in it stay out of git |
 | `System/` | The engine (Python 3.9+, no installs) |
 | `.claude/skills/` | Claude skills: setup, tutor, sync, coach, tidy, outline builders |
-| `Tutor/Prompts/` | The same method as plain prompts for any AI tool |
+| `Tutor/Skills/` | The same method as plain prompts for any AI tool |
 | `AGENTS.md` | What the AI follows in your vault, including setup |
 | `.lacuna/` | For developers: [the website](.lacuna/site), tests, sample data and the content check. Hidden in Obsidian. Left out of the ZIP download |
 

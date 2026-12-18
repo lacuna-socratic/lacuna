@@ -2,6 +2,11 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## [0.1.3] - 2026-12-18
+
+### Fixed
+- The plain-text version of the method for ChatGPT, Gemini and other AI tools moved from `Tutor/Prompts/` to `Tutor/Skills/`. The files are unchanged; `AGENTS.md`, setup, the README, the site and the dashboard tips now point to the new folder. If your vault still has a `Tutor/Prompts/` folder from an older version, you can delete it.
+
 ## [0.1.2] - 2026-12-18
 
 ### Fixed

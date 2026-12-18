@@ -1,6 +1,6 @@
 # Prompts for any AI tool
 
-The Lacuna method as plain prompts, for ChatGPT, Gemini or any AI that can't load Claude skills. They come with your vault, in `Tutor/Prompts/`.
+The Lacuna method as plain prompts, for ChatGPT, Gemini or any AI that can't load Claude skills. They come with your vault, in `Tutor/Skills/`.
 
 | Prompt | Use it to | Paste under it |
 |---|---|---|
