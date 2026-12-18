@@ -2,6 +2,13 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## [0.1.2] - 2026-12-18
+
+### Fixed
+- One rules file for every AI: the vault's rules now live only in `AGENTS.md`, which Claude Code, Codex, Cursor and other tools read by themselves. The separate `CLAUDE.md` is gone, so the two can no longer drift apart. The rules were checked against the current scripts and skills: the folder table now lists `Archive/`, `System/tidy-report.md`, `System/review-queue.md` and the tutor's status docs, and the v0.1.1 search rules (search every name at once, log a gap only when every name misses) are unchanged.
+- The session start message now points the AI to `AGENTS.md`, for older Claude Code versions and folders that already had a `CLAUDE.md` of their own.
+- The setup sentence on the site and in the README now says "read AGENTS.md".
+
 ## [0.1.1] - 2026-12-17
 
 ### Fixed

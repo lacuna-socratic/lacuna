@@ -629,7 +629,7 @@ def hello(cfg):
         print("Lacuna source repo (developer copy). Follow .lacuna/CLAUDE.md. Don't run student setup or tutoring here unless asked.")
         return 0
     if cfg is None:
-        print("Lacuna is not set up yet. Before anything else, run the first-run setup with the user in this chat: follow the lacuna-setup skill (.claude/skills/lacuna-setup/SKILL.md).")
+        print("Lacuna is not set up yet. Before anything else, run the first-run setup with the user in this chat: follow the lacuna-setup skill (.claude/skills/lacuna-setup/SKILL.md). The vault's rules are in AGENTS.md.")
         return 0
     notes = []
     inbox = [p for p in (ROOT / "Inbox").iterdir() if not p.name.startswith((".", "_"))] if (ROOT / "Inbox").exists() else []
@@ -638,8 +638,8 @@ def hello(cfg):
     tp = ROOT / "System/tidy-report.md"
     if tp.exists() and any(x.startswith("- ") for x in tp.read_text(encoding="utf8").splitlines()):
         notes.append("housekeeping items in System/tidy-report.md (lacuna-tidy, after the user's request, never mid-tutoring)")
-    if notes:
-        print("Lacuna: " + "; ".join(notes) + ".")
+    # AGENTS.md is the only rules file. Older Claude Code versions, and a folder with its own CLAUDE.md, don't load it by themselves.
+    print("Lacuna vault: follow AGENTS.md." + (" Also: " + "; ".join(notes) + "." if notes else ""))
     return 0
 
 

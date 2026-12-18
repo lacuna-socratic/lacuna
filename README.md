@@ -26,7 +26,7 @@ No terminal. Your AI does the setup with you.
 1. **Make a folder for your vault**, in Documents or a backed-up folder like iCloud Drive or OneDrive. Not Downloads or the Desktop.
 2. **Open that folder in your AI.** Claude's desktop app (recommended): the **Code** tab, then choose the folder.
 3. **Paste this into the chat:**
-   > Set up Lacuna in this folder. Download https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip, unzip it here, and move everything from the lacuna folder inside it into this folder, hidden files too. Don't delete or overwrite anything already here. Then read CLAUDE.md and set me up, one question at a time.
+   > Set up Lacuna in this folder. Download https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip, unzip it here, and move everything from the lacuna folder inside it into this folder, hidden files too. Don't delete or overwrite anything already here. Then read AGENTS.md and set me up, one question at a time.
 
    Rather do it by hand? [Download the ZIP](https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip), unzip it into your folder, and say **"set me up"**.
 4. **Answer its questions.** It checks the folder, checks Python, asks about your exam and the sources you own, builds your Dashboard, and walks you through opening the folder in [Obsidian](https://obsidian.md).
@@ -58,7 +58,7 @@ The top level of this repo **is** the vault, so the folder you download Lacuna i
 | `System/` | The engine (Python 3.9+, no installs) |
 | `.claude/skills/` | Claude skills: setup, tutor, sync, coach, tidy, outline builders |
 | `Tutor/Prompts/` | The same method as plain prompts for any AI tool |
-| `CLAUDE.md`, `AGENTS.md` | What the AI follows in your vault, including setup |
+| `AGENTS.md` | What the AI follows in your vault, including setup |
 | `.lacuna/` | For developers: [the website](.lacuna/site), tests, sample data and the content check. Hidden in Obsidian. Left out of the ZIP download |
 
 You can move or rename your vault folder any time. Nothing stores where it lives.
