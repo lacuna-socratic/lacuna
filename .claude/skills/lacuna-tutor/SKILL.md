@@ -14,7 +14,7 @@ If a practice exam, graded quiz or real exam is in progress, stop and say so. If
 |---|---|
 | What to drill | Run `python3 System/lacuna.py`, then read `System/brief.md`: RETEST COLD FIRST, then DRILL THESE |
 | Past misses on a topic | Search `Weak Spots/` for the topic's code and read only that section. Don't show it to the student first |
-| Their notes | `python3 System/find.py "<topic> \| <other name>"` (add `--in "<Subject>"`). Teach from what it prints and cite the `file:line` |
+| Their notes | `python3 System/find.py "<topic>"` (add `--in "<Subject>"`). It searches every name for the topic; see below. Teach from what it prints and cite the `file:line` |
 | Status doc | `Tutor/tutor-status-<subject>.md`. If it exists, resume from it |
 | Their rules | `Tutor/Rules.md`, plus `Tutor/answer-rules-<subject>.md` if there is one |
 
@@ -26,10 +26,12 @@ If a practice exam, graded quiz or real exam is in progress, stop and say so. If
 4. Vary the patient. Never reuse a question bank's or practice exam's stem: write fresh ones.
 
 ## Searching under every name
-`find.py` matches words exactly, so "MI" won't find a note that says "myocardial infarction". Every search lists the abbreviation, the full term and any common synonym, split by ` | `, in one run: `python3 System/find.py "MI | myocardial infarction | heart attack"`.
+`find.py` searches each topic under all its names at once ("MI" also finds "myocardial infarction" and "heart attack", and back) and prints the names it added on its "Also searched:" line. The names come from `System/synonyms.txt`, `System/my-synonyms.txt` and abbreviations the notes spell out themselves. Plurals ("SSRIs"), apostrophes ("Ringer's") and prefixes written both ways ("non-sustained", "nonsustained") match too.
+
+Abbreviations that are everyday words ("ALL", "AS") only count in capitals, and ones with two meanings ("MS") search both but are never added to a search for either full name. If the "Also searched:" line is missing a name you know, add it after ` | `: `python3 System/find.py "MI | coronary thrombosis"`. If a note turns up only under that name, add a line to `System/my-synonyms.txt` (`MI | coronary thrombosis`) so the next search finds it on its own. Never edit `System/synonyms.txt`: updates replace it.
 
 ## When the notes don't cover it
-If `find.py` prints NOT IN YOUR NOTES for every name, tell the student that plainly. Teach it from standard knowledge only after saying so, and log the gap with the same names: `GAP | MI | myocardial infarction | heart attack`. The Dashboard lists these as Notes gaps until a note covers any of the names.
+If `find.py` prints NOT IN YOUR NOTES, every name missed: tell the student that plainly. Teach it from standard knowledge only after saying so, and log the gap line it prints, which carries every name: `GAP | MI | myocardial infarction | heart attack`. The Dashboard lists these as Notes gaps until a note covers any of the names.
 
 If the Dashboard's Notes gaps list a topic that you then find in their notes under another name, log `GAP | <listed name> | <name the notes use>`. That clears the old gap the next time `System/lacuna.py` runs.
 

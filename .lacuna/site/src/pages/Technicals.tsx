@@ -34,7 +34,8 @@ const TREE: [string, ReactNode][] = [
 
 const ENGINE: [string, ReactNode][] = [
   ["lacuna.py", <>Builds the Dashboard, <C>Weak Spots/</C> and <C>System/brief.md</C> from your misses and session logs. <C>setup</C> runs first-run setup; <C>check</C> only validates.</>],
-  ["find.py", <>Searches your notes and prints matches as <C>file:line</C>, or <C>NOT IN YOUR NOTES</C>. This is how the tutor cites.</>],
+  ["find.py", <>Searches your notes under every name for a topic (<C>MI</C> also finds <C>myocardial infarction</C>) and prints matches as <C>file:line</C>, or <C>NOT IN YOUR NOTES</C>. This is how the tutor cites.</>],
+  ["synonyms.txt", <>Other names for common topics, read by <C>find.py</C>. Your own go in <C>my-synonyms.txt</C>, which updates never touch. Abbreviations your notes spell out, like <C>diabetic ketoacidosis (DKA)</C>, are learned by themselves.</>],
   ["log.py", "Appends result lines to today's session log and refuses lines it can't read."],
   ["ingest.py", <>Turns files in <C>Inbox/</C> into notes. Markdown, text, CSV, HTML and Word work out of the box; PDFs need <C>pdftotext</C> or <C>pypdf</C>.</>],
   ["tidy.py", "Finds duplicates and leftovers and writes a housekeeping report."],

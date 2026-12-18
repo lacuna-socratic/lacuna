@@ -18,6 +18,7 @@ Weak Spots/*
 Archive/*
 !Archive/.gitkeep
 System/config.json
+System/my-synonyms.txt
 System/misses.csv
 System/exams.csv
 System/brief.md

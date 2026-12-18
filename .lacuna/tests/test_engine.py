@@ -283,7 +283,7 @@ class GapClearsTest(unittest.TestCase):
 
 
 class AbbreviationTest(unittest.TestCase):
-    """find.py matches words exactly, so the tutor searches every name for a topic at once."""
+    """find.py searches every name for a topic at once, and still takes extra names after " | "."""
 
     def setUp(self):
         self.v = Vault()
@@ -295,13 +295,15 @@ class AbbreviationTest(unittest.TestCase):
     def tearDown(self):
         self.v.close()
 
-    def test_abbreviation_alone_misses(self):
-        self.assertEqual(self.v.run("find.py", "DKA").returncode, 1)
+    def test_abbreviation_alone_finds_it(self):
+        r = self.v.run("find.py", "DKA")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Also searched: diabetic ketoacidosis", r.stdout)
 
     def test_any_name_finds_it(self):
         r = self.v.run("find.py", "DKA | diabetic ketoacidosis")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertRegex(r.stdout.splitlines()[0], r"^Sources/Endocrine/Ketoacidosis\.md:\d+")
+        self.assertRegex(r.stdout, r"(?m)^Sources/Endocrine/Ketoacidosis\.md:\d+")
 
     def test_gap_names_all_miss(self):
         r = self.v.run("find.py", "HHS | hyperosmolar hyperglycemic state")
@@ -330,7 +332,7 @@ class FindTest(unittest.TestCase):
     def test_cites_file_and_line(self):
         r = self.v.run("find.py", "SIADH normal saline")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        first = r.stdout.splitlines()[0]
+        first = next(line for line in r.stdout.splitlines() if line.startswith("Sources/"))
         self.assertRegex(first, r"^Sources/Internal Medicine/Hyponatremia\.md:\d+")
 
     def test_says_when_notes_lack_it(self):
