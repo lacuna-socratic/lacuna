@@ -4,7 +4,7 @@ Copyright (c) 2026 Lacuna contributors
 
 This license covers the templates, sample notes and documentation in this
 repository: the vault's notes, folders and settings (everything at the top level
-except System/, .claude/ and Tutor/Prompts/, which are under LICENSE), .lacuna/samples/,
+except System/, .claude/ and Tutor/Skills/, which are under LICENSE), .lacuna/samples/,
 .lacuna/docs/ (except .lacuna/docs/assets/), README.md, METHOD.md and the error taxonomy.
 
 You are free to:

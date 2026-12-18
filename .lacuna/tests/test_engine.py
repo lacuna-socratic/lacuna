@@ -165,7 +165,9 @@ class LayoutTest(unittest.TestCase):
         for name in VAULT_ITEMS:
             self.assertTrue((REPO / name).exists(), name)
         self.assertTrue((REPO / ".claude/skills/lacuna-setup/SKILL.md").exists())
-        self.assertTrue((REPO / "Tutor/Prompts/project-instructions.md").exists())
+        self.assertTrue((REPO / "Tutor/Skills/project-instructions.md").exists())
+        self.assertTrue((REPO / "Tutor/Skills/tutor.md").exists())
+        self.assertFalse((REPO / "Tutor/Prompts").exists())  # moved to Tutor/Skills in v0.1.3
 
     def test_hook_uses_no_full_path(self):
         hook = (REPO / ".claude/settings.json").read_text(encoding="utf8")

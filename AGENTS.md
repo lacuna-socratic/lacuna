@@ -36,7 +36,7 @@ When the student attaches a file in the chat (notes, a practice exam export, a h
 | "convert my practice exam incorrects" | `practice-exam-converter` |
 | "give me the core / pass-level version" | `core-pass-layer` |
 
-The skills live in `.claude/skills/`. If your tool can't load them, use the plain prompts in `Tutor/Prompts/` instead: `tutor.md` for tutoring (with `System/brief.md` pasted under it), `log-format.md` for how to write results, and `outline.md`, `merge-incorrects.md`, `convert-practice-exam.md`, `core-pass.md` and `weekly-review.md` for the rest of the method.
+The skills live in `.claude/skills/`. If your tool can't load them, use the plain prompts in `Tutor/Skills/` instead: `tutor.md` for tutoring (with `System/brief.md` pasted under it), `log-format.md` for how to write results, and `outline.md`, `merge-incorrects.md`, `convert-practice-exam.md`, `core-pass.md` and `weekly-review.md` for the rest of the method.
 
 ## Where things live
 | Folder | What it is | Who writes it |

@@ -33,6 +33,7 @@ jobs:
           unzip -l lacuna.zip > list.txt
           grep -q "lacuna/System/lacuna.py" list.txt
           grep -q "lacuna/AGENTS.md" list.txt
+          grep -q "lacuna/Tutor/Skills/tutor.md" list.txt
           if grep -q "lacuna/.lacuna/site/" list.txt; then echo "The website leaked into the ZIP"; exit 1; fi
       - name: Attach it to the release
         env:

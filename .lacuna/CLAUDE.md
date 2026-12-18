@@ -23,7 +23,7 @@ The repo's top level IS the student's vault: they download Lacuna into a folder,
 - Top level — the Obsidian vault: `Start Here.md`, `Dashboard.md`, `Sources/`, `Inbox/`, `Sessions/`, `Tutor/`, `Weak Spots/`, `Library/`, `Archive/`, `.obsidian/`. Student data in them is gitignored.
 - `System/` — the engine (Python 3.9+, stdlib only).
 - `.claude/skills/` — Claude skills (SKILL.md folders); `lacuna-setup` is the whole first run.
-- `Tutor/Prompts/` — the same method as plain prompts for any other AI tool.
+- `Tutor/Skills/` — the same method as plain prompts for any other AI tool.
 - `.lacuna/samples/` — three topic notes and a small demo ledger, written from scratch.
 - `.lacuna/scripts/content_check.py` — the content check.
 - `.lacuna/site/` — the website (React + Vite). CI builds it; Cloudflare Pages builds and hosts it (root `.lacuna/site`, `npm ci && npm run build`, output `dist`). Videos are local only; `public/_headers` sets the security headers. `.gitattributes` keeps it out of the ZIP download.

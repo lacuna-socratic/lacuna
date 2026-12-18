@@ -74,7 +74,7 @@ const AIS: { name: string; tag?: string; lede: string; steps: ReactNode[] }[] = 
     steps: [
       <>Download Lacuna yourself with the <A href={LINKS.zip}>ZIP</A>, into your vault folder.</>,
       <>Add the folder under Connected folders, then say "set me up" in a chat that has it attached.</>,
-      <>Gemini on the web or Windows can't reach your folder. Paste <C>Tutor/Prompts/tutor.md</C> and upload <C>System/brief.md</C> each session, then paste the result lines it gives you into a file in <C>Sessions/</C>.</>,
+      <>Gemini on the web or Windows can't reach your folder. Paste <C>Tutor/Skills/tutor.md</C> and upload <C>System/brief.md</C> each session, then paste the result lines it gives you into a file in <C>Sessions/</C>.</>,
     ],
   },
 ];

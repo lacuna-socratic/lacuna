@@ -204,7 +204,7 @@ def setup(argv):
     next_steps = {
         "claude-code": "start every study session in Claude with this folder open, and say \"teach me\".",
         "claude-app": "start every study session in the Claude project linked to this folder, and say \"teach me\".",
-        "other-ai": "start every study session in the AI project or chat linked to this folder, and say \"teach me\". If it can't open the folder, paste Tutor/Prompts/tutor.md and System/brief.md instead.",
+        "other-ai": "start every study session in the AI project or chat linked to this folder, and say \"teach me\". If it can't open the folder, paste Tutor/Skills/tutor.md and System/brief.md instead.",
         "none": "drop your notes in Inbox/ and open Dashboard.md in Obsidian. To be tutored, set up Claude Code or another AI, then run setup again.",
     }[cfg["ai_tool"]]
     print("\nDone. Saved System/config.json and built your Dashboard.")
