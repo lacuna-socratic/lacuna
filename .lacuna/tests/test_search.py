@@ -1,5 +1,6 @@
-"""Tests for find.py's other names: the synonym lists, abbreviations the notes spell out, and looser spellings."""
+"""Tests for find.py's other names: the student's synonym list, abbreviations the notes spell out, and looser spellings."""
 import unittest
+from pathlib import Path
 
 from test_engine import Vault  # also puts System/ on sys.path
 import find  # noqa: E402
@@ -23,6 +24,18 @@ NOTE = """# Endocrine emergencies
 """
 
 
+LIST = """# my other names
+DKA | diabetic ketoacidosis
+PE | pulmonary embolism
+VT | ventricular tachycardia
+SSRI | selective serotonin reuptake inhibitor
+ALL | acute lymphoblastic leukemia
+MS | multiple sclerosis
+MS | mitral stenosis
+TTP | thrombotic thrombocytopenic purpura
+"""
+
+
 class SearchNamesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -30,6 +43,7 @@ class SearchNamesTest(unittest.TestCase):
         cls.v.run("lacuna.py", "setup", "--defaults")
         (cls.v.dir / "Sources/Endocrine").mkdir(parents=True, exist_ok=True)
         (cls.v.dir / "Sources/Endocrine/Emergencies.md").write_text(NOTE, encoding="utf8")
+        (cls.v.dir / "System/synonyms.txt").write_text(LIST, encoding="utf8")
 
     @classmethod
     def tearDownClass(cls):
@@ -79,15 +93,14 @@ class SearchNamesTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("GAP | TTP | thrombotic thrombocytopenic purpura", r.stdout)
 
-    def test_personal_list(self):
-        mine = self.v.dir / "System/my-synonyms.txt"
-        mine.write_text("# mine\nkalemia fix | potassium before insulin\n", encoding="utf8")
+    def test_learned_without_a_list(self):
+        lst = self.v.dir / "System/synonyms.txt"
+        lst.rename(lst.with_suffix(".off"))
         try:
-            r = self.find("kalemia fix")
-            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertIn("Also searched: potassium before insulin", r.stdout)
+            self.assertEqual(self.find("CSH").returncode, 0)
+            self.assertNotIn("thrombotic", self.find("TTP").stdout)
         finally:
-            mine.unlink()
+            lst.with_suffix(".off").rename(lst)
 
     def test_old_abbreviation_gap_clears_on_its_own(self):
         log = self.v.dir / "Sessions/2026-12-10 im.md"
@@ -110,10 +123,9 @@ class SpelledOutTest(unittest.TestCase):
         self.assertIn(("SSPE", "subacute sclerosing panencephalitis"), pairs)
         self.assertFalse(any(s in ("CT", "ICU") for s, _ in pairs))
 
-    def test_starter_list_parses(self):
-        groups = find.read_lists()
-        self.assertGreater(len(groups), 100)
-        self.assertTrue(all(len(g) > 1 for g in groups))
+    def test_no_list_ships(self):
+        root = Path(find.__file__).resolve().parent.parent
+        self.assertIn("System/synonyms.txt", (root / ".gitignore").read_text(encoding="utf8").splitlines())
 
 
 if __name__ == "__main__":
