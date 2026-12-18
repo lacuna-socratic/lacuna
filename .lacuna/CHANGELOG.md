@@ -2,10 +2,18 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-18
+
+### Added
+- Search finds a topic under all its names by itself. `System/find.py "MI"` also searches "myocardial infarction" and "heart attack", and the other way round, and prints the names it added on an "Also searched:" line. The tutor no longer has to remember to type every name.
+- The other names come from three places: `System/synonyms.txt`, a starter list of about 200 common abbreviations and synonyms (written fresh from general medical knowledge; updates replace it); `System/my-synonyms.txt`, your own list, which updates never touch; and abbreviations your notes spell out themselves, like "diabetic ketoacidosis (DKA)".
+- Plurals ("SSRIs"), apostrophes ("Ringer's") and prefixes written both ways ("non-sustained", "nonsustained") now match.
+- Abbreviations that are everyday words ("ALL", "AS") only count in capitals, and ones with two meanings ("MS") search both but are never added to a search for either full name.
+- When nothing matches, the `GAP` line `find.py` prints carries every name it tried, so the gap clears once a note covers any of them. Old gaps logged under an abbreviation alone now clear by themselves.
 
 ### Changed
 - The plain-text version of the method for ChatGPT, Gemini and other AI tools moved from `Tutor/Prompts/` to `Tutor/Skills/`. The files are unchanged; `AGENTS.md`, setup, the README, the site and the dashboard tips now point to the new folder. If your vault still has a `Tutor/Prompts/` folder from an older version, you can delete it.
+- `AGENTS.md`, the tutor skills, the method doc and the site's Technicals page describe the new search. Typing extra names after ` | ` still works for names no list knows.
 
 ## [0.1.2] - 2026-12-18
 

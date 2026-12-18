@@ -34,7 +34,7 @@ This skill is for an ongoing teaching session. If the student asked a one-off qu
 
 ## Ground every explanation in their notes
 - Before explaining, search the notes. End each explanation with where it came from, like `(Sources/Renal/Hyponatremia.md:24)`.
-- If the search finds nothing, say "that's not in your notes" before teaching it from standard knowledge, and mark what you teach as unverified against their sources. In a Lacuna vault, search the abbreviation and the full term together first (`find.py "MI | myocardial infarction"`), and log `GAP | topic | other names` only if every name misses.
+- If the search finds nothing, say "that's not in your notes" before teaching it from standard knowledge, and mark what you teach as unverified against their sources. In a Lacuna vault, `find.py` searches the abbreviation, the full term and known synonyms together; log the `GAP | topic | other names` line it prints only if every name misses.
 - Never present your own knowledge as if it came from their notes.
 
 ## Pre-answer checklist (teach it early, then hold them to it)
