@@ -283,7 +283,7 @@ class GapClearsTest(unittest.TestCase):
 
 
 class AbbreviationTest(unittest.TestCase):
-    """find.py searches every name for a topic at once, and still takes extra names after " | "."""
+    """With no synonym list and no "(DKA)" in the notes, the tutor adds other names after " | "."""
 
     def setUp(self):
         self.v = Vault()
@@ -295,10 +295,8 @@ class AbbreviationTest(unittest.TestCase):
     def tearDown(self):
         self.v.close()
 
-    def test_abbreviation_alone_finds_it(self):
-        r = self.v.run("find.py", "DKA")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("Also searched: diabetic ketoacidosis", r.stdout)
+    def test_abbreviation_alone_misses_without_a_list(self):
+        self.assertEqual(self.v.run("find.py", "DKA").returncode, 1)
 
     def test_any_name_finds_it(self):
         r = self.v.run("find.py", "DKA | diabetic ketoacidosis")

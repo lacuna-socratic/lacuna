@@ -75,7 +75,7 @@ Every answer can carry `sure` or `unsure`, and a right answer can be logged as `
 ## Grounded in your notes
 
 - The tutor searches your notes with `System/find.py` and cites `file:line` for every explanation.
-- It searches every name for a topic at once: "DKA" also finds "diabetic ketoacidosis", and back. The other names come from a starter list (`System/synonyms.txt`), your own list (`System/my-synonyms.txt`) and abbreviations your notes spell out themselves, like "diabetic ketoacidosis (DKA)". Plurals, apostrophes and hyphens match too, and the names it added are printed on an "Also searched:" line.
+- It searches every name for a topic at once: "DKA" also finds "diabetic ketoacidosis", and back. The other names come from abbreviations your notes spell out themselves, like "diabetic ketoacidosis (DKA)", and from your own synonym list (`System/synonyms.txt`), which the tutor starts only if a search misses a note written under another name. Plurals, apostrophes and hyphens match too, and the names it added are printed on an "Also searched:" line.
 - Abbreviations that are everyday words ("ALL") only count in capitals, and ones with two meanings ("MS") search both but are never added to a search for either full name, so a search can't drift to the wrong topic.
 - If no name is in the notes, it says "that's not in your notes", teaches from standard knowledge marked as such, and logs `GAP | topic | other names`.
 - The Dashboard's **Notes gaps** lists those topics. Add a note to `Sources/` that covers one, and it clears by itself.

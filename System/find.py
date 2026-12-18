@@ -6,10 +6,12 @@
   python3 System/find.py "MI management"
 
 Every topic is searched under all its names at once: "MI" also searches "myocardial infarction" and
-"heart attack", and the other way round. The other names come from three places:
-  - System/synonyms.txt, a starter list that ships with Lacuna (updates replace it)
-  - System/my-synonyms.txt, your own list (updates never touch it)
+"heart attack", and the other way round. The other names come from two places:
   - abbreviations your notes spell out themselves, like "diabetic ketoacidosis (DKA)"
+  - System/synonyms.txt, your own list, if you have one. Lacuna doesn't ship one: your AI starts it
+    when a search misses a note written under another name. One topic per line, names split by " | ":
+        MI | myocardial infarction | heart attack
+    Updates never touch it.
 The names it added are printed on an "Also searched:" line. Plurals ("SSRIs"), apostrophes ("Ringer's")
 and prefixes written both ways ("non-sustained", "nonsustained") match too. A name none of these know
 can still be added by hand after " | ": "MI | coronary thrombosis".
@@ -21,7 +23,7 @@ import math, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SYNONYM_FILES = (ROOT / "System" / "synonyms.txt", ROOT / "System" / "my-synonyms.txt")
+SYNONYM_FILES = (ROOT / "System" / "synonyms.txt",)
 STOP = set("a an and are as at be by for from has have how in is it of on or that the to was what when which who why with "
            "vs versus next best step most likely do does should patient patients".split())
 WORD = re.compile(r"[a-z0-9][a-z0-9+\-]*")
@@ -164,7 +166,7 @@ _cache = {}
 
 
 def name_groups():
-    """Every set of names for one topic: the two synonym lists, then what the notes spell out."""
+    """Every set of names for one topic: System/synonyms.txt, then what the notes spell out."""
     if "groups" not in _cache:
         groups = read_lists()
         known = {(key(a), key(b)) for g in groups for a in g for b in g if is_abbreviation(a)}

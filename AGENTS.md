@@ -17,7 +17,7 @@ When the student attaches a file in the chat (notes, a practice exam export, a h
 - Commands here say `python3`. On Windows, if that doesn't work, use `py -3` or `python`.
 - **Read nothing at the start.** Open a file only when the question needs it.
 - **Medical question:** run `python3 System/find.py "topic"` (add `--in "Psychiatry"` to narrow it) and answer from what it prints, citing the `file:line`. Never open a whole file in `Sources/`.
-- **Every name is searched:** `find.py` also tries each topic's other names ("DKA" finds "diabetic ketoacidosis", and back) and prints them on its "Also searched:" line. They come from `System/synonyms.txt`, the student's `System/my-synonyms.txt` and abbreviations their notes spell out, like "diabetic ketoacidosis (DKA)". Plurals, apostrophes and hyphens match too. A name it didn't try can be added after ` | `: `python3 System/find.py "DKA | ketoacidosis in diabetes"`. When a note turns up only under a name it didn't try, add a line for it to `System/my-synonyms.txt` (`name | other name`) so the next search finds it by itself.
+- **Every name is searched:** `find.py` also tries each topic's other names ("DKA" finds "diabetic ketoacidosis", and back) and prints them on its "Also searched:" line. They come from abbreviations their notes spell out, like "diabetic ketoacidosis (DKA)", and from `System/synonyms.txt` if the student has one. Plurals, apostrophes and hyphens match too. When the line lacks a name you know, add it after ` | `: `python3 System/find.py "DKA | diabetic ketoacidosis"`. If a note turns up only under that added name, the student needs a synonym list: add the line (`DKA | diabetic ketoacidosis`) to `System/synonyms.txt`, creating it if needed, and tell them once that you started one so searches find it by themselves next time. Don't create it for any other reason.
 - **Nothing found:** only when every name misses, say "that's not in your notes", and only then teach from standard knowledge, marked as such. Log the gap with the line `find.py` prints, which carries every name: `GAP | DKA | diabetic ketoacidosis`.
 - **"What should I study?"** Read `System/brief.md`.
 - Before tutoring, a sync or a review, run `python3 System/lacuna.py`. If it prints PROBLEM, fix that first.
@@ -48,7 +48,7 @@ The skills live in `.claude/skills/`. If your tool can't load them, use the plai
 | `Archive/` | Older copies of notes, out of search's way | `lacuna-tidy` |
 | `System/misses.csv` | Every missed question. Add rows; never delete them | `lacuna-sync`, with Python's csv module |
 | `System/exams.csv`, `System/config.json` | Scores, exam dates, systems, settings | `lacuna-sync`, `lacuna-setup` |
-| `System/synonyms.txt`, `System/my-synonyms.txt` | Other names for topics, one topic per line (`MI \| myocardial infarction`). `synonyms.txt` ships with Lacuna and updates replace it; `my-synonyms.txt` is the student's and updates never touch it | Lacuna; the tutor adds to `my-synonyms.txt` |
+| `System/synonyms.txt` | Optional. The student's other names for topics, one topic per line (`MI \| myocardial infarction`). Lacuna doesn't ship one; not in git | The tutor, only when a search missed a note under another name |
 | `System/tidy-report.md` | Housekeeping list | `System/tidy.py`; settled by `lacuna-tidy` |
 | `Sessions/` | Tutoring logs | `System/log.py` only |
 | `Tutor/` | Rules, error types, playbook, plan, coach log, status docs (`tutor-status-<subject>.md`) | `lacuna-coach`; the tutor writes status docs |
