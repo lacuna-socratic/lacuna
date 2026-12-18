@@ -36,7 +36,7 @@ export const ZIP = `${REPO}/releases/latest/download/lacuna.zip`;
 
 /** The one sentence a student pastes into their AI. It downloads the release ZIP, so GitHub counts AI installs too.
  *  Same wording as README.md (a test checks) and what the lacuna-setup skill expects. */
-export const SETUP_SENTENCE = `Set up Lacuna in this folder. Download ${ZIP}, unzip it here, and move everything from the lacuna folder inside it into this folder, hidden files too. Don't delete or overwrite anything already here. Then read CLAUDE.md and set me up, one question at a time.`;
+export const SETUP_SENTENCE = `Set up Lacuna in this folder. Download ${ZIP}, unzip it here, and move everything from the lacuna folder inside it into this folder, hidden files too. Don't delete or overwrite anything already here. Then read AGENTS.md and set me up, one question at a time.`;
 
 export const LINKS = {
   /* A release asset, so GitHub counts downloads. .github/workflows/release-zip.yml attaches it to every release. */

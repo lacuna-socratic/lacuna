@@ -12,7 +12,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 TEMPLATE = REPO
 SAMPLES = REPO / ".lacuna/samples"
 # The repo's top level is the vault. These are the parts a student gets; dev files live in .lacuna/.
-VAULT_ITEMS = ["AGENTS.md", "CLAUDE.md", "Dashboard.md", "Start Here.md", ".claude", ".obsidian",
+VAULT_ITEMS = ["AGENTS.md", "Dashboard.md", "Start Here.md", ".claude", ".obsidian",
                "Archive", "Inbox", "Library", "Sessions", "Sources", "System", "Tutor", "Weak Spots"]
 # A developer may have run setup in their own copy; tests always start from a fresh vault.
 STUDENT_FILES = ["System/config.json", "System/misses.csv", "System/exams.csv", "System/brief.md", "System/tidy-report.md"]
@@ -98,6 +98,11 @@ class SetupTest(unittest.TestCase):
         r = self.v.run("lacuna.py", "hello")
         self.assertIn("lacuna-setup", r.stdout)
         self.assertNotIn("terminal", r.stdout)
+
+    def test_hello_points_to_agents_md(self):
+        self.assertIn("AGENTS.md", self.v.run("lacuna.py", "hello").stdout)
+        self.assertEqual(self.v.run("lacuna.py", "setup", "--defaults").returncode, 0)
+        self.assertIn("AGENTS.md", self.v.run("lacuna.py", "hello").stdout)
 
     def test_hello_in_a_developer_copy(self):
         (self.v.dir / ".lacuna").mkdir()

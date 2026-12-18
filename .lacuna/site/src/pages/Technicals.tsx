@@ -27,7 +27,7 @@ const TREE: [string, ReactNode][] = [
   ["Tutor/", "Your rules, the weekly plan, the coach's log, saved tutor progress, and the plain prompts."],
   ["System/", <>The engine, your settings (<C>config.json</C>), the miss ledger and exam scores.</>],
   [".claude/skills/", "The ten skills. Hidden in Obsidian."],
-  ["CLAUDE.md, AGENTS.md", "The rules any AI follows in this folder, including how to run first-time setup."],
+  ["AGENTS.md", "The rules any AI follows in this folder, including how to run first-time setup."],
   [".obsidian/", "Lacuna's Obsidian settings, so the folder opens ready to use. Hidden in Obsidian."],
   [".lacuna/", "For developers: this website, tests, sample data and the content check. Hidden in Obsidian."],
 ];

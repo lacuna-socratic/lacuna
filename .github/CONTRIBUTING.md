@@ -25,7 +25,7 @@ To keep your own name, school or private project names out of commits, list them
 
 The website is in `.lacuna/site` (React + Vite): `cd .lacuna/site && npm ci && npm run dev`. It must load nothing from another server: put videos and fonts in `public/` or `src/`.
 
-The repo's top level is the vault students get, so the root `CLAUDE.md` is for the tutor. Contributor notes are in `.lacuna/CLAUDE.md`. Never commit your own study data: the `.gitignore` keeps notes, misses, scores and settings out, so don't force-add them.
+The repo's top level is the vault students get, so the root `AGENTS.md` is for the tutor. Contributor notes are in `.lacuna/CLAUDE.md`. Never commit your own study data: the `.gitignore` keeps notes, misses, scores and settings out, so don't force-add them.
 
 If the check flags a line that is genuinely safe (for example, an example in documentation), end the line with `content-check: allow` and explain why in the pull request.
 

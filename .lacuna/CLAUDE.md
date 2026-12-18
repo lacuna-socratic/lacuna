@@ -19,7 +19,7 @@ Step 2 CK / COMLEX Level 2 and clerkship shelf prep. Ships the METHOD
 MIT for code and skills (`LICENSE`); CC BY 4.0 for templates and docs (`LICENSE-CONTENT`).
 
 ## Architecture
-The repo's top level IS the student's vault: they download Lacuna into a folder, open it in their AI, and setup runs in chat. So the root `CLAUDE.md` and `AGENTS.md` are the tutor's instructions, not these. This file is for contributors; `.lacuna/dev-mode` (untracked, `touch` it once per clone) tells the AI and the session hook this copy is for development.
+The repo's top level IS the student's vault: they download Lacuna into a folder, open it in their AI, and setup runs in chat. So the root `AGENTS.md` is the tutor's instructions, not these. This file is for contributors; `.lacuna/dev-mode` (untracked, `touch` it once per clone) tells the AI and the session hook this copy is for development.
 - Top level — the Obsidian vault: `Start Here.md`, `Dashboard.md`, `Sources/`, `Inbox/`, `Sessions/`, `Tutor/`, `Weak Spots/`, `Library/`, `Archive/`, `.obsidian/`. Student data in them is gitignored.
 - `System/` — the engine (Python 3.9+, stdlib only).
 - `.claude/skills/` — Claude skills (SKILL.md folders); `lacuna-setup` is the whole first run.
