@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { ArrowRight, FileText, MessageCircleQuestion, Target } from "lucide-react";
 import {
-  CopyBox, Footer, Label, LogoMark, LoopVideo, Navbar, OnceVideo, Section, Serif, fadeIn, fadeUp, scrollToSection, stagger,
+  CopyBox, Footer, Label, LogoMark, LoopVideo, Navbar, Section, Serif, fadeIn, fadeUp, scrollToSection, stagger,
 } from "@/components/site";
 import { Button } from "@/components/ui/button";
 import { LINKS, SETUP_SENTENCE, VIDEOS } from "@/lib/utils";
@@ -36,22 +36,25 @@ const FEATURES = [
   { title: "Inbox", text: "Drop your own notes, lecture handouts, or exports from material you own into Inbox/. Lacuna turns each file into a clean Markdown note and files it by subject." },
   { title: "Outline", text: "Turn chapters from a review book you own into decision-first blocks built for clinical stems: the finding, the next best step, and the trap." },
   { title: "Misses", text: "Five specific error reasons, because each one has a different fix. When most misses are reasoning, more reading won't solve it, and Lacuna tells you." },
-  { title: "Dashboard", text: "Ranks what's next by how often you miss a topic and how much of the exam each system covers. Open Obsidian, study the top line, done." },
-  { title: "Tutor", text: "Every explanation cites the exact file:line in your vault. When your notes don't cover a topic, it says \"not in your notes\" and logs a gap." },
   { title: "Retest", text: "Missed topics return cold 3, 10 and 30 days out, and only reach Fixed after cold recall on separate days plus a later practice exam." },
   { title: "Honest", text: "A lucky guess earns zero credit. Sure-and-wrong answers get their own list, and systems never tested are listed, biggest share of the exam first." },
   { title: "Skills", text: "Ten skills come with the vault. Claude picks the right one when you say the phrase; other AIs get the same steps as plain prompts." },
 ];
 
 const SESSION = [
-  { title: "It reads your Dashboard", text: "Which topics are due for a cold retest, then your weakest topics, ranked by how much of the exam they cover." },
   { title: "Cold retests, no warning", text: "Two or three questions on things you missed before. No hint about what's coming, so it tests recall, not recognition." },
   { title: "A quick check before teaching", text: "A new topic is split into 4 to 10 smaller skills, with 3 to 5 questions before teaching anything, then a skill map rated 0 to 5." },
   { title: "One question at a time", text: "A fresh board-style case with five choices, your own past wrong answer planted among them. Give the letter, one line of reasoning, and whether you're sure." },
   { title: "Wrong? It asks, it doesn't tell", text: "A narrower question shows where your reasoning broke. It explains only after two or three tries, citing your notes, then tests again from another angle." },
-  { title: "Every answer is saved", text: "Correct, guessed, needed a hint, wrong, or not in your notes. The result goes into your vault and your Dashboard updates from it." },
   { title: "Levels are earned", text: "A skill moves up only after two separate correct answers, at least one from cold recall with the right reason." },
   { title: "It ends with a plan", text: "When the hour is up, it shows the skill map, names the one habit to change, and saves where you stopped." },
+];
+
+const CLIPS = [
+  { video: VIDEOS.search, title: "It searches under every name", text: "Ask about DKA and it also searches \"diabetic ketoacidosis\", using the names your own notes spell out." },
+  { video: VIDEOS.miss, title: "It teaches from your notes", text: "Every correction cites the file and line it came from, and the miss is saved the moment it's graded." },
+  { video: VIDEOS.gap, title: "It says when your notes don't cover it", text: "No answer from memory. The topic is logged as a gap, and clears once you add a note." },
+  { video: VIDEOS.dashboard, title: "Your Dashboard rebuilds itself", text: "Your biggest gaps first, weighted by how much of the exam each system covers. Open Obsidian, study the top line." },
 ];
 
 const PHRASES = ["just tell me", "harder", "easier", "show progress", "save state", "resume"];
@@ -186,8 +189,11 @@ function Mission() {
     <section className="px-6 sm:px-8 pb-24 pt-0 md:px-28 md:pb-32">
       <div className="mx-auto max-w-5xl">
         <motion.div {...fadeUp(0)} className="mx-auto mb-16 aspect-square w-full max-w-[800px]">
-          <LoopVideo {...VIDEOS.mission} className="h-full w-full object-cover" />
+          <LoopVideo {...VIDEOS.graph} className="h-full w-full object-cover" />
         </motion.div>
+        <motion.p {...fadeIn(0)} className="-mt-10 mb-16 text-center text-xs text-muted-foreground/70">
+          A vault growing: notes by subject, gaps linked to Weak Spots. Demo vault with made-up notes.
+        </motion.p>
         <div ref={ref}>
           <RevealText
             words={MISSION_1}
@@ -212,23 +218,41 @@ function Mission() {
 function HowItWorks() {
   return (
     <section id="how" className="border-t border-border/30">
-      <div className="relative overflow-hidden px-6 sm:px-8 py-28 md:px-28 md:py-36">
-        <LoopVideo {...VIDEOS.solution} className="absolute inset-0 h-full w-full object-cover" />
-        {/* Darken behind the heading, then fade into black at the top and bottom edges. */}
-        <div className="absolute inset-0 bg-gradient-to-r from-background/80 via-background/45 to-background/10" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-background to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-background to-transparent" />
-        <div className="relative z-10 mx-auto max-w-6xl">
+      <div className="px-6 sm:px-8 pb-12 pt-28 md:px-28 md:pt-36">
+        <div className="mx-auto max-w-6xl">
           <motion.div {...fadeIn(0)}><Label>How it works</Label></motion.div>
           <motion.h2 {...fadeUp(0)} className="max-w-4xl text-4xl font-medium tracking-[-1.5px] md:text-6xl">
             Every miss, tagged with <Serif>why.</Serif> Ranked by exam coverage.
           </motion.h2>
         </div>
       </div>
-      <div className="px-6 sm:px-8 pb-24 pt-12 md:px-28 md:pb-32">
-        <div className="mx-auto grid max-w-6xl gap-x-8 gap-y-12 sm:grid-cols-2 md:grid-cols-4">
+      <div className="px-6 sm:px-8 pb-8 md:px-28">
+        <div className="mx-auto flex max-w-6xl flex-col gap-16 md:gap-24">
+          {CLIPS.map((c, i) => (
+            <motion.figure
+              key={c.title}
+              {...fadeUp(0)}
+              className={`grid items-center gap-6 md:gap-14 ${i % 2 ? "md:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]" : "md:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]"}`}
+            >
+              <div className={`overflow-hidden rounded-2xl border border-border/40 bg-card ${i % 2 ? "md:order-2" : ""}`}>
+                <LoopVideo {...c.video} className="block aspect-[720/852] w-full object-cover md:aspect-[1080/658]" />
+              </div>
+              <figcaption className={i % 2 ? "md:order-1" : ""}>
+                <span className="mb-3 block font-serif text-2xl italic text-muted-foreground">{i + 1}</span>
+                <h3 className="mb-3 text-2xl font-medium tracking-[-0.5px] md:text-3xl">{c.title}</h3>
+                <p className="text-base leading-relaxed text-muted-foreground">{c.text}</p>
+              </figcaption>
+            </motion.figure>
+          ))}
+        </div>
+        <motion.p {...fadeIn(0)} className="mx-auto mt-16 max-w-6xl text-xs text-muted-foreground/70">
+          Real output from Lacuna's scripts, run on a demo vault with made-up notes.
+        </motion.p>
+      </div>
+      <div className="px-6 sm:px-8 pb-24 pt-16 md:px-28 md:pb-32">
+        <div className="mx-auto grid max-w-6xl gap-x-8 gap-y-12 sm:grid-cols-2 md:grid-cols-3">
           {FEATURES.map((f, i) => (
-            <motion.div key={f.title} {...fadeUp(stagger(i % 4))}>
+            <motion.div key={f.title} {...fadeUp(stagger(i % 3))}>
               <h3 className="mb-2 text-base font-semibold">{f.title}</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">{f.text}</p>
             </motion.div>
@@ -304,8 +328,8 @@ function Boundaries() {
 function GetLacuna() {
   return (
     <section id="get" className="relative overflow-hidden border-t border-border/30 px-6 sm:px-8 py-32 md:px-28 md:py-44">
-      <OnceVideo {...VIDEOS.cta} className="absolute inset-0 z-0 h-full w-full object-cover" />
-      <div className="absolute inset-0 z-[1] bg-background/45" />
+      <LoopVideo {...VIDEOS.graphWide} className="absolute inset-0 z-0 h-full w-full object-cover" />
+      <div className="absolute inset-0 z-[1] bg-background/80" />
       <div className="relative z-10 mx-auto flex max-w-2xl flex-col items-center text-center">
         <motion.div {...fadeIn(0)} className="mb-8"><LogoMark size="lg" /></motion.div>
         <motion.h2 {...fadeUp(0)} className="font-serif text-5xl italic md:text-7xl">Get Lacuna</motion.h2>

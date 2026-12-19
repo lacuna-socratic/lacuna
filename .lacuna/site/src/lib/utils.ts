@@ -54,7 +54,10 @@ export const LINKS = {
 /* Lacuna's own clips, served from this site only (public/videos/). Nothing loads from another server. */
 export const VIDEOS = {
   hero: { src: "videos/hero.mp4" },
-  mission: { src: "videos/mission.mp4" },
-  solution: { src: "videos/solution.mp4" },
-  cta: { src: "videos/cta.mp4" },
+  graph: { src: "videos/graph-square.mp4" },
+  graphWide: { src: "videos/graph-wide.mp4" },
+  search: { src: "videos/search.mp4", phoneSrc: "videos/search-phone.mp4" },
+  miss: { src: "videos/miss.mp4", phoneSrc: "videos/miss-phone.mp4" },
+  gap: { src: "videos/gap.mp4", phoneSrc: "videos/gap-phone.mp4" },
+  dashboard: { src: "videos/dashboard.mp4", phoneSrc: "videos/dashboard-phone.mp4" },
 };

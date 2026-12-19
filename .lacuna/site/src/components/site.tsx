@@ -187,11 +187,14 @@ const prefersReducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Looping muted clip, served from this site. Reduced motion shows the first frame only. */
-export function LoopVideo({ src, className }: { src: string; className?: string }) {
+export function LoopVideo({ src, phoneSrc, className }: { src: string; phoneSrc?: string; className?: string }) {
   const still = prefersReducedMotion();
+  /* A phone gets the zoomed-in cut of a clip when there is one, so its text stays readable. */
+  const [small] = useState(() => Boolean(phoneSrc) && window.matchMedia("(max-width: 767px)").matches);
+  const file = small && phoneSrc ? phoneSrc : src;
   return (
-    <video className={className} autoPlay={!still} muted loop={!still} playsInline preload={still ? "metadata" : "auto"} aria-hidden="true">
-      <source src={src} type="video/mp4" />
+    <video key={file} className={className} autoPlay={!still} muted loop={!still} playsInline preload={still ? "metadata" : "auto"} aria-hidden="true">
+      <source src={file} type="video/mp4" />
     </video>
   );
 }
