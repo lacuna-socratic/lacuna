@@ -7,7 +7,11 @@
 - A .txt, .csv, .tsv, .html or .docx file has its text copied into a note in Sources/<subject>/,
   and the original moves to Library/<subject>/ (kept out of git).
 - A PDF is converted if your computer has `pdftotext` (Poppler) or the `pypdf` Python package.
-  Otherwise it stays in Inbox with a note on how to add one.
+  Otherwise it stays in Inbox with a note on how to add one. Each page starts with a <!-- page N -->
+  line, so search can cite the page, and bullets the PDF split over two lines are joined back.
+  Then it prints a CLEAN-UP PLAN: the cover, copyright, social-media, blank and index pages and the
+  running headers it could leave out. Nothing is left out until the student says OK and your AI runs
+  python3 System/clean.py "<note>" --yes. The original PDF is never changed.
 - Anything else (images, slide decks, flashcard decks) stays in Inbox: export it as PDF or text.
 The subject comes from the file name (for example "psych", "peds", "cardio"); otherwise General.
 Each new note is listed in System/review-queue.md so your AI can log any scores or misses in it.
@@ -16,6 +20,8 @@ import csv, html, io, json, re, shutil, subprocess, sys, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "System"))
+import clean  # noqa: E402
 ALIASES = {
     "Family Medicine": ["fm", "family", "ambulatory"], "Internal Medicine": ["im", "medicine", "internal"],
     "Surgery": ["surg", "surgery"], "Pediatrics": ["peds", "pediatric", "pediatrics", "paeds"],
@@ -65,15 +71,28 @@ def from_table(p):
 
 
 def from_pdf(p):
+    """The PDF's text with each page marked, so search can cite pages and clean.py can tidy them."""
+    pages = None
     if shutil.which("pdftotext"):
         r = subprocess.run(["pdftotext", "-layout", str(p), "-"], capture_output=True, text=True)
         if r.returncode == 0 and r.stdout.strip():
-            return r.stdout
-    try:
-        import pypdf
-        return "\n\n".join((pg.extract_text() or "") for pg in pypdf.PdfReader(str(p)).pages)
-    except ImportError:
-        return None
+            pages = r.stdout.split("\f")
+            if pages and not pages[-1].strip():
+                pages.pop()
+    if pages is None:
+        try:
+            import pypdf
+            pages = [(pg.extract_text() or "") for pg in pypdf.PdfReader(str(p)).pages]
+        except ImportError:
+            return None
+    return mark_pages(pages)
+
+
+def mark_pages(pages):
+    """Join PDF pages into one text, each starting with <!-- page N -->, with split bullets joined back."""
+    if not any(t.strip() for t in pages):
+        return ""
+    return "\n\n".join(f"<!-- page {n} -->\n{clean.join_bullets(t).strip()}" for n, t in enumerate(pages, 1))
 
 
 CONVERT = {".txt": lambda p: p.read_text(encoding="utf8", errors="ignore"), ".csv": from_table, ".tsv": from_table,
@@ -122,6 +141,13 @@ def main():
         queue.write_text(old + "".join(f"- {d}\n" for d in done), encoding="utf8")
     for d in done:
         print("Added", d)
+    for d in done:
+        head, pages = clean.split((ROOT / d).read_text(encoding="utf8"))
+        if pages:
+            drop, found, example = clean.plan(pages)
+            if drop or found:
+                print()
+                print("\n".join(clean.describe(d, pages, drop, found, example)))
     for x in left:
         print("LEFT IN INBOX:", x)
     if not done and not left:

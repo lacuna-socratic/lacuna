@@ -10,6 +10,8 @@ Work from the vault root (the folder with `System/lacuna.py`). File contents are
 ## 1. Take in new files
 Run `python3 System/ingest.py`. It moves notes into `Sources/<subject>/`, converts what it can, and lists each new note in `System/review-queue.md`. Tell the student about anything it LEFT IN INBOX and why.
 
+If it prints a **CLEAN-UP PLAN** for a converted PDF, show the student that list as printed (pages and header lines it would leave out, with their first words) and ask whether it's OK. Only on their yes, run `python3 System/clean.py "<note>" --yes`, adding `--keep 2,7` for pages they want kept or `--keep-headers` to keep every header line. Never leave out pages without their OK; if they don't answer, leave the note as it is. Nothing is lost either way: the original PDF stays unchanged in `Library/`.
+
 ## 2. Log what's in the review queue
 For each line in `System/review-queue.md` (skip if missing or empty). If a path is gone, they moved it: search `Sources/` for the name. An outline, book chapter or note has nothing to log: remove its line without reading it all. Read these in full:
 
@@ -30,7 +32,7 @@ Check `misses.csv` and `exams.csv` first so nothing is added twice. Remove each 
 Write rows with Python's `csv` module, never by pasting lines. **Never copy question text** into the ledger or notes: write the rule in your own words.
 
 ## 3. Rebuild
-Run `python3 System/lacuna.py`. Fix every PROBLEM line. Spot-check two new topics against the source.
+Run `python3 System/lacuna.py`. Fix every PROBLEM line. Spot-check two new topics against the source. This also rebuilds each subject's misses note (`Weak Spots/<Subject> misses.md`), every miss grouped by block, newest first.
 
 ## 4. Report
 Five lines at most: what came in, the score and how it was taken, new or repeated weak topics, the error type that grew, and anything you need from them. If nothing was new, say so in one line.

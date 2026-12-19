@@ -2,6 +2,18 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## [0.3.0] - 2026-12-19
+
+### Added
+- **Your own notes come first in search.** `System/find.py` now shows your own outlines and notes first, then practice forms, misses and pattern guides, then raw books and premade decks. Which folder is which is set under `layers` in `System/config.json`: setup fills it in, you can add your own folder names, and a folder on no list sits in the middle. Vaults set up before this use the same defaults.
+- The order only breaks ties between passages that match equally well, so a better match is never pushed below a worse one. Every note is still searched: a fact that is only in a book still turns up, and what counts as a Notes gap is exactly the same. When the passages shown leave out a layer, an "Also matches:" line names its best match, so nothing is hidden.
+- **PDFs keep their page numbers.** A converted PDF marks each page, and search shows `p. N` next to the heading so the tutor can cite the page. Bullets the PDF split across two lines are joined back.
+- **Tidying converted PDFs, only with your OK.** After converting a PDF, `ingest.py` prints a clean-up plan: the cover, copyright, social-media, blank and index pages and the running headers and footers it could leave out, with the first words of each. Nothing is left out until you say OK and your AI runs `python3 System/clean.py "<note>" --yes` (`--keep 2,7` keeps pages, `--keep-headers` keeps header lines). Every check errs toward keeping a page: a short page with a table, a number or a real sentence stays, a copyright footer on every page is not a copyright page, and an index must be in the back part of the book under an "Index" heading. `clean.py` only edits notes in `Sources/`; the original PDF in `Library/` is never changed.
+- **A misses note per subject.** `Weak Spots/<Subject> misses.md` lists every miss, grouped by block (practice exam, quiz or tutoring day), newest first, each linked to its Weak Spots section. It's generated and rebuilds every time a block is logged, so it never holds anything you write. The Dashboard links to it.
+
+### Changed
+- `AGENTS.md`, the setup, sync and tutor skills, the method doc, the Inbox guide and the site's Technicals page describe the new search order, the clean-up plan and the misses notes.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

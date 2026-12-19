@@ -31,6 +31,8 @@ If a practice exam, graded quiz or real exam is in progress, stop and say so. If
 Abbreviations that are everyday words ("ALL", "AS") only count in capitals, and ones with two meanings ("MS") search both but are never added to a search for either full name. If the "Also searched:" line is missing a name you know, add it after ` | `: `python3 System/find.py "MI | myocardial infarction"`. If a note turns up only under that added name, their notes need a synonym list: add the line (`MI | myocardial infarction`) to `System/synonyms.txt`, creating it if it doesn't exist, and tell the student once that you started one so their searches find it on their own. Don't create the list otherwise.
 
 ## When the notes don't cover it
+It shows the student's own notes first (`[your notes]`), then forms, misses and pattern guides, then raw books and decks (`[reference]`). Cite their own notes when they cover the point; use a book passage, or one named on the "Also matches:" line, when it holds a fact their notes lack. A `p. N` after the heading is the page of a converted PDF: cite it with the file.
+
 If `find.py` prints NOT IN YOUR NOTES, every name missed: tell the student that plainly. Teach it from standard knowledge only after saying so, and log the gap line it prints, which carries every name: `GAP | MI | myocardial infarction | heart attack`. The Dashboard lists these as Notes gaps until a note covers any of the names.
 
 If the Dashboard's Notes gaps list a topic that you then find in their notes under another name, log `GAP | <listed name> | <name the notes use>`. That clears the old gap the next time `System/lacuna.py` runs.

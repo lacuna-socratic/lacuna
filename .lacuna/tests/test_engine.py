@@ -264,6 +264,40 @@ class DemoDashboardTest(unittest.TestCase):
         self.assertTrue((self.v.dir / "System/brief.md").is_file())
 
 
+class MissesNoteTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.v = Vault(demo=True)
+        cls.v.run("lacuna.py", "setup", "--defaults")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.v.close()
+
+    def test_one_note_per_subject_grouped_by_block(self):
+        note = self.v.read("Weak Spots/Internal Medicine misses.md")
+        self.assertIn("Don't edit this page", note)
+        self.assertIn("## Practice exam 1 (demo)", note)
+        self.assertIn("[[Weak Spots/Renal, Urinary and Reproductive#", note)
+        block = note.split("## Practice exam 1 (demo)", 1)[1].split("\n## ", 1)[0]
+        qs = [line.split("|")[1].strip() for line in block.splitlines() if line.startswith("| ") and line.split("|")[1].strip().isdigit()]
+        self.assertEqual(qs, sorted(qs, key=int))
+
+    def test_dashboard_links_it(self):
+        self.assertIn("[[Weak Spots/Internal Medicine misses|Internal Medicine]]", self.v.read("Dashboard.md"))
+
+    def test_rebuilt_when_a_block_is_logged(self):
+        import csv as _csv
+        with open(self.v.dir / "System/misses.csv", "a", newline="", encoding="utf8") as f:
+            _csv.writer(f).writerow(["t-q1", "2026-12-12", "Internal Medicine", "Practice exam 9 (test)", "1", "cardio",
+                                     "new-test-topic", "a → b", "Cue: then act", "knowledge", "student", "1.0"])
+        (self.v.dir / "Weak Spots/Internal Medicine misses.md").write_text("my edit", encoding="utf8")
+        self.v.run("lacuna.py")
+        note = self.v.read("Weak Spots/Internal Medicine misses.md")
+        self.assertNotIn("my edit", note)
+        self.assertLess(note.index("## Practice exam 9 (test)"), note.index("## Practice exam 1 (demo)"))
+
+
 class GapClearsTest(unittest.TestCase):
     def test_gap_clears_when_a_note_covers_it(self):
         v = Vault()
