@@ -34,6 +34,8 @@ No terminal. Your AI does the setup with you.
 
 Want to look around first? Once Lacuna is in your folder, say **"show me a demo"**.
 
+**Updating:** say **"update Lacuna"** in that chat. It replaces only Lacuna's own files and never touches your notes, misses or settings. Set up before v0.3.1? The first time, paste the sentence under [Update Lacuna](https://lacunamethod.net/install#update) instead.
+
 Step by step, with ChatGPT and Gemini too: [the install guide](https://lacunamethod.net/install).
 
 ## Works with

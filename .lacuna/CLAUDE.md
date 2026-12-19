@@ -26,6 +26,7 @@ The repo's top level IS the student's vault: they download Lacuna into a folder,
 - `Tutor/Skills/` — the same method as plain prompts for any other AI tool.
 - `.lacuna/samples/` — three topic notes and a small demo ledger, written from scratch.
 - `.lacuna/scripts/content_check.py` — the content check.
+- `System/update.py` — the student's updater; `System/release-history.json` (built by `.lacuna/scripts/release_history.py`) lists what each release shipped.
 - `.lacuna/site/` — the website (React + Vite). CI builds it; Cloudflare Pages builds and hosts it (root `.lacuna/site`, `npm ci && npm run build`, output `dist`). Videos are local only; `public/_headers` sets the security headers. `.gitattributes` keeps it out of the ZIP download.
 - Releases: publishing a GitHub Release (tag `vX.Y.Z`) runs `.github/workflows/release-zip.yml`, which attaches `lacuna.zip` (git archive, so export-ignore holds). The site's Download ZIP links to `releases/latest/download/lacuna.zip`, and GitHub counts those downloads.
 - `.lacuna/docs/METHOD.md` — the single source for the method.
@@ -43,5 +44,7 @@ Mac and Windows parity. No hype.
 ## Workflow
 - Plan mode for structural changes; stop for review between steps.
 - Semantic version tags; update .lacuna/CHANGELOG.md every release.
+- Each release PR: set `VERSION` in `System/update.py` to the new version and run `python3 .lacuna/scripts/release_history.py` so the updater knows every earlier release (tests check both).
+- Students update with "update Lacuna" (`System/update.py`): it replaces only files a release ships. A new student-owned file must be gitignored or live in a student folder, and a shipped file students are meant to edit goes in `YOURS_TO_EDIT`.
 - Keep the README quickstart under 10 steps.
 - Engine changes need a test in `.lacuna/tests/` and must stay Python 3.9-compatible with no dependencies.

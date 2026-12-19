@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { CopyBox, CopyLine, Footer, Label, Navbar, PageHeader, Section, Serif, fadeIn, fadeUp, stagger } from "@/components/site";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { LINKS, SETUP_SENTENCE } from "@/lib/utils";
+import { LINKS, SETUP_SENTENCE, UPDATE_SENTENCE } from "@/lib/utils";
 
 const A = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} className="text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground">
@@ -85,6 +85,7 @@ const DAILY = [
   { when: "After a practice exam", what: <>Take it timed, alone, nothing looked up. Attach the results with one line on how you took it, then say "sync".</> },
   { when: "Once a week", what: <>Say "weekly review".</> },
   { when: "When you guess", what: <>Say so. A guess earns no credit, and that keeps the Dashboard honest.</> },
+  { when: "New version out", what: <>Say "update Lacuna". Your notes, misses, scores and settings stay exactly as they are. See <A href="#update">Update Lacuna</A>.</> },
   { when: "Try the demo", what: <>Once Lacuna is in your folder, say "show me a demo". Your AI makes a separate Lacuna Demo vault next to yours, filled with made-up practice data, so your real vault stays clean.</> },
 ];
 
@@ -94,6 +95,7 @@ const HELP = [
   { q: "My AI can't see the folder", a: <>Folders only connect in the desktop apps, not on the website or phone. Check the folder is attached to the chat or project you're in, then say "set me up" again.</> },
   { q: "Can I move or rename my vault later?", a: <>Yes. Nothing in Lacuna stores where the folder lives. Close Obsidian and your AI, move the folder, then open it from the new place in both.</> },
   { q: "Want to change your exam date or settings later?", a: <>Tell your AI, in your Lacuna chat: "change my exam date to …".</> },
+  { q: "Not sure which version you have?", a: <>Say "update Lacuna" anyway (or paste the sentence under <A href="#update">Update Lacuna</A>). It works out your version itself and says "up to date" if there's nothing new.</> },
   { q: "Still stuck?", a: <><A href={LINKS.issues}>Open a setup-help issue.</A> Never paste your notes or anything about a patient.</> },
 ];
 
@@ -233,6 +235,48 @@ export default function Install() {
                 </motion.div>
               ))}
             </dl>
+          </div>
+        </Section>
+
+        <Section id="update" glow="right">
+          <div className="grid gap-12 md:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] md:gap-16">
+            <div>
+              <motion.div {...fadeIn(0)}><Label>Update Lacuna</Label></motion.div>
+              <motion.h2 {...fadeUp(0)} className="text-4xl font-medium tracking-[-1.5px] md:text-6xl">
+                New version? <Serif>Say so.</Serif>
+              </motion.h2>
+              <motion.p {...fadeUp(0.08)} className="mt-6 text-sm text-muted-foreground">
+                Your notes, misses, scores, sessions and settings are never touched.
+              </motion.p>
+            </div>
+            <motion.div {...fadeUp(0.08)}>
+              <ol className="grid gap-8">
+                <li className="grid grid-cols-[3rem_minmax(0,1fr)] gap-4 border-t border-border/30 pt-6">
+                  <span className="font-serif text-3xl italic text-muted-foreground">1</span>
+                  <div>
+                    <p className="text-base leading-relaxed text-hero-subtitle">
+                      <span className="font-semibold text-foreground">In your Lacuna chat, say "update Lacuna".</span>{" "}
+                      Your AI downloads the latest version, replaces only Lacuna's own files, and tells you what's new.
+                    </p>
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      If you changed one of Lacuna's files, a copy is saved in <C>Archive/</C> first. Files that are yours to
+                      edit, like <C>Tutor/Rules.md</C> and your study plan, stay as you left them.
+                    </p>
+                  </div>
+                </li>
+                <li className="grid grid-cols-[3rem_minmax(0,1fr)] gap-4 border-t border-border/30 pt-6">
+                  <span className="font-serif text-3xl italic text-muted-foreground">2</span>
+                  <div>
+                    <p className="text-base leading-relaxed text-hero-subtitle">
+                      <span className="font-semibold text-foreground">Your AI doesn't know how?</span>{" "}
+                      Vaults from before version 0.3.1 have no <C>System/update.py</C> yet. The first time, paste this into
+                      your Lacuna chat instead. After that, "update Lacuna" is all you need.
+                    </p>
+                    <CopyBox text={UPDATE_SENTENCE} label="Copy" className="mt-4" />
+                  </div>
+                </li>
+              </ol>
+            </motion.div>
           </div>
         </Section>
 

@@ -2,6 +2,18 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## [0.3.1] - 2026-12-19
+
+### Added
+- **"update Lacuna".** Tell your AI "update Lacuna" and it runs `System/update.py`, which downloads the latest release and replaces only Lacuna's own files. Your notes, sessions, misses, scores, settings, synonyms, Weak Spots, Library, Archive and any file you added are never read or written. It works out which version you had, lists what it changed, and shows what's new since then.
+- A Lacuna file you changed is saved to `Archive/` before it's replaced. The files meant for you to edit (`Tutor/Rules.md`, `Plan.md`, `Playbook.md`, `Coach Log.md`, Obsidian and Claude settings) stay as you left them, and the new version is saved to `Archive/` so you can compare. `--check` shows what would change without changing anything.
+- Files older versions shipped and this one doesn't are cleaned up: the old `CLAUDE.md` (before v0.1.2) and `Tutor/Prompts/` (before v0.2.0). If you had changed one, it's moved to `Archive/` instead.
+- **Vaults from before this version** don't have the updater yet. The first time, paste the sentence under "Update Lacuna" on the site's install page into your Lacuna chat; after that, "update Lacuna" is enough. Updating was tested from every release back to v0.1.0.
+- `System/release-history.json` lists the files each release shipped, which is how the updater tells Lacuna's files from yours. `.lacuna/scripts/release_history.py` rebuilds it, and a test fails if a release is missing.
+
+### Changed
+- `AGENTS.md`, Start Here, the README and the site's install page describe updating.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
