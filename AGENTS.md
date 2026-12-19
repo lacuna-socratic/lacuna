@@ -11,13 +11,14 @@ If `System/config.json` doesn't exist, the vault isn't set up. Before anything e
 Every study session must run in an AI chat attached to this folder (Claude's Code tab with this folder open, or a project linked to it). If the student seems to be studying somewhere that can't see the folder, or pastes results from another chat, say so once: answers given elsewhere aren't saved, so the Dashboard can't learn from them. Help them log those results with `python3 System/log.py`.
 
 ## Files attached in chat
-When the student attaches a file in the chat (notes, a practice exam export, a handout), save a copy to `Inbox/` and run `python3 System/ingest.py`. Then treat it like any other note. Never put anything about a real patient in the vault.
+When the student attaches a file in the chat (notes, a practice exam export, a handout), save a copy to `Inbox/` and run `python3 System/ingest.py`. Then treat it like any other note. If it prints a CLEAN-UP PLAN for a PDF, show the student that list of pages and header lines word for word and ask before running `python3 System/clean.py "<note>" --yes` (add `--keep 2,7` for any page they want kept). Never run `--yes` without their OK. The original PDF in `Library/` is never changed. Never put anything about a real patient in the vault.
 
 ## Spend few tokens
 - Commands here say `python3`. On Windows, if that doesn't work, use `py -3` or `python`.
 - **Read nothing at the start.** Open a file only when the question needs it.
 - **Medical question:** run `python3 System/find.py "topic"` (add `--in "Psychiatry"` to narrow it) and answer from what it prints, citing the `file:line`. Never open a whole file in `Sources/`.
 - **Every name is searched:** `find.py` also tries each topic's other names ("DKA" finds "diabetic ketoacidosis", and back) and prints them on its "Also searched:" line. They come from abbreviations their notes spell out, like "diabetic ketoacidosis (DKA)", and from `System/synonyms.txt` if the student has one. Plurals, apostrophes and hyphens match too. When the line lacks a name you know, add it after ` | `: `python3 System/find.py "DKA | diabetic ketoacidosis"`. If a note turns up only under that added name, the student needs a synonym list: add the line (`DKA | diabetic ketoacidosis`) to `System/synonyms.txt`, creating it if needed, and tell them once that you started one so searches find it by themselves next time. Don't create it for any other reason.
+- **Your own notes come first:** `find.py` shows the student's outlines before practice forms, misses and pattern guides, and those before raw books and premade decks (marked `[your notes]` and `[reference]`). Every note is still searched: a fact only in a book still turns up, and its "Also matches:" line names the best match from any layer the shown passages left out. Prefer citing their own notes when they cover it. Which folder sits in which layer is set under `layers` in `System/config.json`; a folder on no list counts as the middle layer.
 - **Nothing found:** only when every name misses, say "that's not in your notes", and only then teach from standard knowledge, marked as such. Log the gap with the line `find.py` prints, which carries every name: `GAP | DKA | diabetic ketoacidosis`.
 - **"What should I study?"** Read `System/brief.md`.
 - Before tutoring, a sync or a review, run `python3 System/lacuna.py`. If it prints PROBLEM, fix that first.
@@ -41,7 +42,7 @@ The skills live in `.claude/skills/`. If your tool can't load them, use the plai
 ## Where things live
 | Folder | What it is | Who writes it |
 |---|---|---|
-| `Dashboard.md`, `Weak Spots/`, `System/brief.md` | Generated | Only `System/lacuna.py` |
+| `Dashboard.md`, `Weak Spots/` (including each subject's `<Subject> misses` note, every miss grouped by block), `System/brief.md` | Generated, rebuilt every run; edits are lost | Only `System/lacuna.py` |
 | `Sources/` | Their notes, as Markdown. This is what you tutor from | The student, `System/ingest.py`, and the outline and converter skills (new notes only). Don't rewrite their notes |
 | `Library/` | Their originals (PDF, Word). Not in git | The student; `System/ingest.py` moves originals here. Leave it alone |
 | `Inbox/` | Where new files land. `System/ingest.py` turns each into a note once and lists it in `System/review-queue.md` | The student |

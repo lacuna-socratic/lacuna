@@ -49,6 +49,8 @@ Ask one at a time. Offer the default; accept "skip".
 6. **Which AI app is this?** Don't ask if you know. Claude's Code tab or Claude Code is `claude-code`; a Claude Cowork project is `claude-app`; anything else is `other-ai`.
 7. **Should I ask how sure you were after each answer?** Default yes: it catches lucky guesses.
 
+If they keep notes in folders by role, ask what they call them, so search can show their own notes first: their own outlines or notes (`own`), and raw books or premade decks (`reference`). Folders named like `Outlines`, `Books` or `Decks` are known already, and a folder on no list sits in the middle, with practice forms and misses. Add any other names as `"layers"` below; skip it if they don't sort their notes.
+
 Write the answers to `System/.answers.json` (inside the vault, so this works the same on Mac and Windows), run setup with it, then delete that file:
 
 ```json
@@ -56,7 +58,8 @@ Write the answers to `System/.answers.json` (inside the vault, so this works the
  "shelves": ["psych", "peds"], "shelf_dates": {"psych": "2027-01-20"},
  "systems": "blueprint", "custom_systems": [],
  "sources": ["A question bank", "My own notes"],
- "ai_tool": "claude-code", "ask_confidence": true}
+ "ai_tool": "claude-code", "ask_confidence": true,
+ "layers": {"own": ["Class notes"], "reference": ["Pharm book"]}}
 ```
 
 ```bash
@@ -95,7 +98,7 @@ End with four short lines:
 - the next step: "Attach your notes here or drop them in `Inbox/`, then say 'teach me'."
 
 ## Changing a setting later
-Edit `System/config.json` directly for small changes (an exam date, a goal, `ask_confidence`), keeping its JSON valid, then run `python3 System/lacuna.py` and fix any PROBLEM. Changing exams or subjects is easier through the questions again: setup overwrites the config but never touches `misses.csv`, `exams.csv`, `Sources/` or `Sessions/`.
+Edit `System/config.json` directly for small changes (an exam date, a goal, `ask_confidence`, a folder name under `layers`), keeping its JSON valid, then run `python3 System/lacuna.py` and fix any PROBLEM. Changing exams or subjects is easier through the questions again: setup overwrites the config but never touches `misses.csv`, `exams.csv`, `Sources/` or `Sessions/`.
 
 Don't rename or remove a system key that `System/misses.csv` already uses; the engine will report every row that uses it.
 

@@ -16,14 +16,33 @@ The names it added are printed on an "Also searched:" line. Plurals ("SSRIs"), a
 and prefixes written both ways ("non-sustained", "nonsustained") match too. A name none of these know
 can still be added by hand after " | ": "MI | coronary thrombosis".
 
+Your own notes come first. Each folder in Sources/ sits in one of three layers, set under "layers" in
+System/config.json: "own" (your outlines and notes) first, then practice forms, misses, pattern guides and
+any folder not listed, then "reference" (raw books and premade decks) last. Layers only change the order
+among passages that match equally well: every note is still searched, so a fact that is only in a book
+still turns up, and what counts as a gap doesn't change. A folder counts when its name, or a whole word
+in it, is on a list: "Psych Outlines" is "own".
+
 The tutor answers from what this prints and cites the file:line. When no name matches, it says
 "not in your notes" instead of answering from memory, and logs the topic as a GAP.
 """
-import math, re, sys
+import json, math, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SYNONYM_FILES = (ROOT / "System" / "synonyms.txt",)
+CONFIG = ROOT / "System" / "config.json"
+# Folder names for each layer. Setup copies these into config.json, where the student can add their own.
+DEFAULT_LAYERS = {
+    "own": ["outline", "outlines", "my notes", "my outlines", "own notes"],
+    "middle": ["forms", "practice", "practice exams", "self-assessments", "misses", "incorrects",
+               "pattern", "patterns", "pattern guides", "chat notes"],
+    "reference": ["reference", "references", "books", "book", "textbooks", "review books", "raw",
+                  "decks", "deck", "flashcards", "premade decks"],
+}
+LAYER_RANK = {"own": 0, "middle": 1, "reference": 2}
+LAYER_TAG = {"own": "  [your notes]", "middle": "", "reference": "  [reference]"}
+PAGE = re.compile(r"^<!-- page (\d+) -->$")
 STOP = set("a an and are as at be by for from has have how in is it of on or that the to was what when which who why with "
            "vs versus next best step most likely do does should patient patients".split())
 WORD = re.compile(r"[a-z0-9][a-z0-9+\-]*")
@@ -87,26 +106,58 @@ def notes(subject=None):
         yield rel, p.read_text(encoding="utf8", errors="ignore")
 
 
+def layers():
+    """{layer: [folder names]} from config.json, or the defaults for a vault set up before layers existed."""
+    try:
+        found = json.loads(CONFIG.read_text(encoding="utf8")).get("layers")
+    except (OSError, ValueError):
+        found = None
+    if not isinstance(found, dict):
+        return DEFAULT_LAYERS
+    return {k: [str(n) for n in found.get(k, []) if str(n).strip()] for k in LAYER_RANK}
+
+
+def layer_of(rel, table=None):
+    """The layer of a note, from its folders below Sources/. The deepest folder that matches wins; none is "middle"."""
+    table = layers() if table is None else table
+    for folder in reversed(Path(rel).parts[1:-1]):   # skip "Sources" and the file name
+        name = " ".join(normalize(folder))
+        for layer in ("own", "reference", "middle"):
+            for listed in table.get(layer, []):
+                want = " ".join(normalize(listed))
+                if want and re.search(r"(^| )" + re.escape(want) + r"( |$)", name):
+                    return layer
+    return "middle"
+
+
 def passages(subject=None):
-    """Yield (relative path, start line, heading, text) for every block of a note."""
+    """Yield (relative path, start line, heading, text, page) for every block of a note. Page is None
+    unless the note came from a PDF, whose pages ingest.py marks with a <!-- page N --> line."""
     for rel, text in notes(subject):
-        heading, block, start = Path(rel).stem, [], 1
+        heading, block, start, page, block_page = Path(rel).stem, [], 1, None, None
         for n, line in enumerate(text.splitlines(), 1):
+            m = PAGE.match(line.strip())
+            if m:                                    # a page marker is never part of a passage
+                page = int(m.group(1))
+                if not block:
+                    start = n + 1
+                continue
             if line.startswith("#"):
                 if block:
-                    yield rel, start, heading, "\n".join(block)
+                    yield rel, start, heading, "\n".join(block), block_page
                 heading, block, start = line.lstrip("# ").strip(), [], n + 1
                 continue
             if not line.strip() or len(block) >= 12:
                 if block:
-                    yield rel, start, heading, "\n".join(block)
+                    yield rel, start, heading, "\n".join(block), block_page
                 block, start = ([line] if line.strip() else []), n if line.strip() else n + 1
+                block_page = page
                 continue
             if not block:
-                start = n
+                start, block_page = n, page
             block.append(line)
         if block:
-            yield rel, start, heading, "\n".join(block)
+            yield rel, start, heading, "\n".join(block), block_page
 
 
 # ---------------------------------------------------------------- other names
@@ -252,9 +303,11 @@ def also_searched(query):
 def documents(subject=None):
     k = ("docs", (subject or "").lower())
     if k not in _cache:
+        table, layer = layers(), {}
         _cache[k] = [(rel, line, heading, text, {stem(w) for w in words(text)},
-                      {stem(w) for w in words(heading + " " + Path(rel).stem)})
-                     for rel, line, heading, text in passages(subject)]
+                      {stem(w) for w in words(heading + " " + Path(rel).stem)},
+                      layer.setdefault(rel, layer_of(rel, table)), page)
+                     for rel, line, heading, text, page in passages(subject)]
     return _cache[k]
 
 
@@ -271,7 +324,7 @@ def search(query, subject=None, n=3):
         df[t] = sum(1 for d in docs if t in d[4] or t in d[5])
     phrases = [query.lower()] + [a.lower() for part in expanded for a in part[1:] if " " in a]
     hits = []
-    for rel, line, heading, text, terms, head in docs:
+    for rel, line, heading, text, terms, head, layer, page in docs:
         score, found = 0.0, 0
         for p in parts:
             best = 0.0
@@ -292,20 +345,28 @@ def search(query, subject=None, n=3):
         if found:
             if any(ph in text.lower() for ph in phrases):
                 score *= 1.5
-            hits.append(dict(path=rel, line=line, heading=heading, text=text, score=score, coverage=found / len(parts)))
-    hits.sort(key=lambda h: (-h["coverage"], -h["score"]))
-    return hits[:n]
+            hits.append(dict(path=rel, line=line, heading=heading, text=text, score=score, coverage=found / len(parts),
+                             layer=layer, page=page))
+    hits.sort(key=order)
+    return hits if n is None else hits[:n]
+
+
+def order(h):
+    """Best match first. How many of the query's parts a passage has always comes first, so the layer can
+    only reorder passages that match equally well: your outline before a book, never a worse match before a better one."""
+    return (-h["coverage"], LAYER_RANK.get(h.get("layer"), 1), -h["score"])
 
 
 def search_any(query, subject=None, n=3):
-    """Search each name in the query; keep the best passages across all of them."""
+    """Search each name in the query; keep the best passages across all of them. n=None keeps every match."""
     best = {}
     for q in names(query):
-        for h in search(q, subject, n):
+        for h in search(q, subject, None):
             k = (h["path"], h["line"])
             if k not in best or (h["coverage"], h["score"]) > (best[k]["coverage"], best[k]["score"]):
                 best[k] = h
-    return sorted(best.values(), key=lambda h: (-h["coverage"], -h["score"]))[:n]
+    hits = sorted(best.values(), key=order)
+    return hits if n is None else hits[:n]
 
 
 def covered(query):
@@ -323,7 +384,8 @@ def main(argv):
     skip = {i + 1 for i, a in enumerate(argv) if a in ("--in", "-n")} | {i for i, a in enumerate(argv) if a in ("--in", "-n")}
     query = " ".join(a for i, a in enumerate(argv) if i not in skip)
     also = also_searched(query)
-    hits = [h for h in search_any(query, subject, n) if h["coverage"] >= 0.5]
+    every = [h for h in search_any(query, subject, None) if h["coverage"] >= 0.5]
+    hits = every[:n]
     if not hits:
         print(f'NOT IN YOUR NOTES: "{query}"' + (f" (also searched: {', '.join(also)})" if also else "") + ".")
         print(f"Say so plainly, teach from standard sources only if the user asks, and log:  GAP | {' | '.join(names(query) + also)}")
@@ -331,10 +393,21 @@ def main(argv):
     if also:
         print("Also searched: " + ", ".join(also) + "\n")
     for h in hits:
-        print(f"{h['path']}:{h['line']}  ({h['heading']})")
+        page = f", p. {h['page']}" if h.get("page") else ""
+        print(f"{h['path']}:{h['line']}  ({h['heading']}{page}){LAYER_TAG.get(h['layer'], '')}")
         for line in h["text"].splitlines():
             print("    " + line)
         print()
+    # The layers put your own notes first. So that nothing is missed, name the best match from each
+    # other layer that the passages above left out.
+    shown = {h["layer"] for h in hits}
+    more = []
+    for h in every[n:]:
+        if h["layer"] not in shown:
+            shown.add(h["layer"])
+            more.append(h)
+    if more:
+        print("Also matches: " + "; ".join(f"{h['path']}:{h['line']} ({h['heading']}){LAYER_TAG.get(h['layer'], '')}" for h in more))
     return 0
 
 

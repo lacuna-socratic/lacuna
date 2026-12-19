@@ -33,11 +33,12 @@ const TREE: [string, ReactNode][] = [
 ];
 
 const ENGINE: [string, ReactNode][] = [
-  ["lacuna.py", <>Builds the Dashboard, <C>Weak Spots/</C> and <C>System/brief.md</C> from your misses and session logs. <C>setup</C> runs first-run setup; <C>check</C> only validates.</>],
-  ["find.py", <>Searches your notes under every name for a topic (<C>MI</C> also finds <C>myocardial infarction</C>) and prints matches as <C>file:line</C>, or <C>NOT IN YOUR NOTES</C>. This is how the tutor cites.</>],
+  ["lacuna.py", <>Builds the Dashboard, <C>Weak Spots/</C> (with a misses note per subject, grouped by block) and <C>System/brief.md</C> from your misses and session logs. <C>setup</C> runs first-run setup; <C>check</C> only validates.</>],
+  ["find.py", <>Searches your notes under every name for a topic (<C>MI</C> also finds <C>myocardial infarction</C>) and prints matches as <C>file:line</C>, or <C>NOT IN YOUR NOTES</C>. Your own outlines come first, then forms and misses, then raw books, but every note is searched. This is how the tutor cites.</>],
   ["synonyms.txt", <>Optional: your own other names for topics, read by <C>find.py</C>. Not included; your AI starts it only if a search misses a note written under another name. Abbreviations your notes spell out, like <C>diabetic ketoacidosis (DKA)</C>, are learned without it.</>],
   ["log.py", "Appends result lines to today's session log and refuses lines it can't read."],
-  ["ingest.py", <>Turns files in <C>Inbox/</C> into notes. Markdown, text, CSV, HTML and Word work out of the box; PDFs need <C>pdftotext</C> or <C>pypdf</C>.</>],
+  ["ingest.py", <>Turns files in <C>Inbox/</C> into notes. Markdown, text, CSV, HTML and Word work out of the box; PDFs need <C>pdftotext</C> or <C>pypdf</C> and keep their page numbers.</>],
+  ["clean.py", <>Lists the pages of a converted PDF with nothing to study (cover, copyright, blank, index) and its running headers, and leaves them out only after you say OK. The original PDF is never changed.</>],
   ["tidy.py", "Finds duplicates and leftovers and writes a housekeeping report."],
 ];
 
