@@ -36,8 +36,12 @@ When the student attaches a file in the chat (notes, a practice exam export, a h
 | "merge my incorrects into the outline" | `incorrects-merger` |
 | "convert my practice exam incorrects" | `practice-exam-converter` |
 | "give me the core / pass-level version" | `core-pass-layer` |
+| "update Lacuna", "is there a new version?" | No skill: see **Updating Lacuna** below |
 
 The skills live in `.claude/skills/`. If your tool can't load them, use the plain prompts in `Tutor/Skills/` instead: `tutor.md` for tutoring (with `System/brief.md` pasted under it), `log-format.md` for how to write results, and `outline.md`, `merge-incorrects.md`, `convert-practice-exam.md`, `core-pass.md` and `weekly-review.md` for the rest of the method.
+
+## Updating Lacuna
+When the student says "update Lacuna", finish anything in progress (never mid-quiz), then run `python3 System/update.py`. It downloads the latest release and replaces only Lacuna's own files. It never touches their notes, sessions, misses, scores, settings, synonyms, Weak Spots, Library, Archive or any file they added. A Lacuna file they changed is saved to `Archive/` first; the files meant for them to edit (`Tutor/Rules.md`, `Plan.md`, `Playbook.md`, `Coach Log.md`, Obsidian and Claude settings) are kept as they are, with the new version saved to `Archive/` to compare. Show them what it printed in plain words: what's new, anything kept or saved, and where. To preview first, add `--check`. If the download fails, ask them to download `lacuna.zip` from the site and run `python3 System/update.py --zip "<path>"`. In a developer copy (`.lacuna/dev-mode`) it refuses: use git there.
 
 ## Where things live
 | Folder | What it is | Who writes it |
@@ -51,6 +55,7 @@ The skills live in `.claude/skills/`. If your tool can't load them, use the plai
 | `System/exams.csv`, `System/config.json` | Scores, exam dates, systems, settings | `lacuna-sync`, `lacuna-setup` |
 | `System/synonyms.txt` | Optional. The student's other names for topics, one topic per line (`MI \| myocardial infarction`). Lacuna doesn't ship one; not in git | The tutor, only when a search missed a note under another name |
 | `System/tidy-report.md` | Housekeeping list | `System/tidy.py`; settled by `lacuna-tidy` |
+| `System/update.py`, `System/release-history.json` | The updater, and the files each release shipped (how it tells Lacuna's files from yours) | Each Lacuna release |
 | `Sessions/` | Tutoring logs | `System/log.py` only |
 | `Tutor/` | Rules, error types, playbook, plan, coach log, status docs (`tutor-status-<subject>.md`) | `lacuna-coach`; the tutor writes status docs |
 

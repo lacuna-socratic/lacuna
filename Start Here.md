@@ -19,6 +19,7 @@ Lacuna is a study vault that finds the gaps in what you know and closes them. It
 | After a practice exam | Drop the results file in `Inbox/` with one line on how you took it (timed? looked anything up?), then say "sync" |
 | Sunday | Say "weekly review" |
 | New exam date or goal | Tell your AI, or edit `System/config.json` |
+| A new Lacuna version is out | Say "update Lacuna". Your notes, misses and settings stay as they are |
 
 ## Your folders
 | Folder | What it's for |
