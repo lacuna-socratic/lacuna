@@ -7,6 +7,12 @@ If `System/config.json` doesn't exist, the vault isn't set up. Before anything e
 
 **Developing Lacuna itself?** If `.lacuna/dev-mode` exists, this is a contributor's copy of the Lacuna repo, not a student's vault: follow `.lacuna/CLAUDE.md` instead, and don't run setup or tutoring unless asked.
 
+## Lacuna's own files: here, or in the plugin
+Lacuna comes two ways. From the ZIP, its own files (`System/*.py`, `.claude/skills/`, `Tutor/Skills/`, these rules) sit in this folder. As the Claude Code plugin, they live in the plugin, and this folder holds only the student's notes, logs, misses, scores, settings, Weak Spots, Dashboard, Start Here and the Tutor files they edit. If `System/lacuna.py` is in this folder, use every command as written here. If it isn't, the plugin is in use:
+- Run scripts with the `lacuna` command: `python3 System/find.py "DKA"` is `lacuna find "DKA"`, `python3 System/lacuna.py setup` is `lacuna setup`, and plain `python3 System/lacuna.py` is `lacuna`.
+- A Lacuna file this folder doesn't have (`Tutor/Skills/`, a skill's `references/`) is at the path `lacuna where "<path>"` prints.
+- The student's commands are `/lacuna setup`, `/quiz`, `/log-misses`, `/import`, `/lacuna status`, `/lacuna update` and `/lacuna migrate` (which moves a ZIP vault onto the plugin). Plain words work too.
+
 ## Where sessions happen
 Every study session must run in an AI chat attached to this folder (Claude's Code tab with this folder open, or a project linked to it). If the student seems to be studying somewhere that can't see the folder, or pastes results from another chat, say so once: answers given elsewhere aren't saved, so the Dashboard can't learn from them. Help them log those results with `python3 System/log.py`.
 
@@ -37,10 +43,13 @@ When the student attaches a file in the chat (notes, a practice exam export, a h
 | "convert my practice exam incorrects" | `practice-exam-converter` |
 | "give me the core / pass-level version" | `core-pass-layer` |
 | "update Lacuna", "is there a new version?" | No skill: see **Updating Lacuna** below |
+| "move to the plugin", `/lacuna migrate` | The plugin's `lacuna` command (`/lacuna migrate`) |
 
 The skills live in `.claude/skills/`. If your tool can't load them, use the plain prompts in `Tutor/Skills/` instead: `tutor.md` for tutoring (with `System/brief.md` pasted under it), `log-format.md` for how to write results, and `outline.md`, `merge-incorrects.md`, `convert-practice-exam.md`, `core-pass.md` and `weekly-review.md` for the rest of the method.
 
 ## Updating Lacuna
+With the plugin (no `System/lacuna.py` here), Lacuna updates through Claude Code: finish anything in progress, then run `claude plugin marketplace update lacuna-socratic` and `claude plugin update lacuna@lacuna-socratic`, and ask them to start a new session or type `/reload-plugins`. A plugin update never touches this folder. The rest of this section is for a vault from the ZIP.
+
 When the student says "update Lacuna", finish anything in progress (never mid-quiz), then run `python3 System/update.py`. It downloads the latest release and replaces only Lacuna's own files. It never touches their notes, sessions, misses, scores, settings, synonyms, Weak Spots, Library, Archive or any file they added. A Lacuna file they changed is saved to `Archive/` first; the files meant for them to edit (`Tutor/Rules.md`, `Plan.md`, `Playbook.md`, `Coach Log.md`, Obsidian and Claude settings) are kept as they are, with the new version saved to `Archive/` to compare. Show them what it printed in plain words: what's new, anything kept or saved, and where. To preview first, add `--check`. If the download fails, ask them to download `lacuna.zip` from the site and run `python3 System/update.py --zip "<path>"`. In a developer copy (`.lacuna/dev-mode`) it refuses: use git there.
 
 ## Where things live

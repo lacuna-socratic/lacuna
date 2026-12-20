@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { CopyBox, CopyLine, Footer, Label, Navbar, PageHeader, Section, Serif, fadeIn, fadeUp, stagger } from "@/components/site";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { LINKS, SETUP_SENTENCE, UPDATE_SENTENCE } from "@/lib/utils";
+import { LINKS, PLUGIN, SETUP_SENTENCE, UPDATE_SENTENCE } from "@/lib/utils";
 
 const A = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} className="text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground">
@@ -46,6 +46,25 @@ const SETUP: Step[] = [
   },
 ];
 
+const PLUGIN_STEPS: Step[] = [
+  {
+    title: "Add Lacuna's plugin source.",
+    body: <>In Claude's Code tab (or Claude Code), type this in any chat:</>,
+    cmd: PLUGIN.add,
+  },
+  {
+    title: "Install it.",
+    body: <>Pick the default when it asks where to install.</>,
+    cmd: PLUGIN.install,
+  },
+  {
+    title: "Open your vault folder and set it up.",
+    body: <>Make a folder as in step 1 above, open it in the Code tab, and type:</>,
+    cmd: PLUGIN.setup,
+    note: <>The same questions as above. Your folder then holds only your notes, misses, Weak Spots, Dashboard and settings; the tutor, scripts and rules stay in the plugin.</>,
+  },
+];
+
 const AIS: { name: string; tag?: string; lede: string; steps: ReactNode[] }[] = [
   {
     name: "Claude",
@@ -85,7 +104,7 @@ const DAILY = [
   { when: "After a practice exam", what: <>Take it timed, alone, nothing looked up. Attach the results with one line on how you took it, then say "sync".</> },
   { when: "Once a week", what: <>Say "weekly review".</> },
   { when: "When you guess", what: <>Say so. A guess earns no credit, and that keeps the Dashboard honest.</> },
-  { when: "New version out", what: <>Say "update Lacuna". Your notes, misses, scores and settings stay exactly as they are. See <A href="#update">Update Lacuna</A>.</> },
+  { when: "New version out", what: <>Say "update Lacuna" (with the plugin, <C>/lacuna update</C>). Your notes, misses, scores and settings stay exactly as they are. See <A href="#update">Update Lacuna</A>.</> },
   { when: "Try the demo", what: <>Once Lacuna is in your folder, say "show me a demo". Your AI makes a separate Lacuna Demo vault next to yours, filled with made-up practice data, so your real vault stays clean.</> },
 ];
 
@@ -96,6 +115,8 @@ const HELP = [
   { q: "Can I move or rename my vault later?", a: <>Yes. Nothing in Lacuna stores where the folder lives. Close Obsidian and your AI, move the folder, then open it from the new place in both.</> },
   { q: "Want to change your exam date or settings later?", a: <>Tell your AI, in your Lacuna chat: "change my exam date to …".</> },
   { q: "Not sure which version you have?", a: <>Say "update Lacuna" anyway (or paste the sentence under <A href="#update">Update Lacuna</A>). It works out your version itself and says "up to date" if there's nothing new.</> },
+  { q: "Does the plugin work outside Claude?", a: <>No, plugins are a Claude Code feature. For ChatGPT, Gemini or any other AI, use the ZIP above. Both come from the same release.</> },
+  { q: "I use the plugin. Where are Lacuna's files?", a: <>Inside Claude's plugin folder, kept apart from your notes. Updates replace them there and never touch your vault folder.</> },
   { q: "Still stuck?", a: <><A href={LINKS.issues}>Open a setup-help issue.</A> Never paste your notes or anything about a patient.</> },
 ];
 
@@ -110,7 +131,7 @@ function Steps({ steps }: { steps: Step[] }) {
               {s.title && <span className="font-semibold text-foreground">{s.title} </span>}
               {s.body}
             </p>
-            {s.cmd && <CopyLine text={s.cmd} className="mt-4" />}
+            {s.cmd && <CopyLine text={s.cmd} prompt="" className="mt-4" />}
             {s.paste && <CopyBox text={SETUP_SENTENCE} label="Copy" className="mt-4" />}
             {s.note && <p className="mt-3 text-sm text-muted-foreground">{s.note}</p>}
           </div>
@@ -175,6 +196,38 @@ export default function Install() {
             <motion.div {...fadeUp(0.08)}>
               <Steps steps={SETUP} />
               <AlwaysHere />
+            </motion.div>
+          </div>
+        </Section>
+
+        <Section id="plugin" glow="left">
+          <div className="grid gap-12 md:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] md:gap-16">
+            <div>
+              <motion.div {...fadeIn(0)}><Label>Claude Code plugin</Label></motion.div>
+              <motion.h2 {...fadeUp(0)} className="text-4xl font-medium tracking-[-1.5px] md:text-6xl">
+                Use Claude? <Serif>Install the plugin.</Serif>
+              </motion.h2>
+              <motion.p {...fadeUp(0.08)} className="mt-6 text-sm text-muted-foreground">
+                The same Lacuna, installed once in Claude instead of copied into your folder. Updates come through Claude,
+                and you get commands: <C>/quiz</C>, <C>/log-misses</C>, <C>/import</C> and <C>/lacuna status</C>.
+                Plain words still work.
+              </motion.p>
+            </div>
+            <motion.div {...fadeUp(0.08)}>
+              <Steps steps={PLUGIN_STEPS} />
+              <div id="migrate" className="liquid-glass mt-10 rounded-2xl p-6 md:p-8">
+                <p className="mb-2 text-xs uppercase tracking-[3px] text-muted-foreground">Already have a vault?</p>
+                <h3 className="mb-2 text-xl font-semibold">
+                  Move it onto the plugin <Serif>in one step.</Serif>
+                </h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Install the plugin (steps 1 and 2), open your vault in the Code tab and type <C>{PLUGIN.migrate}</C>. It
+                  shows you which of Lacuna's copied files it will remove and asks first. Your notes, sessions, misses,
+                  scores, settings, Weak Spots and anything you changed stay exactly where they are. Not ready? Your vault
+                  keeps working as it is, and "update Lacuna" still updates it.
+                </p>
+                <CopyLine text={PLUGIN.migrate} prompt="" className="mt-4" />
+              </div>
             </motion.div>
           </div>
         </Section>

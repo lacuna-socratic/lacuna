@@ -6,13 +6,18 @@
   python3 System/lacuna.py check     only validate the data
   python3 System/lacuna.py hello     one-line status, for an AI tool's session-start hook
 
+With the Lacuna plugin for Claude Code, the same commands are `lacuna setup`, `lacuna`, `lacuna check`,
+and they work on the folder you're in (see System/vault.py).
+
 You edit:       System/misses.csv  System/exams.csv  System/config.json  Sessions/*.md
 It rebuilds:    Dashboard.md  Weak Spots/*.md  System/brief.md   (never hand-edit these)
 """
 import collections, csv, datetime as dt, json, os, re, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vault  # noqa: E402
+from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
 CONFIG = ROOT / "System/config.json"
 MISSES = ROOT / "System/misses.csv"
 EXAMS = ROOT / "System/exams.csv"
@@ -30,6 +35,25 @@ LINE = re.compile(r"^\s*[-*]\s*(%s)\s*\|(.*)$" % "|".join(KINDS))
 LOOKS_LIKE = re.compile(r"^\s*[-*]?\s*(%s)\b" % "|".join(KINDS), re.I)
 CONF = {"sure", "unsure"}
 CODE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+command = vault.command
+
+
+def scaffold():
+    """With the plugin, a new vault gets Lacuna's starter files (Start Here, Tutor/, Obsidian settings) the first time."""
+    if vault.HOME == ROOT:
+        return []
+    import shutil
+    added = []
+    for rel in vault.STARTER:
+        src, dest = vault.HOME.joinpath(*rel.split("/")), ROOT.joinpath(*rel.split("/"))
+        if src.is_file() and not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+            added.append(rel)
+    (ROOT / "System").mkdir(exist_ok=True)
+    return added
 
 
 def today():
@@ -149,7 +173,6 @@ def build_config(a):
 
 def layers_for(extra=None):
     """The default folder names for each search layer, plus any the student named at setup."""
-    sys.path.insert(0, str(ROOT / "System"))
     import find
     out = {k: list(v) for k, v in find.DEFAULT_LAYERS.items()}
     for k, names in (extra or {}).items():
@@ -193,6 +216,10 @@ def interactive_answers():
 
 
 def setup(argv):
+    if vault.IS_PLUGIN and ROOT == vault.HOME:
+        print("PROBLEM: this is Lacuna's own folder. Open the folder you want to study in, and run setup there.")
+        return 1
+    scaffold()
     if "--answers" in argv:
         a = json.loads(Path(argv[argv.index("--answers") + 1]).read_text(encoding="utf8"))
     elif "--defaults" in argv:
@@ -430,7 +457,6 @@ def untested(cfg, misses, results, cs):
 
 def open_gaps(gaps):
     """Notes gaps the tutor logged that Sources/ still doesn't cover."""
-    sys.path.insert(0, str(ROOT / "System"))
     try:
         import find
     except ImportError:
@@ -683,16 +709,36 @@ def hello(cfg):
     notes = []
     inbox = [p for p in (ROOT / "Inbox").iterdir() if not p.name.startswith((".", "_"))] if (ROOT / "Inbox").exists() else []
     if inbox:
-        notes.append(f"{len(inbox)} file(s) waiting in Inbox (run python3 System/ingest.py)")
+        notes.append(f"{len(inbox)} file(s) waiting in Inbox (run {command('ingest')})")
     tp = ROOT / "System/tidy-report.md"
     if tp.exists() and any(x.startswith("- ") for x in tp.read_text(encoding="utf8").splitlines()):
         notes.append("housekeeping items in System/tidy-report.md (lacuna-tidy, after the user's request, never mid-tutoring)")
     # AGENTS.md is the only rules file. Older Claude Code versions, and a folder with its own CLAUDE.md, don't load it by themselves.
-    print("Lacuna vault: follow AGENTS.md." + (" Also: " + "; ".join(notes) + "." if notes else ""))
+    rules = "AGENTS.md" if vault.HOME == ROOT else "the Lacuna rules above"
+    print(f"Lacuna vault: follow {rules}." + (" Also: " + "; ".join(notes) + "." if notes else ""))
     return 0
 
 
+def plugin_hello():
+    """The plugin's session-start hook. It runs in every project, so it says nothing outside a Lacuna vault."""
+    if (ROOT / ".lacuna/dev-mode").exists():
+        return 0
+    cfg = load_cfg()
+    if (ROOT / "System/lacuna.py").exists():
+        # A vault from the ZIP: it keeps using its own copy, and its own hook already greets the AI.
+        if cfg is not None and ROOT != vault.HOME:
+            print("Lacuna plugin: this vault still runs its own copy of Lacuna's files. When the student wants updates "
+                  "through the plugin, offer /lacuna migrate (it removes only Lacuna's copies, never their notes).")
+        return 0
+    if cfg is None:
+        return 0
+    print((vault.HOME / "AGENTS.md").read_text(encoding="utf8"))
+    return hello(cfg)
+
+
 def main(argv):
+    if argv[:1] == ["plugin-hello"]:
+        return plugin_hello()
     if argv[:1] == ["setup"]:
         return setup(argv[1:])
     cfg = load_cfg()
@@ -702,7 +748,7 @@ def main(argv):
         if sys.stdin.isatty():
             print("No setup found, so let's do that first.")
             return setup([])
-        print("PROBLEM: Lacuna isn't set up yet. Run: python3 System/lacuna.py setup")
+        print(f"PROBLEM: Lacuna isn't set up yet. Run: {command()} setup")
         return 1
     if argv[:1] == ["check"]:
         errors = load(cfg)[-1]

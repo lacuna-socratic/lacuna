@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""lacuna: Lacuna's scripts from the plugin, run on the study folder you're in.
+
+  lacuna                       rebuild the Dashboard, Weak Spots and System/brief.md
+  lacuna setup [--answers F]   first-run setup in this folder
+  lacuna check                 only validate the data
+  lacuna find "DKA"            search your notes (any System/<name>.py: find, log, ingest, clean, tidy)
+  lacuna migrate [--check]     move a vault made from the ZIP onto the plugin
+  lacuna where [path]          where a Lacuna file lives (this folder's copy, else the plugin's)
+
+Every `python3 System/<name>.py ...` in Lacuna's instructions is `lacuna <name> ...` here.
+The plugin puts this command on Claude Code's PATH. Python 3.9+, standard library only.
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+SYSTEM = Path(__file__).resolve().parent.parent / "System"
+TOOLS = ("find", "log", "ingest", "clean", "tidy", "migrate", "update")
+
+
+def main(argv):
+    if argv[:1] == ["lacuna"]:
+        argv = argv[1:]
+    if argv[:1] in (["help"], ["-h"], ["--help"]):
+        print(__doc__)
+        return 0
+    if argv[:1] == ["where"]:
+        sys.path.insert(0, str(SYSTEM))
+        import vault
+        print(vault.lacuna_file(argv[1]) if len(argv) > 1 else vault.HOME)
+        return 0
+    name = argv[0][:-3] if argv and argv[0].endswith(".py") else (argv[0] if argv else "")
+    script, rest = (name, argv[1:]) if name in TOOLS else ("lacuna", argv)
+    return subprocess.run([sys.executable, str(SYSTEM / f"{script}.py"), *rest]).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -29,6 +29,7 @@ The repo's top level IS the student's vault: they download Lacuna into a folder,
 - `System/update.py` — the student's updater; `System/release-history.json` (built by `.lacuna/scripts/release_history.py`) lists what each release shipped.
 - `.lacuna/site/` — the website (React + Vite). CI builds it; Cloudflare Pages builds and hosts it (root `.lacuna/site`, `npm ci && npm run build`, output `dist`). Videos are local only; `public/_headers` sets the security headers. `.gitattributes` keeps it out of the ZIP download.
 - Releases: publishing a GitHub Release (tag `vX.Y.Z`) runs `.github/workflows/release-zip.yml`, which attaches `lacuna.zip` (git archive, so export-ignore holds). The site's Download ZIP links to `releases/latest/download/lacuna.zip`, and GitHub counts those downloads.
+- The Claude Code plugin: the repo is both the marketplace (`.claude-plugin/marketplace.json`, name `lacuna-socratic`) and the plugin `lacuna` (`.claude-plugin/plugin.json`, source `./`). Plugin-only parts: `skills/` (the `/lacuna`, `/quiz`, `/log-misses`, `/import` commands), `hooks/hooks.json` (SessionStart, silent outside a vault), `bin/lacuna` (runs `System/*.py` on the folder you're in). Its skills are `.claude/skills/`. `.gitattributes` export-ignores these, so ZIP vaults never look like the plugin. `System/vault.py` decides where the vault is; `System/migrate.py` is `/lacuna migrate`. The plugin's `version` must equal `VERSION` in `System/update.py` (a test checks), and users only get a new plugin version when it changes.
 - `.lacuna/docs/METHOD.md` — the single source for the method.
 - `.lacuna/private-words.txt` (untracked) — your own name, school or private project names for the content check to block. Never commit it.
 - `.lacuna/tests/` — `python3 -m unittest discover -s .lacuna/tests`.
@@ -44,7 +45,7 @@ Mac and Windows parity. No hype.
 ## Workflow
 - Plan mode for structural changes; stop for review between steps.
 - Semantic version tags; update .lacuna/CHANGELOG.md every release.
-- Each release PR: set `VERSION` in `System/update.py` to the new version and run `python3 .lacuna/scripts/release_history.py` so the updater knows every earlier release (tests check both).
+- Each release PR: set `VERSION` in `System/update.py` and `version` in `.claude-plugin/plugin.json` to the new version and run `python3 .lacuna/scripts/release_history.py` so the updater knows every earlier release (tests check both).
 - Students update with "update Lacuna" (`System/update.py`): it replaces only files a release ships. A new student-owned file must be gitignored or live in a student folder, and a shipped file students are meant to edit goes in `YOURS_TO_EDIT`.
 - Keep the README quickstart under 10 steps.
 - Engine changes need a test in `.lacuna/tests/` and must stay Python 3.9-compatible with no dependencies.

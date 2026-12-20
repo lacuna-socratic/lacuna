@@ -37,6 +37,8 @@ jobs:
           grep -q "lacuna/System/update.py" list.txt
           grep -q "lacuna/System/release-history.json" list.txt
           if grep -q "lacuna/.lacuna/site/" list.txt; then echo "The website leaked into the ZIP"; exit 1; fi
+          if grep -qE "lacuna/(\.claude-plugin|bin|hooks|skills)/" list.txt; then echo "The plugin's own parts leaked into the ZIP"; exit 1; fi
+          grep -q "lacuna/System/vault.py" list.txt
       - name: Attach it to the release
         env:
           GH_TOKEN: ${{ github.token }}

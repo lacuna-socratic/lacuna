@@ -29,7 +29,8 @@ The tutor answers from what this prints and cites the file:line. When no name ma
 import json, math, re, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
 SYNONYM_FILES = (ROOT / "System" / "synonyms.txt",)
 CONFIG = ROOT / "System" / "config.json"
 # Folder names for each layer. Setup copies these into config.json, where the student can add their own.

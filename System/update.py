@@ -33,7 +33,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 URL = "https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip"
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -266,8 +266,17 @@ def unpack(zip_path, into):
     return found[0].parent.parent
 
 
+PLUGIN_UPDATE = ("Lacuna is the Claude Code plugin here, so it updates through Claude Code, not this script. Run:\n"
+                 "  claude plugin marketplace update lacuna-socratic\n"
+                 "  claude plugin update lacuna@lacuna-socratic\n"
+                 "then start a new session or type /reload-plugins. Your folder is never touched by a plugin update.")
+
+
 def main(argv):
     check = "--check" in argv
+    if "--vault" not in argv and (ROOT / ".claude-plugin/plugin.json").exists() and not (ROOT / ".lacuna/dev-mode").exists():
+        print(PLUGIN_UPDATE)
+        return 0
     if "--vault" in argv:
         # This copy is the new release itself (downloaded): update the given vault from it.
         return run_update(ROOT, Path(argv[argv.index("--vault") + 1]).expanduser().resolve(), check)

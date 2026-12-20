@@ -34,6 +34,15 @@ No terminal. Your AI does the setup with you.
 
 Want to look around first? Once Lacuna is in your folder, say **"show me a demo"**.
 
+### Or install the Claude Code plugin
+
+In Claude Code (or Claude's Code tab), Lacuna also comes as a plugin. Your folder then holds only your own notes, misses, Weak Spots, Dashboard and settings, and Lacuna updates through Claude Code.
+
+1. Type `/plugin marketplace add lacuna-socratic/lacuna`, then `/plugin install lacuna`. (On a recent Claude Code, one line does both: `/plugin install lacuna --marketplace lacuna-socratic/lacuna`.)
+2. Open the folder you want as your vault and type **`/lacuna setup`**.
+
+Then `/quiz`, `/log-misses` and `/import` do what they say, and plain words still work. Already have a vault from the ZIP? Install the plugin, open the vault and type **`/lacuna migrate`**: it removes only Lacuna's copied files and never touches yours. Vaults that don't migrate keep working, and "update Lacuna" still updates them.
+
 **Updating:** say **"update Lacuna"** in that chat. It replaces only Lacuna's own files and never touches your notes, misses or settings. Set up before v0.3.1? The first time, paste the sentence under [Update Lacuna](https://lacunamethod.net/install#update) instead.
 
 Step by step, with ChatGPT and Gemini too: [the install guide](https://lacunamethod.net/install).
@@ -66,6 +75,8 @@ The top level of this repo **is** the vault, so the folder you download Lacuna i
 You can move or rename your vault folder any time. Nothing stores where it lives.
 
 When Claude opens the folder, a small hook in `.claude/settings.json` runs `python3 System/lacuna.py hello` to print a one-line status. It's local code only and never touches the network.
+
+The repo is also a Claude Code plugin marketplace: `.claude-plugin/` holds the plugin and marketplace files, `skills/` the plugin's commands, `hooks/` its session-start hook (silent outside a Lacuna vault) and `bin/lacuna` the command that runs `System/` on the folder you're in. The ZIP leaves these out.
 
 ## What it isn't
 

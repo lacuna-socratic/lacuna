@@ -19,8 +19,8 @@ Each new note is listed in System/review-queue.md so your AI can log any scores 
 import csv, html, io, json, re, shutil, subprocess, sys, zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "System"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
 import clean  # noqa: E402
 ALIASES = {
     "Family Medicine": ["fm", "family", "ambulatory"], "Internal Medicine": ["im", "medicine", "internal"],

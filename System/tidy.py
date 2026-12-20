@@ -10,7 +10,8 @@ for your AI to settle with the lacuna-tidy skill. It never deletes or edits a no
 import collections, re, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
 KEEP = ROOT / "System/tidy-keep.txt"
 LEFTOVER = re.compile(r"(\s\(\d+\)|_\d+|\s-\s?copy|\scopy(\s\d+)?)$", re.I)
 
