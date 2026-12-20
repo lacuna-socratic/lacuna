@@ -23,7 +23,7 @@ python3 -m unittest discover -s .lacuna/tests
 
 To keep your own name, school or private project names out of commits, list them one per line in `.lacuna/private-words.txt`. It's git-ignored, and the content check blocks every word in it.
 
-The website is in `.lacuna/site` (React + Vite): `cd .lacuna/site && npm ci && npm run dev`. It must load nothing from another server: put videos and fonts in `public/` or `src/`.
+The website lacunamethod.net lives in its own repo, [lacuna-socratic/lacuna-site](https://github.com/lacuna-socratic/lacuna-site).
 
 The repo's top level is the vault students get, so the root `AGENTS.md` is for the tutor. Contributor notes are in `.lacuna/CLAUDE.md`. Never commit your own study data: the `.gitignore` keeps notes, misses, scores and settings out, so don't force-add them.
 

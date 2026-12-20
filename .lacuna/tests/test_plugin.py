@@ -23,9 +23,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_update import STUDENT, release_folder  # noqa: E402
 
 TODAY = "2026-12-20"
+TOOLS = ("find", "log", "ingest", "clean", "tidy", "migrate", "update", "guard")
 
 
-def tracked(into, leave_out=(".lacuna/site/",)):
+def tracked(into, leave_out=()):
     out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=REPO,
                          capture_output=True, text=True, check=True).stdout.split("\0")
     for rel in out:
@@ -58,11 +59,14 @@ class Plugin(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def lacuna(self, *args, cwd):
+    def lacuna(self, *args, cwd, stdin=None):
+        """Run one of the plugin's scripts in a folder, as the plugin's skills and hooks do: `find ...` runs
+        System/find.py, anything else (setup, plugin-hello, no argument) runs System/lacuna.py."""
         env = {k: v for k, v in os.environ.items() if k not in ("LACUNA_VAULT", "CLAUDE_PROJECT_DIR")}
         env["LACUNA_TODAY"] = TODAY
-        return subprocess.run([sys.executable, str(self.plugin / "bin/lacuna"), *args], cwd=cwd, env=env,
-                              capture_output=True, text=True)
+        tool, rest = (args[0], args[1:]) if args and args[0] in TOOLS else ("lacuna", args)
+        return subprocess.run([sys.executable, str(self.plugin / "System" / f"{tool}.py"), *rest], cwd=cwd, env=env,
+                              input=stdin, capture_output=True, text=True)
 
     def folder(self, name):
         d = self.tmp / name
@@ -82,19 +86,19 @@ class Plugin(unittest.TestCase):
         for path in plugin["skills"]:
             self.assertTrue(path.startswith("./") and (REPO / path).is_dir(), path)
         hooks = json.loads((REPO / "hooks/hooks.json").read_text(encoding="utf8"))
-        self.assertIn("${CLAUDE_PLUGIN_ROOT}/bin/lacuna", hooks["hooks"]["SessionStart"][0]["hooks"][0]["command"])
+        self.assertEqual(hooks["hooks"]["SessionStart"][0]["hooks"][0]["command"],
+                         'python3 "${CLAUDE_PLUGIN_ROOT}/System/lacuna.py" plugin-hello')
+        self.assertEqual(hooks["hooks"]["Stop"][0]["hooks"][0]["command"], 'python3 "${CLAUDE_PLUGIN_ROOT}/System/guard.py"')
+        self.assertFalse((REPO / "bin").exists(), "claude.ai refuses plugins with a bin/ folder")
         for name in ("lacuna", "quiz", "log-misses", "import"):
             head = (REPO / "skills" / name / "SKILL.md").read_text(encoding="utf8").split("---")[1]
             self.assertIn(f"name: {name}\n", head)
-        mode = subprocess.run(["git", "ls-files", "-s", "bin/lacuna"], cwd=REPO, capture_output=True, text=True).stdout
-        if mode:
-            self.assertTrue(mode.startswith("100755"), "bin/lacuna must be executable in git")
 
     def test_zip_leaves_the_plugin_out(self):
         """A vault from the ZIP must not look like the plugin, or its scripts would work on the wrong folder."""
-        for rel in (".claude-plugin", "bin", "hooks", "skills"):
-            r = subprocess.run(["git", "check-attr", "export-ignore", rel], cwd=REPO, capture_output=True, text=True)
-            self.assertIn("export-ignore: set", r.stdout, rel)
+        for attrs in REPO.rglob(".gitattributes"):
+            if "node_modules" not in attrs.parts:
+                self.assertNotIn("export-ignore", attrs.read_text(encoding="utf8"), "the plugin directory refuses export-ignore")
         shipped = update.release_files(release_folder(self.folder("zip")))
         self.assertIn("System/vault.py", shipped)
         self.assertFalse([r for r in shipped if r.startswith((".claude-plugin/", "bin/", "hooks/", "skills/"))])
@@ -125,10 +129,6 @@ class Plugin(unittest.TestCase):
         r = self.lacuna(cwd=vault)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("Built:", r.stdout)
-        self.assertEqual(self.lacuna("where", "Tutor/Skills/tutor.md", cwd=vault).stdout.strip(),
-                         str((self.plugin / "Tutor/Skills/tutor.md").resolve()))
-        self.assertEqual(self.lacuna("where", "Tutor/Rules.md", cwd=vault).stdout.strip(),
-                         str((vault / "Tutor/Rules.md").resolve()))
 
     def test_setup_refuses_the_plugin_folder(self):
         r = self.lacuna("setup", "--defaults", cwd=self.plugin)
@@ -143,6 +143,7 @@ class Plugin(unittest.TestCase):
         r = self.lacuna("plugin-hello", cwd=vault)
         self.assertIn("# Lacuna vault", r.stdout)
         self.assertIn("follow the Lacuna rules above", r.stdout)
+        self.assertIn(f"LACUNA PLUGIN FOLDER: {self.plugin.resolve()}", r.stdout)
 
     def test_update_points_to_the_plugin(self):
         r = self.lacuna("update", cwd=self.folder("update vault"))
@@ -218,6 +219,52 @@ class Plugin(unittest.TestCase):
         (vault / ".lacuna/dev-mode").write_text("")
         self.assertEqual(self.lacuna("migrate", cwd=vault).returncode, 1)
         self.assertTrue((vault / "System/lacuna.py").exists())
+
+
+    # ------------------------------------------------------------ the save guard (Stop hook)
+
+    def transcript(self, name, *turns):
+        """A Claude Code transcript: ("user", text), ("skill", name), ("bash", command) or ("assistant", text)."""
+        lines = []
+        for kind, value in turns:
+            if kind == "user":
+                lines.append({"type": "user", "message": {"role": "user", "content": value}})
+            elif kind == "assistant":
+                lines.append({"type": "assistant", "message": {"content": [{"type": "text", "text": value}]}})
+            else:
+                tool = {"skill": ("Skill", {"skill": value}), "bash": ("Bash", {"command": value})}[kind]
+                lines.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": tool[0], "input": tool[1]}]}})
+                lines.append({"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}})
+        path = self.tmp / f"{name}.jsonl"
+        path.write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf8")
+        return path
+
+    def guard(self, transcript, cwd, active=False):
+        data = {"transcript_path": str(transcript), "cwd": str(cwd), "stop_hook_active": active, "hook_event_name": "Stop"}
+        r = self.lacuna("guard", cwd=cwd, stdin=json.dumps(data))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)["reason"] if r.stdout.strip() else None
+
+    def test_save_guard(self):
+        vault = self.folder("guard vault")
+        self.lacuna("setup", "--defaults", cwd=vault)
+        quiz = [("user", "quiz me on hyponatremia"), ("skill", "lacuna:lacuna-tutor"), ("assistant", "First question...")]
+        answers = [("user", "B"), ("assistant", "Why?"), ("user", "because of volume"), ("assistant", "Next..."), ("user", "C")]
+        # Three answers since tutoring started and nothing saved: Claude is asked to save.
+        reason = self.guard(self.transcript("unsaved", *quiz, *answers), vault)
+        self.assertIn("answered 3 times", reason)
+        # Saved after the second answer: only one is waiting, so it may stop.
+        saved = quiz + answers[:3] + [("bash", 'python3 System/log.py im "WRONG | hypovolemic-hyponatremia | x"')] + answers[3:]
+        self.assertIsNone(self.guard(self.transcript("saved", *saved), vault))
+        # It asks once: when Claude is already continuing because of it, it lets the stop through.
+        self.assertIsNone(self.guard(self.transcript("unsaved", *quiz, *answers), vault, active=True))
+        # No tutoring, or not a Lacuna vault: never in the way.
+        chat = [("user", "hi"), ("assistant", "hello"), ("user", "what's on my dashboard"), ("user", "ok"), ("user", "thanks")]
+        self.assertIsNone(self.guard(self.transcript("chat", *chat), vault))
+        self.assertIsNone(self.guard(self.transcript("unsaved", *quiz, *answers), self.folder("not a vault")))
+        # /quiz typed as a command starts tutoring too.
+        typed = [("user", "<command-name>/lacuna:quiz</command-name>"), ("assistant", "Q1")] + answers
+        self.assertIn("answered 3 times", self.guard(self.transcript("typed", *typed), vault))
 
 
 if __name__ == "__main__":

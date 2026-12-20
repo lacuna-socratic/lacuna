@@ -33,9 +33,6 @@ System/.answers.json
 .lacuna/dev-mode
 .lacuna/private-words.txt
 
-# The website's build output
-.lacuna/site/dist/
-
 # Dev-only design skill (installed with `npx skills add emilkowalski/skills --skill apple-design`)
 .claude/skills/apple-design/
 skills-lock.json

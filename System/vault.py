@@ -17,7 +17,7 @@ HOME = CODE.parent                              # the vault (ZIP) or the plugin
 IS_PLUGIN = (HOME / ".claude-plugin" / "plugin.json").is_file()
 
 # What a vault starts with besides the engine: shipped once, then the student's.
-# `lacuna setup` copies the missing ones into a new plugin vault; `lacuna migrate` never removes them.
+# Setup copies the missing ones into a new plugin vault; /lacuna migrate never removes them.
 STARTER = ("Start Here.md", "Dashboard.md",
            "Tutor/Rules.md", "Tutor/Plan.md", "Tutor/Playbook.md", "Tutor/Coach Log.md", "Tutor/Error Types.md",
            ".obsidian/app.json", ".obsidian/appearance.json", ".obsidian/graph.json", ".obsidian/snippets/lacuna.css",
@@ -45,7 +45,7 @@ def command(tool="lacuna"):
     """How to run one of Lacuna's scripts on this vault: from its own System/ folder, or through the plugin."""
     if HOME == ROOT:
         return f"python3 System/{tool}.py"
-    return "lacuna" if tool == "lacuna" else f"lacuna {tool}"
+    return f'python3 "{CODE / (tool + ".py")}"'
 
 
 def lacuna_file(rel):
