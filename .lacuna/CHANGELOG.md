@@ -8,13 +8,16 @@ All notable changes to Lacuna. Versions follow [semantic versioning](https://sem
 - **Lacuna is a Claude Code plugin.** In Claude Code or Claude's Code tab, type `/plugin marketplace add lacuna-socratic/lacuna`, then `/plugin install lacuna`. Open any folder and type `/lacuna setup`: the same questions as before, and the folder then holds only your own notes, misses, sessions, scores, settings, Weak Spots, Dashboard, Start Here and Tutor files. The tutor, scripts, skills and rules stay in the plugin, and Lacuna updates through Claude Code.
 - **Commands.** `/lacuna setup`, `/lacuna status`, `/lacuna update`, `/lacuna migrate`, `/quiz`, `/log-misses` and `/import`. Plain words ("teach me", "sync") still work.
 - **`/lacuna migrate`** moves a vault made from the ZIP onto the plugin. It shows what it would remove and asks first, then removes only Lacuna's own copied files that are still exactly as a release shipped them. Anything you changed stays where it is and is listed, and your notes, sessions, misses, scores, settings, Weak Spots, Archive, Start Here, Dashboard, Tutor files and Obsidian settings are never touched. Tested from every release back to v0.1.0.
-- The `lacuna` command (`bin/lacuna`), which the plugin adds to Claude Code's PATH, runs any of Lacuna's scripts on the folder you're in: `python3 System/find.py "DKA"` becomes `lacuna find "DKA"`. `lacuna where "<file>"` prints where one of Lacuna's files lives.
-- The plugin's session-start hook stays silent outside a Lacuna vault. In a plugin vault it gives the AI Lacuna's rules and the usual one-line status.
+- The plugin's session-start hook stays silent outside a Lacuna vault. In a plugin vault it gives the AI Lacuna's rules, the plugin folder and the usual one-line status.
+- **A save guard.** While you're being tutored, Claude can't end its turn once three or more of your answers are unsaved: it logs them first. The guard only reads the session's transcript on your computer and sends nothing anywhere.
+- The plugin's commands start by themselves when what you say fits ("quiz me", "log my misses"), as well as when you type them.
+- The README says what the plugin runs, and that none of it sends anything anywhere.
 
 ### Changed
 - **The ZIP still works, for any AI.** It comes from the same release and leaves the plugin's parts out. A vault you don't migrate keeps working as it is, and "update Lacuna" still updates it.
 - Lacuna's scripts find the vault through `System/vault.py`: the folder they're in for a ZIP vault, or the folder you're working in with the plugin. Nothing stores the vault's path.
 - `AGENTS.md`, the setup skill, Start Here, the README and the site's install page describe the plugin and migrating.
+- The website moved to its own repo, [lacuna-socratic/lacuna-site](https://github.com/lacuna-socratic/lacuna-site), so this repo holds only Lacuna. The release ZIP is now built by `.lacuna/scripts/release_history.py --zip` instead of `.gitattributes`, with the same contents as before.
 
 ## [0.3.1] - 2026-12-19
 

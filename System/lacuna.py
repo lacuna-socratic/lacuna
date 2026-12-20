@@ -6,8 +6,8 @@
   python3 System/lacuna.py check     only validate the data
   python3 System/lacuna.py hello     one-line status, for an AI tool's session-start hook
 
-With the Lacuna plugin for Claude Code, the same commands are `lacuna setup`, `lacuna`, `lacuna check`,
-and they work on the folder you're in (see System/vault.py).
+With the Lacuna plugin for Claude Code, run the plugin's copy (python3 "<plugin>/System/lacuna.py" setup);
+it works on the folder you're in (see System/vault.py).
 
 You edit:       System/misses.csv  System/exams.csv  System/config.json  Sessions/*.md
 It rebuilds:    Dashboard.md  Weak Spots/*.md  System/brief.md   (never hand-edit these)
@@ -733,6 +733,9 @@ def plugin_hello():
     if cfg is None:
         return 0
     print((vault.HOME / "AGENTS.md").read_text(encoding="utf8"))
+    print(f"\nLACUNA PLUGIN FOLDER: {vault.HOME}\nThis vault uses the plugin. Wherever these rules say "
+          f"`python3 System/<name>.py`, run `python3 \"{vault.CODE}/<name>.py\"` here instead; any other Lacuna "
+          f"file this folder doesn't have is under the plugin folder.\n")
     return hello(cfg)
 
 

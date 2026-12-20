@@ -91,7 +91,7 @@ class ContentCheckTest(unittest.TestCase):
     def test_limited_file_types(self):
         for name in ("Sources/qbank.csv", "screenshot.png", "Inbox/clip.mp4"):
             self.assertTrue(cc.check_file(name, self.rules), name)
-        for name in ("System/misses.csv", ".lacuna/samples/System/exams.csv", ".lacuna/site/public/videos/hero.mp4"):
+        for name in ("System/misses.csv", ".lacuna/samples/System/exams.csv", ".lacuna/docs/images/graph.png"):
             self.assertEqual(cc.check_file(name, self.rules), [], name)
 
     def test_medical_numbers_are_not_phone_numbers(self):

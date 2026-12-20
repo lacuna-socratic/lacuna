@@ -44,8 +44,8 @@ def snapshot(root, rels):
     return {r: digest(root / r) for r in rels if (root / r).is_file()}
 
 
-# What .gitattributes marks export-ignore: the website, and the plugin's own parts.
-ZIP_LEAVES_OUT = (".lacuna/site/", ".claude-plugin/", "bin/", "hooks/", "skills/")
+sys.path.insert(0, str(REPO / ".lacuna/scripts"))
+from release_history import ZIP_LEAVES_OUT  # noqa: E402  what the release ZIP leaves out
 
 
 def release_folder(into):

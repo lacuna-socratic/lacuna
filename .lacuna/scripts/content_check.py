@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 SELF = [".lacuna/scripts/content_check.py", ".lacuna/tests/test_content_check.py"]
 LICENSES = ["LICENSE", "LICENSE-CONTENT", ".claude/skills/*/LICENSE*"]
-PUBLIC_PAGES = ["README.md", ".lacuna/CHANGELOG.md", ".lacuna/docs/*", ".lacuna/site/*"]
+PUBLIC_PAGES = ["README.md", ".lacuna/CHANGELOG.md", ".lacuna/docs/*"]
 # Words only you want blocked (your name, your school, a private project), one per line.
 # This file is git-ignored, so the words themselves never become public.
 PRIVATE_WORDS = ".lacuna/private-words.txt"
@@ -46,8 +46,8 @@ BLOCKED_TYPES = {".pdf": "PDFs are usually copyrighted sources", ".apkg": "flash
                  ".heic": "photo", ".zip": "archive"}
 # Allowed only in some places: (why, where it's fine)
 LIMITED_TYPES = {".csv": ("spreadsheet export, often question-bank data", ["System/*", ".lacuna/samples/*"]),
-                 ".png": ("screenshot", [".lacuna/site/*"]), ".jpg": ("photo or screenshot", [".lacuna/site/*"]),
-                 ".jpeg": ("photo or screenshot", [".lacuna/site/*"]), ".mp4": ("video", [".lacuna/site/public/videos/*"])}
+                 ".png": ("screenshot", [".lacuna/docs/images/*"]), ".jpg": ("photo or screenshot", [".lacuna/docs/images/*"]),
+                 ".jpeg": ("photo or screenshot", [".lacuna/docs/images/*"]), ".mp4": ("video", [])}
 ALLOW_MARK = "content-check: allow"
 
 

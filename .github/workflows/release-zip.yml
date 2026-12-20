@@ -2,8 +2,8 @@ name: release-zip
 
 # Builds lacuna.zip for every GitHub Release, so the website's Download ZIP
 # button can link to releases/latest/download/lacuna.zip and GitHub counts
-# each download. git archive honours .gitattributes, so the website and its
-# videos stay out of the student's ZIP.
+# each download. .lacuna/scripts/release_history.py builds it from the tag and
+# leaves out what ZIP_LEAVES_OUT lists (the plugin's own parts).
 
 on:
   release:
@@ -27,8 +27,8 @@ jobs:
         with:
           fetch-depth: 0
       - name: Build lacuna.zip from the tag
-        run: git archive --format=zip --prefix=lacuna/ -o lacuna.zip "refs/tags/$TAG"
-      - name: Check the ZIP holds the vault and not the website
+        run: python3 .lacuna/scripts/release_history.py --zip "$TAG" lacuna.zip
+      - name: Check the ZIP holds the vault and not the plugin's own parts
         run: |
           unzip -l lacuna.zip > list.txt
           grep -q "lacuna/System/lacuna.py" list.txt
@@ -36,8 +36,7 @@ jobs:
           grep -q "lacuna/Tutor/Skills/tutor.md" list.txt
           grep -q "lacuna/System/update.py" list.txt
           grep -q "lacuna/System/release-history.json" list.txt
-          if grep -q "lacuna/.lacuna/site/" list.txt; then echo "The website leaked into the ZIP"; exit 1; fi
-          if grep -qE "lacuna/(\.claude-plugin|bin|hooks|skills)/" list.txt; then echo "The plugin's own parts leaked into the ZIP"; exit 1; fi
+          if grep -qE "lacuna/(\.claude-plugin|hooks|skills)/" list.txt; then echo "The plugin's own parts leaked into the ZIP"; exit 1; fi
           grep -q "lacuna/System/vault.py" list.txt
       - name: Attach it to the release
         env:

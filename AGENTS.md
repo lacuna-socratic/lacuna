@@ -9,8 +9,8 @@ If `System/config.json` doesn't exist, the vault isn't set up. Before anything e
 
 ## Lacuna's own files: here, or in the plugin
 Lacuna comes two ways. From the ZIP, its own files (`System/*.py`, `.claude/skills/`, `Tutor/Skills/`, these rules) sit in this folder. As the Claude Code plugin, they live in the plugin, and this folder holds only the student's notes, logs, misses, scores, settings, Weak Spots, Dashboard, Start Here and the Tutor files they edit. If `System/lacuna.py` is in this folder, use every command as written here. If it isn't, the plugin is in use:
-- Run scripts with the `lacuna` command: `python3 System/find.py "DKA"` is `lacuna find "DKA"`, `python3 System/lacuna.py setup` is `lacuna setup`, and plain `python3 System/lacuna.py` is `lacuna`.
-- A Lacuna file this folder doesn't have (`Tutor/Skills/`, a skill's `references/`) is at the path `lacuna where "<path>"` prints.
+- The note Claude Code shows at the start of the session names the plugin folder (LACUNA PLUGIN FOLDER). Run the scripts from it, in this folder: `python3 System/find.py "DKA"` becomes `python3 "<plugin folder>/System/find.py" "DKA"`. The scripts find this vault by themselves.
+- A Lacuna file this folder doesn't have (`Tutor/Skills/`, a skill's `references/`) is at the same path under the plugin folder.
 - The student's commands are `/lacuna setup`, `/quiz`, `/log-misses`, `/import`, `/lacuna status`, `/lacuna update` and `/lacuna migrate` (which moves a ZIP vault onto the plugin). Plain words work too.
 
 ## Where sessions happen
@@ -43,7 +43,7 @@ When the student attaches a file in the chat (notes, a practice exam export, a h
 | "convert my practice exam incorrects" | `practice-exam-converter` |
 | "give me the core / pass-level version" | `core-pass-layer` |
 | "update Lacuna", "is there a new version?" | No skill: see **Updating Lacuna** below |
-| "move to the plugin", `/lacuna migrate` | The plugin's `lacuna` command (`/lacuna migrate`) |
+| "move to the plugin", `/lacuna migrate` | The plugin's `lacuna` skill (`/lacuna migrate`) |
 
 The skills live in `.claude/skills/`. If your tool can't load them, use the plain prompts in `Tutor/Skills/` instead: `tutor.md` for tutoring (with `System/brief.md` pasted under it), `log-format.md` for how to write results, and `outline.md`, `merge-incorrects.md`, `convert-practice-exam.md`, `core-pass.md` and `weekly-review.md` for the rest of the method.
 

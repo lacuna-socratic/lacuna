@@ -34,25 +34,3 @@ jobs:
       - name: Engine tests
         run: python3 -m unittest discover -s .lacuna/tests -v
 
-  # The website: it must build, and it must not load anything from another server.
-  site:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: .lacuna/site
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: .lacuna/site/package-lock.json
-      - run: npm ci
-      - run: npm run build
-      - run: npm audit --omit=dev --audit-level=high
-      - name: No media or scripts from other servers
-        run: |
-          if grep -rEho "https?://[^\"' )]+\.(mp4|m3u8|webm|js|css|woff2?)" dist; then
-            echo "The built site loads a file from another server. Serve it from public/ instead."; exit 1
-          fi
-          test -f dist/_headers

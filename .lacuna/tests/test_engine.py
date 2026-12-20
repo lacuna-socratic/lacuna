@@ -146,20 +146,13 @@ class MoveTest(unittest.TestCase):
 class LayoutTest(unittest.TestCase):
     """The repo's top level is the vault, so downloading Lacuna into a folder makes that folder the vault."""
 
-    def test_setup_sentence_matches_and_uses_the_counted_zip(self):
-        """README and website give the same sentence, and it downloads the release ZIP (GitHub counts those)."""
-        import re
-        utils = (REPO / ".lacuna/site/src/lib/utils.ts").read_text(encoding="utf8")
-        consts = dict(re.findall(r'export const (\w+) = [`"]([^`"]*)[`"];', utils))
-        site = consts["SETUP_SENTENCE"]
-        for _ in range(3):
-            site = re.sub(r"\$\{(\w+)\}", lambda m: consts[m.group(1)], site)
+    def test_setup_sentence_uses_the_counted_zip(self):
+        """README and setup give the release ZIP (GitHub counts those downloads). The site repo checks its own copy."""
         zip_url = "https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip"
-        self.assertIn(zip_url, site)
-        self.assertIn("> " + site, (REPO / "README.md").read_text(encoding="utf8"))
+        self.assertIn(zip_url, (REPO / "README.md").read_text(encoding="utf8"))
         self.assertIn(zip_url, (REPO / ".claude/skills/lacuna-setup/SKILL.md").read_text(encoding="utf8"))
-        release = (REPO / ".github/workflows/release-zip.yml").read_text(encoding="utf8")
-        self.assertIn("--prefix=lacuna/", release)  # the sentence tells the AI to move the lacuna folder's contents up
+        release = (REPO / ".lacuna/scripts/release_history.py").read_text(encoding="utf8")
+        self.assertIn('"lacuna/" + name', release)  # the sentence tells the AI to move the lacuna folder's contents up
 
     def test_vault_parts_are_at_the_top(self):
         for name in VAULT_ITEMS:

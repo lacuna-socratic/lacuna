@@ -6,7 +6,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/lacuna\" plugin-hello",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/System/lacuna.py\" plugin-hello",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/System/guard.py\"",
             "timeout": 15
           }
         ]

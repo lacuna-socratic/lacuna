@@ -8,5 +8,6 @@
   "repository": "https://github.com/lacuna-socratic/lacuna",
   "license": "MIT",
   "keywords": ["medical-education", "step-2-ck", "comlex", "shelf-exams", "socratic-tutor", "obsidian", "study"],
-  "skills": ["./.claude/skills"]
+  "skills": ["./.claude/skills"],
+  "network": { "hosts": ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"] }
 }

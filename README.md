@@ -41,7 +41,13 @@ In Claude Code (or Claude's Code tab), Lacuna also comes as a plugin. Your folde
 1. Type `/plugin marketplace add lacuna-socratic/lacuna`, then `/plugin install lacuna`. (On a recent Claude Code, one line does both: `/plugin install lacuna --marketplace lacuna-socratic/lacuna`.)
 2. Open the folder you want as your vault and type **`/lacuna setup`**.
 
-Then `/quiz`, `/log-misses` and `/import` do what they say, and plain words still work. Already have a vault from the ZIP? Install the plugin, open the vault and type **`/lacuna migrate`**: it removes only Lacuna's copied files and never touches yours. Vaults that don't migrate keep working, and "update Lacuna" still updates them.
+Then `/quiz`, `/log-misses` and `/import` do what they say, and plain words still work. Three to try:
+
+- "Quiz me on my weakest cardiology topic."
+- "I just finished a practice exam. Log my misses."
+- "Turn the PDF I attached into notes I can study from."
+
+ Already have a vault from the ZIP? Install the plugin, open the vault and type **`/lacuna migrate`**: it removes only Lacuna's copied files and never touches yours. Vaults that don't migrate keep working, and "update Lacuna" still updates them.
 
 **Updating:** say **"update Lacuna"** in that chat. It replaces only Lacuna's own files and never touches your notes, misses or settings. Set up before v0.3.1? The first time, paste the sentence under [Update Lacuna](https://lacunamethod.net/install#update) instead.
 
@@ -70,13 +76,25 @@ The top level of this repo **is** the vault, so the folder you download Lacuna i
 | `.claude/skills/` | Claude skills: setup, tutor, sync, coach, tidy, outline builders |
 | `Tutor/Skills/` | The same method as plain prompts for any AI tool |
 | `AGENTS.md` | What the AI follows in your vault, including setup |
-| `.lacuna/` | For developers: [the website](.lacuna/site), tests, sample data and the content check. Hidden in Obsidian. Left out of the ZIP download |
+| `.lacuna/` | For developers: tests, sample data, the method and the content check. Hidden in Obsidian |
+| `.claude-plugin/`, `skills/`, `hooks/` | The Claude Code plugin and its marketplace. Left out of the ZIP |
 
 You can move or rename your vault folder any time. Nothing stores where it lives.
 
 When Claude opens the folder, a small hook in `.claude/settings.json` runs `python3 System/lacuna.py hello` to print a one-line status. It's local code only and never touches the network.
 
-The repo is also a Claude Code plugin marketplace: `.claude-plugin/` holds the plugin and marketplace files, `skills/` the plugin's commands, `hooks/` its session-start hook (silent outside a Lacuna vault) and `bin/lacuna` the command that runs `System/` on the folder you're in. The ZIP leaves these out.
+The website lives in its own repo, [lacuna-socratic/lacuna-site](https://github.com/lacuna-socratic/lacuna-site).
+
+## What the plugin runs
+
+The plugin is the same files as the ZIP. Everything it runs is local Python with no dependencies, and none of it sends anything anywhere.
+
+- **When a session starts**, `System/lacuna.py plugin-hello` prints Lacuna's rules and a one-line status for the AI to read. Outside a Lacuna vault (a folder without `System/config.json`) it prints nothing.
+- **When Claude is about to stop**, `System/guard.py` reads that session's transcript, which Claude Code keeps on your computer. If you're being tutored and have answered three or more questions since your answers were last saved, it asks Claude to save them first. It writes nothing and runs nothing else.
+- **The commands** (`/lacuna`, `/quiz`, `/log-misses`, `/import`) and the skills in `.claude/skills/` run the scripts in `System/` on your vault folder. They read and write only that folder.
+- **Updates** come through Claude Code (`claude plugin update lacuna@lacuna-socratic`). The plugin never downloads anything itself. Only a vault from the ZIP uses `System/update.py`, which downloads the latest release from GitHub when you ask it to. That download, from github.com, is the only network address in Lacuna's code, and `plugin.json` declares it.
+
+No account, no analytics, no data collected. Lacuna is a study aid for exams, not medical advice, and it isn't for real patient information.
 
 ## What it isn't
 

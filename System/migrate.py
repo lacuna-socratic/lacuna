@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Move a vault made from the ZIP onto the Lacuna plugin for Claude Code.
 
-  lacuna migrate            remove the vault's copies of Lacuna's own files
-  lacuna migrate --check    show what it would remove, and change nothing
+  /lacuna migrate, which runs the plugin's copy of this script in the vault:
+  python3 "<plugin>/System/migrate.py"            remove the vault's copies of Lacuna's own files
+  python3 "<plugin>/System/migrate.py" --check    show what it would remove, and change nothing
 
 Run it from the plugin, in the vault. Once the plugin is installed it brings the scripts,
 skills and rules, so the copies in the vault are no longer needed. File by file:
@@ -32,7 +33,7 @@ STUDENT_FILES = {"System/config.json", "System/synonyms.txt", "System/misses.csv
 KEEP = set(vault.STARTER) | {".gitignore"}
 SKIP = {".git", "node_modules", "__pycache__", ".DS_Store", "Thumbs.db"}
 # The plugin's own parts, and the website: no vault ever had them.
-NOT_IN_VAULTS = (".claude-plugin/", "bin/", "hooks/", "skills/", ".lacuna/site/")
+NOT_IN_VAULTS = (".claude-plugin/", "bin/", "hooks/", "skills/")
 # Written only by Lacuna's release tooling, and never listed in itself: always Lacuna's.
 LACUNA_ONLY = {"System/release-history.json"}
 
