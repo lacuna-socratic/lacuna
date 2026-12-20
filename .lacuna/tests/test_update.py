@@ -44,12 +44,16 @@ def snapshot(root, rels):
     return {r: digest(root / r) for r in rels if (root / r).is_file()}
 
 
+# What .gitattributes marks export-ignore: the website, and the plugin's own parts.
+ZIP_LEAVES_OUT = (".lacuna/site/", ".claude-plugin/", "bin/", "hooks/", "skills/")
+
+
 def release_folder(into):
     """What the next release ZIP will hold: the working tree's tracked and new files, without the website."""
     out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=REPO,
                          capture_output=True, text=True, check=True).stdout.split("\0")
     for rel in out:
-        if rel and not rel.startswith(".lacuna/site/") and (REPO / rel).is_file():
+        if rel and not rel.startswith(ZIP_LEAVES_OUT) and (REPO / rel).is_file():
             (into / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / rel, into / rel)
     return into

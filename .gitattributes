@@ -1,3 +1,11 @@
 # Leave the website and its videos out of GitHub's "Download ZIP", so a student's
 # vault stays small. A git clone still gets everything.
 .lacuna/site export-ignore
+# The Claude Code plugin's own parts. The plugin is installed from the repo itself; the ZIP
+# leaves these out, so a vault made from the ZIP always runs its own copy of the scripts.
+.claude-plugin export-ignore
+bin export-ignore
+hooks export-ignore
+skills export-ignore
+# Windows batch files need CRLF line endings.
+*.cmd text eol=crlf

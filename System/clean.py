@@ -22,7 +22,8 @@ Bullets the PDF split across lines are joined back when the note is made, which 
 import datetime as dt, re, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vault import ROOT, command  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
 MARK = re.compile(r"^<!-- page (\d+) -->\s*$", re.M)
 BULLET = re.compile(r"^(\s*)([•●▪◦■□➢►‣⁃∙·]|[-*–]|\d{1,2}[.)])\s+(.*)$")
 SYMBOL_BULLETS = "•●▪◦■□➢►‣⁃∙·–"
@@ -187,7 +188,7 @@ def describe(rel, pages, drop, found, example):
             out += [f"  - page {n}, {reason}: \"{first}\"" for n, first in items]
     for k, n in sorted(found.items(), key=lambda kv: -kv[1]):
         out.append(f"  - header or footer line on {n} pages: \"{example[k][:60]}\"")
-    out.append(f"Show this list to the student. If they say OK:  python3 System/clean.py \"{rel}\" --yes")
+    out.append(f"Show this list to the student. If they say OK:  {command('clean')} \"{rel}\" --yes")
     out.append("To keep some pages:  --keep 2,7   To keep every header line:  --keep-headers")
     return out
 

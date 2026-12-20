@@ -41,6 +41,14 @@ export const SETUP_SENTENCE = `Set up Lacuna in this folder. Download ${ZIP}, un
 /* For a vault from before v0.3.1, which has no updater yet. Runs the new release's own updater on this folder. */
 export const UPDATE_SENTENCE = `Update Lacuna in this folder. Download ${ZIP} into a new temporary folder outside this one, unzip it there, and run its updater on this folder: python3 "<temporary folder>/lacuna/System/update.py" --vault "<this folder>". It only replaces Lacuna's own files and never touches my notes, misses or settings. Show me what it printed, then delete the temporary folder.`;
 
+/* The Claude Code plugin: the repo is its own marketplace (.claude-plugin/). */
+export const PLUGIN = {
+  add: "/plugin marketplace add lacuna-socratic/lacuna",
+  install: "/plugin install lacuna",
+  setup: "/lacuna setup",
+  migrate: "/lacuna migrate",
+};
+
 export const LINKS = {
   /* A release asset, so GitHub counts downloads. .github/workflows/release-zip.yml attaches it to every release. */
   zip: ZIP,

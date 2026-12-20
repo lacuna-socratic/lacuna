@@ -21,7 +21,7 @@ def main(argv):
         return 2
     cfg = lacuna.load_cfg()
     if cfg is None:
-        print("NOTHING SAVED: Lacuna isn't set up yet. Run: python3 System/lacuna.py setup")
+        print(f"NOTHING SAVED: Lacuna isn't set up yet. Run: {lacuna.command()} setup")
         return 1
     subject, lines = argv[0].strip(), [a.strip() for a in argv[1:] if a.strip()]
     misses, *_ = lacuna.load(cfg)
