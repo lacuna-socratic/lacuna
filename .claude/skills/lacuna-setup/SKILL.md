@@ -44,20 +44,20 @@ Ask one at a time. Offer the default; accept "skip".
 
 1. **What are you studying for?** Any exam or subject works. Lacuna has a ready-made preset for Step 2 CK, COMLEX Level 2-CE and clerkship shelf exams; anything else (the bar, a board exam, a course final) is `other`, with its name.
 2. **When is it?** A date (YYYY-MM-DD), or "not sure yet". A goal score if they have one.
-3. **Medical preset only: which clerkship subjects are you on now, if any?** Family Medicine, Internal Medicine, Surgery, Pediatrics, OB-GYN, Psychiatry, Neurology, Emergency Medicine. Ask for any shelf dates.
-4. **Which topics should we track?** For the medical preset, the Step 2 CK blueprint systems (default) or their own list. For anything else, ask for the exam's main topic areas, 5 to 15 of them (from its syllabus or outline if they have one), and use `systems: "custom"`.
+3. **Medical preset only: which clerkship subjects are you on now, if any?** Family Medicine, Internal Medicine, Surgery, Pediatrics, OB-GYN, Psychiatry, Neurology, Emergency Medicine. Ask for any shelf dates. Then ask **how they want their notes grouped: by clerkship subject, or by body system** (`folders`). Suggest subject if they named clerkships, system if they didn't.
+4. **Which topics should we track?** Each topic they type also gets its own folder for notes. For the medical preset, the Step 2 CK blueprint systems (default) or their own list. For anything else, ask for the exam's main topic areas, 5 to 15 of them (from its syllabus or outline if they have one), and use `systems: "custom"`.
 5. **Which resources do you own?** A question bank, a high-yield review book or PDF, a flashcard deck, practice exams, lecture notes, their own notes. Lacuna only works with material they own.
 6. **Which AI app is this?** Don't ask if you know. Claude's Code tab or Claude Code is `claude-code`; a Claude Cowork project is `claude-app`; anything else is `other-ai`.
 7. **Should I ask how sure you were after each answer?** Default yes: it catches lucky guesses.
 
-If they keep notes in folders by role, ask what they call them, so search can show their own notes first: their own outlines or notes (`own`), and raw books or premade decks (`reference`). Folders named like `Outlines`, `Books` or `Decks` are known already, and a folder on no list sits in the middle, with practice forms and misses. Add any other names as `"layers"` below; skip it if they don't sort their notes.
+Lacuna files notes in `Sources/<Subject>/` and makes each folder when its first note arrives. Don't make folders ahead of time. If they already sort notes into folders by kind, with names of their own (`Class notes`, `Pharm book`), and want to keep those, add the names as `"layers"` below (`own` for their own notes, `reference` for books and decks); otherwise skip it.
 
 Write the answers to `System/.answers.json` (inside the vault, so this works the same on Mac and Windows), run setup with it, then delete that file:
 
 ```json
 {"exam": "step2", "exam_date": "2027-03-15", "goal": "",
  "shelves": ["psych", "peds"], "shelf_dates": {"psych": "2027-01-20"},
- "systems": "blueprint", "custom_systems": [],
+ "folders": "subject", "systems": "blueprint", "custom_systems": [],
  "sources": ["A question bank", "My own notes"],
  "ai_tool": "claude-code", "ask_confidence": true,
  "layers": {"own": ["Class notes"], "reference": ["Pharm book"]}}
@@ -67,7 +67,7 @@ Write the answers to `System/.answers.json` (inside the vault, so this works the
 python3 System/lacuna.py setup --answers System/.answers.json
 ```
 
-Keys: `exam` is one of `step2`, `comlex2`, `shelves`, `other` (with `exam_name`). Shelf keys: `fm`, `im`, `surgery`, `peds`, `obgyn`, `psych`, `neurology`, `em`. `systems` is `blueprint` or `custom` (with `custom_systems`, a list of names). `ai_tool` is `claude-code`, `claude-app` or `other-ai`. If it prints PROBLEM, fix that before going on.
+Keys: `exam` is one of `step2`, `comlex2`, `shelves`, `other` (with `exam_name`). Shelf keys: `fm`, `im`, `surgery`, `peds`, `obgyn`, `psych`, `neurology`, `em`. `folders` is `subject` or `system`, for the medical preset only. `systems` is `blueprint` or `custom` (with `custom_systems`, a list of names). `ai_tool` is `claude-code`, `claude-app` or `other-ai`. If it prints PROBLEM, fix that before going on. If it says the folder already has a `System/config.json` that isn't Lacuna's, this is another project's folder: ask them to make a new one.
 
 ## 4. Obsidian
 Obsidian is the free app they read their notes and Dashboard in. The folder already holds Lacuna's Obsidian settings (the hidden `.obsidian` folder), so they only need to open it once:
@@ -97,6 +97,8 @@ End with four short lines:
 - where to study: the exact project or folder, in their app's words
 - what the Dashboard shows now
 - the next step: "Attach your notes here or drop them in `Inbox/`, then say 'teach me'."
+
+If the folder already had their notes in it, setup prints how many aren't filed yet: offer to organize them (`lacuna-organize`) as the next step.
 
 ## Changing a setting later
 Edit `System/config.json` directly for small changes (an exam date, a goal, `ask_confidence`, a folder name under `layers`), keeping its JSON valid, then run `python3 System/lacuna.py` and fix any PROBLEM. Changing exams or subjects is easier through the questions again: setup overwrites the config but never touches `misses.csv`, `exams.csv`, `Sources/` or `Sessions/`.

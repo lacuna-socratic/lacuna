@@ -6,7 +6,7 @@ the moment it's graded. This hook checks that it did. Each time Claude finishes 
 the session's transcript (the path Claude Code passes in), and during tutoring, once the student
 has answered SEVERAL times since the last log.py run, it tells Claude to save before it stops.
 
-- Only in a Lacuna vault (a folder with System/config.json), and only once tutoring has started
+- Only in a Lacuna vault (a folder Lacuna set up), and only once tutoring has started
   (a tutor skill or /quiz). Anywhere else it does nothing.
 - It asks once per stretch: if Claude has nothing to save (it was only teaching), the next stop
   goes through, and the count starts again.
@@ -17,6 +17,9 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vault import is_vault  # noqa: E402
+
 SEVERAL = 3
 TUTOR_SKILLS = ("lacuna-tutor", "socratic-tutor", "quiz")
 REASON = ("Lacuna save guard: the student has answered {n} times in this tutoring session since the last "
@@ -26,10 +29,7 @@ REASON = ("Lacuna save guard: the student has answered {n} times in this tutorin
 
 
 def in_vault(start):
-    for d in (start, *start.parents):
-        if (d / "System" / "config.json").is_file():
-            return True
-    return False
+    return any(is_vault(d) for d in (start, *start.parents))
 
 
 def blocks(entry):

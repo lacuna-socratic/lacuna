@@ -26,7 +26,7 @@ def main(argv):
     subject, lines = argv[0].strip(), [a.strip() for a in argv[1:] if a.strip()]
     misses, *_ = lacuna.load(cfg)
     known = {r["concept"] for r in misses}
-    out, problems = [], []
+    out, problems, twins = [], [], []
     for raw in lines:
         line = lacuna.clean_line(raw if raw.lstrip().startswith(("-", "*")) else "- " + raw)
         r = lacuna.parse_result(line, cfg["systems"])
@@ -35,6 +35,9 @@ def main(argv):
             continue
         kind, f = r
         if kind == "NEW":
+            if f["concept"] not in known:
+                import tidy
+                twins += [(f["concept"], k) for k in known if tidy.topic_key(k) == tidy.topic_key(f["concept"])]
             known.add(f["concept"])
         elif kind != "GAP" and f["concept"] not in known:
             problems.append(f"{raw!r}: '{f['concept']}' isn't a topic yet. Use NEW | subject | system | code | picked → answer | rule | error type")
@@ -53,6 +56,8 @@ def main(argv):
     with open(path, "a", encoding="utf8") as f:
         f.write("\n".join(out) + "\n")
     print(f"SAVED {len(out)} line(s) to Sessions/{path.name}")
+    for new, old in twins:
+        print(f"NOTE: {new} looks like the topic already logged as {old}. If it's the same, use {old} from now on.")
     return 0
 
 

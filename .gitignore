@@ -14,15 +14,17 @@ Inbox/*
 Sessions/*
 !Sessions/_template.md
 Weak Spots/*
-!Weak Spots/.gitkeep
 Archive/*
-!Archive/.gitkeep
 System/config.json
 System/synonyms.txt
 System/misses.csv
 System/exams.csv
 System/brief.md
 System/tidy-report.md
+System/tidy-keep.txt
+System/review-queue.md
+System/organize-log.csv
+System/organize-plan.csv
 System/.answers.json
 
 # Obsidian's per-device state

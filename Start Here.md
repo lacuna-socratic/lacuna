@@ -17,15 +17,18 @@ Lacuna is a study vault that finds the gaps in what you know and closes them. It
 | First time | Open this folder in your AI and say "set me up". It asks a few questions and does the rest |
 | Daily | Read **Do this next** on the Dashboard, then say "teach me" |
 | After a practice exam | Drop the results file in `Inbox/` with one line on how you took it (timed? looked anything up?), then say "sync" |
+| Notes in a mess | Say "organize my vault". It shows you every move first, and "undo the last organize" puts them back |
 | Sunday | Say "weekly review" |
 | New exam date or goal | Tell your AI, or edit `System/config.json` |
-| A new Lacuna version is out | Say "update Lacuna" (with the Claude Code plugin, `/lacuna update`). Your notes, misses and settings stay as they are |
+| A new Lacuna version is out | Say "update Lacuna" (with the plugin, Claude shows you where to click). Your notes, misses and settings stay as they are |
 
 ## Your folders
+Each one appears when there's something to put in it.
+
 | Folder | What it's for |
 |---|---|
 | `Inbox` | Drop anything new here. It empties itself when you say "sync", or when you attach a file in your AI chat |
-| `Sources` | Your notes. **This is what the tutor reads.** Move, rename and edit freely |
+| `Sources` | Your notes, by subject. **This is what the tutor reads.** Move, rename and edit freely: links to them are rebuilt from where they are |
 | `Library` | Originals (PDF, Word) for you to read. Kept out of git, **so back it up** |
 | `Sessions` | One log per tutoring session. Written for you |
 | `Weak Spots`, `Dashboard` | Rebuilt from your data. Don't edit them |

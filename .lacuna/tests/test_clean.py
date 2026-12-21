@@ -160,6 +160,7 @@ class CommandTest(unittest.TestCase):
         self.v = Vault()
         self.v.run("lacuna.py", "setup", "--defaults")
         self.rel = "Sources/General/Example.md"
+        (self.v.dir / self.rel).parent.mkdir(parents=True, exist_ok=True)
         (self.v.dir / self.rel).write_text(clean.join("# Example", book()), encoding="utf8")
         (self.v.dir / "Library/General").mkdir(parents=True, exist_ok=True)
         (self.v.dir / "Library/General/Example.pdf").write_bytes(b"%PDF-1.4 original")
@@ -240,15 +241,15 @@ class IngestPdfTest(unittest.TestCase):
             v.run("lacuna.py", "setup", "--defaults")
             pages = [t.replace("·", "-") for _, t in book(total=12)]
             original = tiny_pdf(pages)
-            (v.dir / "Inbox/Example Review.pdf").write_bytes(original)
+            (v.dir / "Inbox/Psych Book.pdf").write_bytes(original)
             r = v.run("ingest.py")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertIn("CLEAN-UP PLAN for Sources/General/Example Review.md", r.stdout)
-            note = v.read("Sources/General/Example Review.md")
+            self.assertIn("CLEAN-UP PLAN for Sources/Behavioral Health/Books/Psych Book.md", r.stdout)
+            note = v.read("Sources/Behavioral Health/Books/Psych Book.md")
             _, marked = clean.split(note)
             self.assertEqual(len(marked), 12)
             self.assertIn("ISBN", note)                     # nothing is left out before the student says OK
-            self.assertEqual((v.dir / "Library/General/Example Review.pdf").read_bytes(), original)
+            self.assertEqual((v.dir / "Library/Behavioral Health/Psych Book.pdf").read_bytes(), original)
             r = v.run("find.py", "finding 5 first test")
             self.assertIn("p. 5", r.stdout)
         finally:

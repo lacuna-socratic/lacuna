@@ -63,8 +63,11 @@ def files_at(tag):
 
 
 def build():
+    """Every release before the one in System/update.py. The version being built is left out, so this file, and the
+    test that checks it, stay right after that version is tagged."""
+    now = re.search(r'^VERSION = "(.+)"', (ROOT / "System/update.py").read_text(encoding="utf8"), re.M).group(1)
     return {"about": "Files each Lacuna release shipped, for System/update.py. Rebuilt by .lacuna/scripts/release_history.py.",
-            "releases": {t: files_at(t) for t in tags()}}
+            "releases": {t: files_at(t) for t in tags() if t != f"v{now}"}}
 
 
 def main(argv):

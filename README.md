@@ -12,7 +12,7 @@ Website: https://lacunamethod.net · Method: [METHOD.md](.lacuna/docs/METHOD.md)
 
 ## What it does
 
-- **Your notes become the textbook.** Drop your notes in `Inbox/`. The tutor teaches only from them, cites the file and line, and tells you when something isn't there.
+- **Your notes become the textbook.** Drop your notes in `Inbox/`, in any mess. Lacuna files them by subject (for Step, by body system or clerkship, your choice), shows you every move first, and links each one to the topics you've missed. The tutor teaches only from them, cites the file and line, and tells you when something isn't there.
 - **Every miss is tagged with why.** Didn't know it, misread it, right idea but wrong next step, missed a cutoff, or switched after asking an AI.
 - **The Dashboard picks what's next.** Your biggest gaps, weighted by how much of the exam each system covers.
 - **Cold retests, spaced out.** A topic only counts as fixed after two cold right answers on different days and a right answer on a later practice exam.
@@ -21,37 +21,35 @@ Website: https://lacunamethod.net · Method: [METHOD.md](.lacuna/docs/METHOD.md)
 
 ## Quickstart
 
-No terminal. Your AI does the setup with you.
+No terminal. You need Claude's desktop app and a paid Claude plan.
 
-1. **Make a folder for your vault**, in Documents or a backed-up folder like iCloud Drive or OneDrive. Not Downloads or the Desktop.
-2. **Open that folder in your AI.** Claude's desktop app (recommended): the **Code** tab, then choose the folder.
-3. **Paste this into the chat:**
-   > Set up Lacuna in this folder. Download https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip, unzip it here, and move everything from the lacuna folder inside it into this folder, hidden files too. Don't delete or overwrite anything already here. Then read AGENTS.md and set me up, one question at a time.
+1. **Add Lacuna to Claude.** Open **Customize**, then **Plugins**, **Add**, **Add marketplace**, and paste `lacuna-socratic/lacuna`.
+2. **Press Install on Lacuna.** ("Lacuna Research" is an unrelated plugin by someone else.)
+3. **Make a folder for your vault**, in Documents or a backed-up folder like iCloud Drive or OneDrive. Not Downloads or the Desktop.
+4. **Open that folder in the Code tab** and start a new session.
+5. **Say "set up Lacuna here".** It asks about your exam, one question at a time, builds your Dashboard, and walks you through opening the folder in [Obsidian](https://obsidian.md).
 
-   Rather do it by hand? [Download the ZIP](https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip), unzip it into your folder, and say **"set me up"**.
-4. **Answer its questions.** It checks the folder, checks Python, asks about your exam and the sources you own, builds your Dashboard, and walks you through opening the folder in [Obsidian](https://obsidian.md).
-5. **Study in that same chat or project every time.** Attach your notes, then say **"teach me"**. A chat that isn't attached to the folder can't see your notes or save your answers.
+Then drop your notes in `Inbox/`, say **"sync"**, and say **"teach me"**. Three more to try:
 
-Want to look around first? Once Lacuna is in your folder, say **"show me a demo"**.
-
-### Or install the Claude Code plugin
-
-In Claude Code (or Claude's Code tab), Lacuna also comes as a plugin. Your folder then holds only your own notes, misses, Weak Spots, Dashboard and settings, and Lacuna updates through Claude Code.
-
-1. In Claude Code, type `/plugin marketplace add lacuna-socratic/lacuna`, then `/plugin install lacuna@lacuna-socratic`.
-2. Open the folder you want as your vault and say **"set up Lacuna here"** (or type `/lacuna setup`).
-
-Then just talk to it; `/quiz`, `/log-misses` and `/import` are there if you like commands. Three to try:
-
-- "Quiz me on my weakest cardiology topic."
+- "Organize my vault."
 - "I just finished a practice exam. Log my misses."
-- "Turn the PDF I attached into notes I can study from."
+- "Quiz me on my weakest topic."
 
-Already have a vault from the ZIP? Install the plugin, open your vault and say **"move my vault to the plugin"** (or just "update Lacuna"). Claude shows what it will remove, only Lacuna's own copied files, and asks first; your notes, misses, scores and settings stay. Vaults that don't move keep working, and "update Lacuna" still updates them.
+**Already have a vault from the ZIP?** Do steps 1 and 2, open your vault in the Code tab and say **"move my vault to the plugin"**. Claude shows what it will remove, only Lacuna's own copied files, and asks first; your notes, misses, scores and settings stay. Vaults that don't move keep working, and "update Lacuna" still updates them.
 
-**Updating:** say **"update Lacuna"** in that chat. It replaces only Lacuna's own files and never touches your notes, misses or settings. Set up before v0.3.1? The first time, paste the sentence under [Update Lacuna](https://lacunamethod.net/install#update) instead.
+**Updating the plugin:** Customize → Plugins → Add → Manage marketplaces → Check for updates. Your vault isn't touched.
 
-Step by step, with ChatGPT and Gemini too: [the install guide](https://lacunamethod.net/install).
+**Using Claude Code in a terminal?** `/plugin marketplace add lacuna-socratic/lacuna`, then `/plugin install lacuna@lacuna-socratic`, then `/lacuna setup` in your vault's folder.
+
+### With ChatGPT, Gemini or another AI
+
+Make a folder, open it in your AI, and send this. It sets Lacuna up, or updates it if it's already there:
+
+> Read https://lacunamethod.net/start.txt and follow it to set up or update Lacuna in this folder.
+
+Rather do it by hand? [Download the ZIP](https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip), unzip it into your folder, and say **"set me up"**.
+
+Step by step: [the install guide](https://lacunamethod.net/install). Want to look around first? Say **"show me a demo"** once Lacuna is set up.
 
 ## Works with
 
@@ -59,7 +57,7 @@ Use one AI chat or project for Lacuna, attached to your vault folder, and study 
 
 | AI | How it connects |
 |---|---|
-| Claude (recommended) | Desktop app, Code tab: choose the vault folder (or a Cowork project made from it). The skills load by themselves |
+| Claude (recommended) | Desktop app, Code tab, with the plugin. The plugin hasn't been tested in Cowork yet |
 | ChatGPT | Desktop app: make a project, then Edit project → Add folder. Setup asks you to paste `Tutor/Skills/project-instructions.md` |
 | Gemini | Mac app: add the vault under Connected folders. On the web, paste a prompt and upload your brief each session |
 
@@ -73,7 +71,7 @@ The top level of this repo **is** the vault, so the folder you download Lacuna i
 |---|---|
 | `Start Here.md`, `Dashboard.md`, `Sources/`, `Inbox/`, `Sessions/`, `Tutor/`, … | The Obsidian vault. Your own notes and data in it stay out of git |
 | `System/` | The engine (Python 3.9+, no installs) |
-| `.claude/skills/` | Claude skills: setup, tutor, sync, coach, tidy, outline builders |
+| `.claude/skills/` | Claude skills: setup, tutor, sync, organize, coach, tidy, outline builders |
 | `Tutor/Skills/` | The same method as plain prompts for any AI tool |
 | `AGENTS.md` | What the AI follows in your vault, including setup |
 | `.lacuna/` | For developers: tests, sample data, the method and the content check. Hidden in Obsidian |
@@ -89,10 +87,10 @@ The website lives in its own repo, [lacuna-socratic/lacuna-site](https://github.
 
 The plugin is the same files as the ZIP. Everything it runs is local Python with no dependencies, and none of it sends anything anywhere.
 
-- **When a session starts**, `System/lacuna.py plugin-hello` prints Lacuna's rules and a one-line status for the AI to read. Outside a Lacuna vault (a folder without `System/config.json`) it prints nothing.
+- **When a session starts**, `System/lacuna.py plugin-hello` prints Lacuna's rules and a one-line status for the AI to read. In a folder Lacuna didn't set up, it prints nothing.
 - **When Claude is about to stop**, `System/guard.py` reads that session's transcript, which Claude Code keeps on your computer. If you're being tutored and have answered three or more questions since your answers were last saved, it asks Claude to save them first. It writes nothing and runs nothing else.
-- **The commands** (`/lacuna`, `/quiz`, `/log-misses`, `/import`) and the skills in `.claude/skills/` run the scripts in `System/` on your vault folder. They read and write only that folder.
-- **Updates** come through Claude Code: say "update Lacuna" and Claude runs `claude plugin update` for you. The plugin never downloads anything itself. Only a vault from the ZIP uses `System/update.py`, which downloads the latest release from GitHub when you ask it to. That download, from github.com, is the only network address in Lacuna's code, and `plugin.json` declares it.
+- **The commands** (`/lacuna`, `/quiz`, `/log-misses`, `/import`) and the skills in `.claude/skills/` run the scripts in `System/` on your vault folder. They read and write only that folder, and refuse to run in one Lacuna didn't set up.
+- **Updates** come through Claude's Plugins page. The plugin never downloads anything itself. Only a vault from the ZIP uses `System/update.py`, which downloads the latest release from GitHub when you ask it to. That download, from github.com, is the only network address in Lacuna's code, and `plugin.json` declares it.
 
 No account, no analytics, no data collected. Lacuna is a study aid for exams, not medical advice, and it isn't for real patient information.
 
@@ -113,7 +111,7 @@ Lacuna is provided as is, without warranty of any kind (see the licenses). AI tu
 
 ## Privacy
 
-Lacuna has no accounts, no server and no telemetry. Its scripts never send anything over the network, and your vault's notes, misses and settings stay in your folder. The AI app you connect reads the files you let it read, under that app's own privacy terms. The website sets no cookies, is hosted on Cloudflare, and counts page views with cookie-free Cloudflare Web Analytics. GitHub counts ZIP downloads.
+Lacuna has no accounts, no server and no telemetry. Its scripts never send your notes or answers anywhere, and your vault's notes, misses and settings stay in your folder. The AI app you connect reads the files you let it read, under that app's own privacy terms. The website sets no cookies, is hosted on Cloudflare, and may count page views with cookie-free Cloudflare Web Analytics. GitHub counts ZIP downloads.
 
 ## Licenses
 

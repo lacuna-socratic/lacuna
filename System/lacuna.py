@@ -56,6 +56,38 @@ def scaffold():
     return added
 
 
+RULES_MARK = "<!-- Written by Lacuna {fp}. Lacuna keeps this file current unless you change it. -->"
+
+
+def short_rules():
+    """The few rules a plugin vault carries itself, for an AI that opens the folder without the plugin's session note.
+    The seven rules are taken from the plugin's own AGENTS.md, so there is only one copy to maintain."""
+    full = (vault.HOME / "AGENTS.md").read_text(encoding="utf8")
+    seven = re.search(r"^## How this vault stays simple\n.*?(?=^## )", full, re.S | re.M)
+    never = re.search(r"^## Hard rules\n.*?(?=^## |\Z)", full, re.S | re.M)
+    body = ("# Lacuna vault\n\nThis is a student's study vault, run by the Lacuna plugin. The plugin holds the scripts, the skills and the "
+            "full rules, and gives you a note about them when a session starts (LACUNA PLUGIN FOLDER). Follow those, and run "
+            "`python3 System/<name>.py` from that folder.\n\nNo such note? The plugin is off or missing. Say so, and don't edit "
+            "anything in `System/`, `Weak Spots/` or the Dashboard by hand.\n\n"
+            + (seven.group(0) if seven else "") + (never.group(0).rstrip() + "\n" if never else ""))
+    import hashlib
+    return RULES_MARK.format(fp=hashlib.sha256(body.encode("utf8")).hexdigest()[:12]) + "\n" + body
+
+
+def write_rules():
+    """Give a plugin vault its short AGENTS.md. One the student wrote or changed is never touched."""
+    path = ROOT / "AGENTS.md"
+    if vault.HOME == ROOT or (ROOT / "System/lacuna.py").exists() or not (vault.HOME / "AGENTS.md").exists():
+        return
+    new = short_rules()
+    if path.exists():
+        import hashlib
+        head, _, body = path.read_text(encoding="utf8").partition("\n")
+        if head != RULES_MARK.format(fp=hashlib.sha256(body.encode("utf8")).hexdigest()[:12]) or head == new.split("\n", 1)[0]:
+            return
+    path.write_text(new, encoding="utf8")
+
+
 def today():
     v = os.environ.get("LACUNA_TODAY")
     return dt.date.fromisoformat(v) if v else dt.date.today()
@@ -135,7 +167,7 @@ def parse_date(s):
 
 def build_config(a):
     """Turn setup answers into config.json. Keys of `a`: exam, exam_name, exam_date, goal, shelves,
-    shelf_dates, systems ('blueprint' or 'custom'), custom_systems, sources, ai_tool, ask_confidence,
+    shelf_dates, folders ('system' or 'subject': how notes are grouped), systems ('blueprint' or 'custom'), custom_systems, sources, ai_tool, ask_confidence,
     layers (optional extra folder names per search layer, like {"own": ["Class notes"]})."""
     exam_key = a.get("exam", "step2")
     exam_name = a.get("exam_name") or dict(EXAM_CHOICES).get(exam_key, "My exam")
@@ -149,11 +181,18 @@ def build_config(a):
             subjects.append(SHELVES[key])
             d = parse_date((a.get("shelf_dates") or {}).get(key))
             exams.append(dict(key=key, name=f"{SHELVES[key]} shelf", date=d, approx=d is None, goal=None))
-    subjects.append("General")
     if a.get("systems") == "custom" and a.get("custom_systems"):
         systems = {re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-"): [n.strip(), 1, 1] for n in a["custom_systems"]}
     else:
         systems = {k: list(v) for k, v in STEP2_SYSTEMS.items()}
+    # The folders notes can go in. For Step, clerkships or body systems, as the student chose; for any other exam, each
+    # topic they typed. A folder is made with its first note.
+    import organize
+    if a.get("folders") == "system":
+        subjects = []
+    elif a.get("folders") == "subject" and not subjects:
+        subjects = list(organize.CLERKSHIPS)
+    subjects = organize.subjects({"subjects": subjects, "systems": systems})
     return {
         "version": 1,
         "created": today().isoformat(),
@@ -202,6 +241,9 @@ def interactive_answers():
     if a["shelves"]:
         raw = ask("   Any shelf dates? Type like  psych 2027-01-20, peds 2027-03-02  (or leave blank):", default="")
         a["shelf_dates"] = dict(re.findall(r"([a-z-]+)\s+(\d{4}-\d{2}-\d{2})", raw.lower()))
+    if a["exam"] != "other":
+        i = ask("   How should your notes be grouped?", ["By clerkship subject", "By body system"], 1 if a["shelves"] else 2)
+        a["folders"] = "subject" if i == 1 else "system"
     s = ask("4. Which body systems should Lacuna track?", ["The Step 2 CK blueprint systems (recommended)", "My own list"], 1)
     if s == 2:
         a["systems"] = "custom"
@@ -216,8 +258,13 @@ def interactive_answers():
 
 
 def setup(argv):
+    import organize
     if vault.IS_PLUGIN and ROOT == vault.HOME:
         print("PROBLEM: this is Lacuna's own folder. Open the folder you want to study in, and run setup there.")
+        return 1
+    if CONFIG.exists() and not vault.is_vault(ROOT):
+        print("PROBLEM: this folder already has a System/config.json that isn't Lacuna's, so nothing was changed. "
+              "Make a new, empty folder for your vault and run setup there.")
         return 1
     scaffold()
     if "--answers" in argv:
@@ -239,8 +286,6 @@ def setup(argv):
         if not path.exists():
             with open(path, "w", newline="", encoding="utf8") as f:
                 csv.writer(f).writerow(fields)
-    for sub in cfg["subjects"]:
-        (ROOT / "Sources" / sub).mkdir(parents=True, exist_ok=True)
     build(load_cfg())
     next_steps = {
         "claude-code": "start every study session in Claude with this folder open, and say \"teach me\".",
@@ -250,15 +295,22 @@ def setup(argv):
     }[cfg["ai_tool"]]
     print("\nDone. Saved System/config.json and built your Dashboard.")
     print("Next: " + next_steps)
+    here = len(organize.candidates())
+    if here:
+        print(f"{here} study file(s) are already in this folder and not filed yet. Offer to organize them (lacuna-organize skill).")
     return 0
 
 
 # ---------------------------------------------------------------- reading the data
 
 def load_cfg():
-    if not CONFIG.exists():
+    if not CONFIG.exists() or (vault.IS_PLUGIN and not vault.is_vault(ROOT)):
         return None
-    return json.loads(CONFIG.read_text(encoding="utf8"))
+    try:
+        return json.loads(CONFIG.read_text(encoding="utf8"))
+    except ValueError as e:
+        print(f"PROBLEM: System/config.json has a typo ({e}). Fix that line. Nothing else was read or changed.")
+        sys.exit(1)
 
 
 def clean_line(line):
@@ -395,7 +447,9 @@ def concepts(cfg, misses, results):
     mean_w = sum(weight(cfg, k) for k in cfg["systems"]) / max(1, len(cfg["systems"]))
     out = []
     for slug, rows in by.items():
-        ev = sorted([(r["d"], 0, "MISS", r["from"], r["conf"]) for r in rows] + [(r["d"], 1, r["kind"], "", r["conf"]) for r in res[slug]])
+        # Same day: misses first, then the answers in the order they were logged.
+        ev = sorted([(r["d"], 0, "MISS", r["from"], r["conf"]) for r in rows] + [(r["d"], 1, r["kind"], "", r["conf"]) for r in res[slug]],
+                    key=lambda e: e[:2])
         streak, last_day, moved, formok, extra, sure_wrong = 0, None, False, False, 0.0, []
         for day, _, kind, src, conf in ev:
             if kind == "MISS":
@@ -480,8 +534,58 @@ def cell(s):
     return str(s).replace("|", "/").replace("\n", " ")
 
 
+def page(name):
+    """A Weak Spots page's file name for a topic area."""
+    from organize import safe_name
+    return safe_name(name)
+
+
 def link(c, cfg, table=True):
-    return f"[[Weak Spots/{cfg['systems'][c['system']][0]}#{c['name']}{chr(92) if table else ''}|{c['name']}]]"
+    return f"[[Weak Spots/{page(cfg['systems'][c['system']][0])}#{c['name']}{chr(92) if table else ''}|{c['name']}]]"
+
+
+def note_link(rel, heading=""):
+    """A link to one of the student's notes, at a heading if there is one. Built from where the file is now."""
+    stem = Path(rel).stem
+    if re.search(r"[#^|\[\]]", rel):                      # characters Obsidian can't have in a [[link]]
+        from urllib.parse import quote
+        shown = re.sub(r"([\[\]])", r"\\\1", stem)
+        return f"[{shown}]({quote(rel)})"
+    h = " ".join(re.sub(r"[#^|\[\]:%\\]", " ", heading).split()) if heading and heading != stem else ""
+    return f"[[{rel[:-3]}{'#' + h if h else ''}|{stem}{': ' + h if h else ''}]]"
+
+
+def in_your_notes(cs):
+    """{topic code: a line linking the student's own passages on it}. Says so when there's nothing under any name."""
+    import find
+    docs = find.documents()
+    index = collections.defaultdict(set)
+    for i, d in enumerate(docs):
+        for t in d[4] | d[5]:
+            index[t].add(i)
+    out = {}
+    for c in cs:
+        q = c["slug"].replace("-", " ")
+        parts = [[find.key(a) for a in part if find.key(a)] for part in find.expand(q)]
+        parts = [p for p in parts if p]
+        rows = None
+        for p in parts:                                  # passages with every word of the topic, under any of its names
+            found = set().union(*(set.intersection(*(index.get(t, set()) for t in k)) for k in p))
+            rows = found if rows is None else rows & found
+        best = []
+        for i in rows or ():
+            rel, line, heading, text, terms, head, layer, _ = docs[i]
+            exact = any(find.key(n) == find.key(heading) for n in (q, c["name"])) or q in text.lower()
+            best.append((not exact, find.LAYER_RANK.get(layer, 1), rel, line, heading))
+        best.sort()
+        seen, links = set(), []
+        for loose, _, rel, _, heading in best:
+            if loose == best[0][0] and rel not in seen and len(links) < 2:
+                seen.add(rel)
+                links.append(note_link(rel, heading))
+        out[c["slug"]] = (("Closest in your notes: " if best[0][0] else "In your notes: ") + " · ".join(links) if links
+                          else "**Not found in your notes** under this name.")
+    return out
 
 
 def targets(cs, cfg):
@@ -514,7 +618,7 @@ def gaps_section(gaps):
     return L + [f"- {cell(g['topic'])} (asked {short(g['d'])})" for g in og[:10]] + [""]
 
 
-def empty_dashboard(cfg, attention, gaps):
+def empty_dashboard(cfg, attention, gaps, pages=()):
     ahead, _ = next_exam(cfg)
     L = ["---", "cssclasses: [dashboard]", "---", "# Lacuna", "", f"*Updated {nice(today())}. This page rebuilds itself; don't edit it.*", ""]
     L += countdown(ahead) + attention
@@ -526,15 +630,18 @@ def empty_dashboard(cfg, attention, gaps):
           "| System | Share of the exam |", "|---|---|"]
     L += [f"| {v[0]} | {v[1]}-{v[2]}% |" for v in sorted(cfg["systems"].values(), key=lambda v: -(float(v[1]) + float(v[2])))]
     L += [""] + gaps_section(gaps)
+    if pages:
+        L += ["Your notes by subject: " + subject_links(pages), ""]
     L += ["---", "[[Start Here]] · [[Tutor/Rules|Rules]] · [[Tutor/Error Types|Error types]]"]
     return L
 
 
 def build(cfg):
+    import organize
     misses, results, sessions, gaps, exams, errors = load(cfg)
     cs = concepts(cfg, misses, results)
     ahead, nxt = next_exam(cfg)
-    inbox = sorted(p.name for p in (ROOT / "Inbox").iterdir() if not p.name.startswith((".", "_"))) if (ROOT / "Inbox").exists() else []
+    inbox = organize.waiting()
     qp, tp = ROOT / "System/review-queue.md", ROOT / "System/tidy-report.md"
     queue = [x[2:].strip() for x in qp.read_text(encoding="utf8").splitlines() if x.startswith("- ")] if qp.exists() else []
     tidy_n = sum(x.startswith("- ") for x in tp.read_text(encoding="utf8").splitlines()) if tp.exists() else 0
@@ -543,13 +650,19 @@ def build(cfg):
         attention = ["> [!warning] Needs attention"] + [f"> - Waiting in Inbox: {n}" for n in inbox] + [f"> - Filed but not logged yet: {n} (say \"sync\")" for n in queue]
         attention += [f"> - {e}" for e in errors] + ([f"> - [[System/tidy-report|{tidy_n} housekeeping item(s)]]: say \"tidy\""] if tidy_n else []) + [""]
 
+    unfiled = len(organize.unfiled_notes())
+    if unfiled:
+        attention = attention[:-1] or ["> [!warning] Needs attention"]
+        attention += [f"> - {unfiled} note{'s aren' if unfiled != 1 else ' isn'}'t filed yet: say \"organize my vault\"", ""]
+
+    write_rules()
     ws = ROOT / "Weak Spots"
-    ws.mkdir(exist_ok=True)
     for p in ws.glob("*.md"):
         p.unlink()
+    pages = write_subject_pages(cfg, cs)
 
     if not cs:
-        (ROOT / "Dashboard.md").write_text("\n".join(empty_dashboard(cfg, attention, gaps)) + "\n", encoding="utf8")
+        (ROOT / "Dashboard.md").write_text("\n".join(empty_dashboard(cfg, attention, gaps, pages)) + "\n", encoding="utf8")
         write_brief(cfg, nxt, [], [])
         return misses, cs, sessions, errors
 
@@ -583,9 +696,8 @@ def build(cfg):
                         sum(c["status"] in ("Open", "Didn't transfer") for c in g), len(g)))
     top = max(a[0] for a in agg) or 1
     for s, name, share, n, op, tot in sorted(agg, reverse=True):
-        L.append(f"| [[Weak Spots/{name}\\|{name}]] | {share} | {n} | {op} of {tot} | {'█' * max(1, round(10 * s / top))} |")
-    subjects = sorted({r["subject"] or "General" for c in cs for r in c["rows"]})
-    L += ["", "Every miss by block: " + " · ".join(f"[[Weak Spots/{misses_note_name(x)}|{x}]]" for x in subjects), ""]
+        L.append(f"| [[Weak Spots/{page(name)}\\|{name}]] | {share} | {n} | {op} of {tot} | {'█' * max(1, round(10 * s / top))} |")
+    L += ["", "Every miss by block, and your notes: " + subject_links(pages), ""]
 
     err = collections.Counter(r["error"] for r in misses if r["error"])
     if err:
@@ -629,6 +741,7 @@ def build(cfg):
     L += ["", "---", "[[Start Here]] · [[Tutor/Plan|Plan]] · [[Tutor/Rules|Rules]] · [[Tutor/Playbook|Playbook]] · [[Tutor/Error Types|Error types]]"]
     (ROOT / "Dashboard.md").write_text("\n".join(L) + "\n", encoding="utf8")
 
+    where = in_your_notes(cs)
     for k, v in cfg["systems"].items():
         g = [c for c in cs if c["system"] == k]
         if not g:
@@ -636,10 +749,9 @@ def build(cfg):
         o = [f"# {v[0]}", "", f"*About {v[1]}-{v[2]}% of the exam. Most important first. This page rebuilds itself.*", ""]
         for c in g:
             o += [f"## {c['name']}", "", f"**{c['status']}** · {', '.join(sorted(c['subjects']))} · code `{c['slug']}` · next cold retest {short(c['due'])}", "",
-                  f"> {pick(c)[0]}", "", "| You picked → answer | Rule | Why missed | From |", "|---|---|---|---|"]
+                  where[c["slug"]], "", f"> {pick(c)[0]}", "", "| You picked → answer | Rule | Why missed | From |", "|---|---|---|---|"]
             o += [f"| {cell(r['picked_to_answer'])} | {cell(r['rule'])} | {r['error'] or '?'} | {cell(r['source'])}{' Q' + r['q'] if r['q'] else ''} |" for r in c["rows"]] + [""]
-        (ws / f"{v[0]}.md").write_text("\n".join(o), encoding="utf8")
-    write_misses_notes(cfg, cs)
+        (ws / f"{page(v[0])}.md").write_text("\n".join(o), encoding="utf8")
     write_brief(cfg, nxt, live, due)
     return misses, cs, sessions, errors
 
@@ -648,23 +760,57 @@ def misses_note_name(subject):
     return re.sub(r'[\\/:*?"<>|#^\[\]]+', "-", subject).strip(" -.") + " misses"
 
 
-def write_misses_notes(cfg, cs):
-    """One readable note per subject with every miss, grouped by block (the practice exam, quiz or tutoring day),
-    newest block first, each topic linked to its Weak Spots section. Generated: rebuilt from the ledger every time."""
+def subject_links(pages):
+    return " · ".join(f"[[Weak Spots/{f}|{name}]]" for name, f in pages)
+
+
+def write_subject_pages(cfg, cs):
+    """One page per subject: every note the student has on it, by kind, and every miss, grouped by block (the practice
+    exam, quiz or tutoring day), newest first, each topic linked to its Weak Spots section. Notes in no subject go on a
+    "Not filed" page. Every link is made from where the files are now, so a moved or renamed note is right again after
+    the next rebuild. These pages stay out of Sources/, where naming a gap would make it look covered.
+    Returns [(subject, page name)]."""
+    import find, organize
+    subs, table, every = organize.subjects(cfg), find.layers(), organize.notes()
+    big, names = organize.big_subjects(every), {}
+
+    def subject(name):
+        """One page per subject, however it was typed: "psych", "Psychiatry" and "psychiatry" share it."""
+        name = organize.same_subject(name, subs) or name
+        return names.setdefault(misses_note_name(name).lower(), name)
+
     topic = {c["slug"]: c for c in cs}
     by = collections.defaultdict(lambda: collections.defaultdict(list))
     for c in cs:
         for r in c["rows"]:
-            by[r["subject"] or "General"][r["source"] or "Unnamed block"].append(r)
-    for subject, blocks in by.items():
+            by[subject(r["subject"] or "General")][r["source"] or "Unnamed block"].append(r)
+    have, loose = collections.defaultdict(lambda: collections.defaultdict(list)), []
+    for rel in every:
+        parts = Path(rel).parts
+        if len(parts) < 3 or parts[1].lower() == "general":
+            loose.append(rel)
+        else:
+            have[subject(parts[1])][organize.filed(rel, table, big) or "Not sorted yet"].append(rel)
+
+    ws, pages = ROOT / "Weak Spots", []
+    if by or have or loose:
+        ws.mkdir(exist_ok=True)
+    elif ws.is_dir() and not any(ws.iterdir()):
+        ws.rmdir()                                       # nothing to show yet, so no empty folder either
+    for name in sorted(set(by) | set(have)):
+        blocks, kinds = by.get(name, {}), have.get(name, {})
         n = sum(len(rows) for rows in blocks.values())
-        o = [f"# {subject} misses", "",
-             f"*Generated by Lacuna from `System/misses.csv` and your tutoring logs. Don't edit this page: it is rebuilt every time "
-             f"a block is logged, and edits are lost. Your own notes belong in `Sources/`.*", "",
-             f"{n} miss{'es' if n != 1 else ''} in {len(blocks)} block{'s' if len(blocks) != 1 else ''}, newest first. "
-             f"Each topic links to its Weak Spots section.", ""]
-        order = sorted(blocks.items(), key=lambda kv: (max(r["d"] for r in kv[1]), kv[0]), reverse=True)
-        for source, rows in order:
+        o = [f"# {name} misses", "",
+             f"*Generated by Lacuna from your notes, `System/misses.csv` and your tutoring logs. Don't edit this page: it is rebuilt every time "
+             f"a block is logged, and edits are lost. Your own notes belong in `Sources/`.*", ""]
+        if kinds:
+            o += ["## Your notes", ""]
+            order = list(organize.KINDS)
+            for k in sorted(kinds, key=lambda k: (k == "Not sorted yet", k != "Notes", order.index(k) if k in order else len(order), k)):
+                o += [f"**{k}:** " + " · ".join(note_link(r) for r in kinds[k]), ""]
+        o += [f"{n} miss{'es' if n != 1 else ''} in {len(blocks)} block{'s' if len(blocks) != 1 else ''}, newest first. "
+              f"Each topic links to its Weak Spots section." if n else "No misses logged yet.", ""]
+        for source, rows in sorted(blocks.items(), key=lambda kv: (max(r["d"] for r in kv[1]), kv[0]), reverse=True):
             o += [f"## {cell(source)}", "", f"*{short(max(r['d'] for r in rows))} · {len(rows)} miss{'es' if len(rows) != 1 else ''}*", "",
                   "| Q | Topic | Status | You picked → answer | Rule | Why missed |", "|---|---|---|---|---|---|"]
             def qkey(r):
@@ -673,8 +819,14 @@ def write_misses_notes(cfg, cs):
                 c = topic[r["concept"]]
                 o.append(f"| {cell(r['q'])} | {link(c, cfg)} | {c['status']} | {cell(r['picked_to_answer'])} | {cell(r['rule'])} | {r['error'] or '?'} |")
             o.append("")
-        (ROOT / "Weak Spots" / f"{misses_note_name(subject)}.md").write_text("\n".join(o), encoding="utf8")
-    return sorted(by)
+        (ws / f"{misses_note_name(name)}.md").write_text("\n".join(o), encoding="utf8")
+        pages.append((name, misses_note_name(name)))
+    if loose:
+        (ws / "Not filed.md").write_text("\n".join(
+            ["# Not filed", "", "*Generated by Lacuna. These notes aren't in a subject yet. Search still finds them. Say \"organize my vault\" to file them.*", ""]
+            + [f"- {note_link(r)}" for r in loose]) + "\n", encoding="utf8")
+        pages.append(("Not filed", "Not filed"))
+    return pages
 
 
 def write_brief(cfg, nxt, live, due):
@@ -692,7 +844,7 @@ def write_brief(cfg, nxt, live, due):
     b += ["", "SYSTEM CODES for new topics: " + ", ".join(cfg["systems"]),
           "ERROR TYPES: " + ", ".join(ERRORS),
           "ASK HOW SURE THEY WERE after each answer: " + ("yes" if cfg.get("ask_confidence", True) else "no"),
-          "", "Log format and tutoring rules: Tutor/Rules.md and Sessions/_template.md."]
+          "", "Log format and tutoring rules: Tutor/Rules.md and Sessions/_template.md (with the plugin, in the plugin folder)."]
     (ROOT / "System/brief.md").write_text("\n".join(b) + "\n", encoding="utf8")
 
 
@@ -707,7 +859,8 @@ def hello(cfg):
         print("Lacuna is not set up yet. Before anything else, run the first-run setup with the user in this chat: follow the lacuna-setup skill (.claude/skills/lacuna-setup/SKILL.md). The vault's rules are in AGENTS.md.")
         return 0
     notes = []
-    inbox = [p for p in (ROOT / "Inbox").iterdir() if not p.name.startswith((".", "_"))] if (ROOT / "Inbox").exists() else []
+    import organize
+    inbox = organize.waiting()
     if inbox:
         notes.append(f"{len(inbox)} file(s) waiting in Inbox (run {command('ingest')})")
     tp = ROOT / "System/tidy-report.md"
@@ -732,7 +885,10 @@ def plugin_hello():
     """The plugin's session-start hook. It runs in every project, so it says nothing outside a Lacuna vault."""
     if (ROOT / ".lacuna/dev-mode").exists():
         return 0
-    cfg = load_cfg()
+    try:
+        cfg = load_cfg()
+    except SystemExit:                                   # a typo in the settings: the AI has been told what to fix
+        return 0
     if (ROOT / "System/lacuna.py").exists():
         # A vault from the ZIP: it keeps using its own copy, and its own hook already greets the AI.
         if cfg is not None and ROOT != vault.HOME:
@@ -767,7 +923,11 @@ def main(argv):
     else:
         misses, cs, ss, errors = build(cfg)
         _, nxt = next_exam(cfg)
+        import organize
+        unfiled = len(organize.unfiled_notes())
         print(f"Built: {len(misses)} misses, {len(cs)} topics, {len(ss)} sessions." + (f" Next exam: {nxt['name']} {nxt['date']}." if nxt else ""))
+        if unfiled:
+            print(f"{unfiled} note(s) aren't filed yet. When the student isn't mid-session, offer to organize them (lacuna-organize skill).")
     for e in errors:
         print("PROBLEM:", e)
     return 1 if errors else 0

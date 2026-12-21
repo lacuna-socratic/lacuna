@@ -5,7 +5,7 @@ description: Converts a student's practice exam (self-assessment) incorrects exp
 
 # Practice exam incorrects → review note
 
-Turns one practice exam's misses into a Markdown note the tutor can search, and that the student can review without reopening the PDF. In a Lacuna vault, save it in `Sources/<subject>/` and then run `lacuna-sync` so every miss also lands in `System/misses.csv`.
+Turns one practice exam's misses into a Markdown note the tutor can search, and that the student can review without reopening the PDF. In a Lacuna vault, save it in `Sources/<Subject>/` (`Sources/Mixed/` if it covers several), or the `Practice Forms/` folder there if there is one, and then run `lacuna-sync` so every miss also lands in `System/misses.csv`.
 
 **Copyright:** practice exams belong to the companies that wrote them. The output summarizes each miss **in your own words**: never transcribe a question stem, the answer choices or the explanation. The note stays in the student's private vault; never offer to publish or share it.
 

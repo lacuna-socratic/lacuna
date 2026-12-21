@@ -4,13 +4,14 @@
   python3 System/tidy.py          remove empty folders, write System/tidy-report.md
   python3 System/tidy.py check    only report, change nothing
 
-What it can't judge (two notes with the same name, leftover download names) goes in the report,
-for your AI to settle with the lacuna-tidy skill. It never deletes or edits a note.
+What it can't judge (exact copies, two notes with the same name, leftover download names, one topic logged
+under two codes) goes in the report, for your AI to settle with the lacuna-tidy skill. It never deletes or edits a note.
 """
-import collections, re, sys
+import collections, hashlib, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vault  # noqa: E402
 from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
 KEEP = ROOT / "System/tidy-keep.txt"
 LEFTOVER = re.compile(r"(\s\(\d+\)|_\d+|\s-\s?copy|\scopy(\s\d+)?)$", re.I)
@@ -20,17 +21,43 @@ def report():
     src = ROOT / "Sources"
     notes = sorted(src.rglob("*.md")) if src.exists() else []
     keep = set(KEEP.read_text(encoding="utf8").splitlines()) if KEEP.exists() else set()
-    items = []
+    items, copies = [], collections.defaultdict(list)
+    for p in notes:
+        copies[hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n").strip()).hexdigest()].append(p.relative_to(ROOT).as_posix())
+    same = [paths for paths in copies.values() if len(paths) > 1]
+    items += ["Exact copies: " + " and ".join(paths) for paths in same]
     by = collections.defaultdict(list)
     for p in notes:
         by[LEFTOVER.sub("", p.stem).lower()].append(p.relative_to(ROOT).as_posix())
     for stem, paths in sorted(by.items()):
-        if len(paths) > 1:
+        if len(paths) > 1 and not any(set(paths) <= set(x) for x in same):
             items.append("Same name, maybe the same material: " + " and ".join(paths))
     for p in notes:
         if LEFTOVER.search(p.stem):
             items.append(f"Leftover download name: {p.relative_to(ROOT).as_posix()}")
+    items += [f"Maybe one topic under two codes: {a} and {b}" for a, b in twin_codes()]
     return [i for i in items if i not in keep]
+
+
+def topic_key(code):
+    """The same key for "mi-workup", "workup-mi" and "myocardial-infarction-workup", if the notes spell MI out."""
+    import find
+    return frozenset(min(find.key(name) for name in part if find.key(name)) for part in find.expand(code.replace("-", " ")) if any(find.key(n) for n in part))
+
+
+def twin_codes():
+    """Pairs of topic codes in the record that read as the same topic."""
+    import lacuna
+    cfg = lacuna.load_cfg()
+    if cfg is None:
+        return []
+    first, out = {}, []
+    for code in dict.fromkeys(r["concept"] for r in lacuna.load(cfg)[0]):
+        k = topic_key(code)
+        if k and k in first:
+            out.append((first[k], code))
+        first.setdefault(k, code)
+    return out
 
 
 def empty_dirs():
@@ -44,18 +71,13 @@ def empty_dirs():
 
 
 def main(argv):
+    if vault.not_a_vault():
+        print(vault.not_a_vault())
+        return 1
     items = report()
     check = argv[:1] == ["check"]
     if not check:
-        cfg_subjects = set()
-        try:
-            import json
-            cfg_subjects = set(json.loads((ROOT / "System/config.json").read_text(encoding="utf8"))["subjects"])
-        except (OSError, ValueError, KeyError):
-            pass
-        for d in empty_dirs():
-            if d.parent == ROOT / "Sources" and d.name in cfg_subjects:
-                continue                     # keep the subject folders setup made
+        for d in empty_dirs():               # a subject or kind folder comes back with its next note
             for x in d.iterdir():
                 x.unlink()
             d.rmdir()

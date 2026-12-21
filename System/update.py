@@ -33,7 +33,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 URL = "https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip"
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -42,7 +42,8 @@ ROOT = Path(__file__).resolve().parent.parent
 STUDENT_FOLDERS = ("Sources/", "Inbox/", "Sessions/", "Weak Spots/", "Archive/", "Library/")
 # The student's own files in System/. No release ships them; listed so no release ever can overwrite one.
 STUDENT_FILES = {"System/config.json", "System/synonyms.txt", "System/misses.csv", "System/exams.csv", "System/brief.md",
-                 "System/tidy-report.md", "System/review-queue.md", "System/.answers.json"}
+                 "System/tidy-report.md", "System/review-queue.md", "System/tidy-keep.txt", "System/.answers.json",
+                 "System/organize-log.csv", "System/organize-plan.csv"}
 # Shipped as a starting point for the student to change: kept as they are once changed.
 YOURS_TO_EDIT = {"Tutor/Rules.md", "Tutor/Plan.md", "Tutor/Playbook.md", "Tutor/Coach Log.md",
                  ".obsidian/app.json", ".obsidian/appearance.json", ".obsidian/graph.json", ".claude/settings.json"}
@@ -266,12 +267,13 @@ def unpack(zip_path, into):
     return found[0].parent.parent
 
 
-PLUGIN_UPDATE = ("Lacuna is the Claude Code plugin here, so it updates through Claude Code, not this script.\n"
-                 "Run `claude plugin list` to see Lacuna's marketplace (lacuna-socratic, or the one Anthropic's plugin\n"
-                 "directory used), then:\n"
+PLUGIN_UPDATE = ("Lacuna is the plugin here, so it updates with the plugin, not this script.\n"
+                 "Installed in the Claude app: open Customize, then Plugins, Add, Manage marketplaces, and choose\n"
+                 "Check for updates for Lacuna's. Installed from a terminal: run `claude plugin list` to see its\n"
+                 "marketplace, then:\n"
                  "  claude plugin marketplace update <marketplace>\n"
                  "  claude plugin update lacuna@<marketplace>\n"
-                 "then start a new session or type /reload-plugins. Your folder is never touched by a plugin update.")
+                 "Then start a new session. Your folder is never touched by a plugin update.")
 
 
 def main(argv):
