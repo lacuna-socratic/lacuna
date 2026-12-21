@@ -46,7 +46,7 @@ BLOCKED_TYPES = {".pdf": "PDFs are usually copyrighted sources", ".apkg": "flash
                  ".heic": "photo", ".zip": "archive"}
 # Allowed only in some places: (why, where it's fine)
 LIMITED_TYPES = {".csv": ("spreadsheet export, often question-bank data", ["System/*", ".lacuna/samples/*"]),
-                 ".png": ("screenshot", [".lacuna/docs/images/*"]), ".jpg": ("photo or screenshot", [".lacuna/docs/images/*"]),
+                 ".png": ("screenshot", [".lacuna/docs/images/*", ".claude-plugin/icon.png"]), ".jpg": ("photo or screenshot", [".lacuna/docs/images/*"]),
                  ".jpeg": ("photo or screenshot", [".lacuna/docs/images/*"]), ".mp4": ("video", [])}
 ALLOW_MARK = "content-check: allow"
 

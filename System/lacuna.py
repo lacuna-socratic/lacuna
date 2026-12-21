@@ -719,6 +719,15 @@ def hello(cfg):
     return 0
 
 
+# What the plugin tells the AI in a vault made from the ZIP. Students never type a command: they say it in words.
+MOVE_HINT = ("Lacuna plugin: the Lacuna plugin is installed, but this vault still runs its own copy of Lacuna's files. "
+             "When the student asks to move to the plugin or to update Lacuna (in any words), offer to move this vault "
+             "onto the plugin: a one-time step that removes only Lacuna's own copies, never their notes, misses, scores "
+             "or settings, and after which Lacuna updates with the plugin. Do it yourself, never mid-quiz: run "
+             "{migrate} --check, tell them in plain words what it would remove and what stays, and after their OK run "
+             "{migrate}. If they'd rather not, update this copy as this vault's own rules say.")
+
+
 def plugin_hello():
     """The plugin's session-start hook. It runs in every project, so it says nothing outside a Lacuna vault."""
     if (ROOT / ".lacuna/dev-mode").exists():
@@ -727,8 +736,7 @@ def plugin_hello():
     if (ROOT / "System/lacuna.py").exists():
         # A vault from the ZIP: it keeps using its own copy, and its own hook already greets the AI.
         if cfg is not None and ROOT != vault.HOME:
-            print("Lacuna plugin: this vault still runs its own copy of Lacuna's files. When the student wants updates "
-                  "through the plugin, offer /lacuna migrate (it removes only Lacuna's copies, never their notes).")
+            print(MOVE_HINT.format(migrate=f'python3 "{vault.CODE / "migrate.py"}"'))
         return 0
     if cfg is None:
         return 0

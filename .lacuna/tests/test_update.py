@@ -59,6 +59,12 @@ def release_folder(into):
     return into
 
 
+def leave_out_like_the_zip(folder):
+    """A tag's git archive holds the plugin's own parts (v0.4.0 on); the release ZIP leaves them out."""
+    for part in ZIP_LEAVES_OUT:
+        shutil.rmtree(folder / part.rstrip("/"), ignore_errors=True)
+
+
 def run(script, *args, cwd):
     return subprocess.run([sys.executable, str(script), *args], cwd=cwd, capture_output=True, text=True,
                           env=dict(os.environ, LACUNA_TODAY="2026-12-19"))
@@ -91,6 +97,7 @@ class UpdateFromEveryRelease(unittest.TestCase):
         z.write_bytes(raw)
         with zipfile.ZipFile(z) as f:
             f.extractall(vault)
+        leave_out_like_the_zip(vault)
         r = run("System/lacuna.py", "setup", "--defaults", cwd=vault)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         with open(vault / "System/misses.csv", "a", encoding="utf8") as f:

@@ -148,7 +148,7 @@ class Plugin(unittest.TestCase):
     def test_update_points_to_the_plugin(self):
         r = self.lacuna("update", cwd=self.folder("update vault"))
         self.assertEqual(r.returncode, 0)
-        self.assertIn("claude plugin update lacuna@lacuna-socratic", r.stdout)
+        self.assertIn("claude plugin update lacuna@<marketplace>", r.stdout)
 
     # ------------------------------------------------------------ /lacuna migrate
 
@@ -171,7 +171,7 @@ class Plugin(unittest.TestCase):
         before = {r: digest(vault / r) for r in mine}
         everything = files(vault)
 
-        self.assertIn("/lacuna migrate", self.lacuna("plugin-hello", cwd=vault).stdout)
+        self.assertIn("move this vault onto the plugin", self.lacuna("plugin-hello", cwd=vault).stdout)
 
         r = self.lacuna("migrate", "--check", cwd=vault)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -205,8 +205,15 @@ class Plugin(unittest.TestCase):
                 (self.tmp / f"{tag}.zip").write_bytes(raw)
                 with zipfile.ZipFile(self.tmp / f"{tag}.zip") as f:
                     f.extractall(vault)
+                for part in (".claude-plugin", "hooks", "skills", ".lacuna/site"):  # what the release ZIP leaves out
+                    shutil.rmtree(vault / part, ignore_errors=True)
                 self.set_up_zip_vault(vault)
                 kept = {r: digest(vault / r) for r in STUDENT}
+                # The student only says "move to the plugin" or "update Lacuna": the session note tells the AI how.
+                hint = self.lacuna("plugin-hello", cwd=vault)
+                self.assertIn("move this vault onto the plugin", hint.stdout, hint.stdout + hint.stderr)
+                self.assertIn('migrate.py" --check', hint.stdout)
+                self.assertIn("update Lacuna", hint.stdout)
                 r = self.lacuna("migrate", cwd=vault)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertFalse((vault / "System/lacuna.py").exists())

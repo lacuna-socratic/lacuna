@@ -2,7 +2,7 @@
 
 **Lacuna finds the gaps in what you know, and closes them.**
 
-A free study vault and AI tutor for Step 2 CK, COMLEX Level 2-CE and the clerkship shelves.
+A free study vault and AI tutor for any exam, built from your own notes. It comes ready for Step 2 CK, COMLEX Level 2-CE and the clerkship shelves, and setup adapts it to any other exam or subject.
 
 Lacuna is one folder you keep on your computer. Open it in [Obsidian](https://obsidian.md) to read your notes and see what to study next. Open it with an AI such as Claude, and the AI becomes your tutor: it quizzes you on your weak spots, teaches only from your notes, and keeps score. Everything stays in plain files you own.
 
@@ -38,16 +38,16 @@ Want to look around first? Once Lacuna is in your folder, say **"show me a demo"
 
 In Claude Code (or Claude's Code tab), Lacuna also comes as a plugin. Your folder then holds only your own notes, misses, Weak Spots, Dashboard and settings, and Lacuna updates through Claude Code.
 
-1. Type `/plugin marketplace add lacuna-socratic/lacuna`, then `/plugin install lacuna`. (On a recent Claude Code, one line does both: `/plugin install lacuna --marketplace lacuna-socratic/lacuna`.)
-2. Open the folder you want as your vault and type **`/lacuna setup`**.
+1. In Claude Code, type `/plugin marketplace add lacuna-socratic/lacuna`, then `/plugin install lacuna@lacuna-socratic`.
+2. Open the folder you want as your vault and say **"set up Lacuna here"** (or type `/lacuna setup`).
 
-Then `/quiz`, `/log-misses` and `/import` do what they say, and plain words still work. Three to try:
+Then just talk to it; `/quiz`, `/log-misses` and `/import` are there if you like commands. Three to try:
 
 - "Quiz me on my weakest cardiology topic."
 - "I just finished a practice exam. Log my misses."
 - "Turn the PDF I attached into notes I can study from."
 
- Already have a vault from the ZIP? Install the plugin, open the vault and type **`/lacuna migrate`**: it removes only Lacuna's copied files and never touches yours. Vaults that don't migrate keep working, and "update Lacuna" still updates them.
+Already have a vault from the ZIP? Install the plugin, open your vault and say **"move my vault to the plugin"** (or just "update Lacuna"). Claude shows what it will remove, only Lacuna's own copied files, and asks first; your notes, misses, scores and settings stay. Vaults that don't move keep working, and "update Lacuna" still updates them.
 
 **Updating:** say **"update Lacuna"** in that chat. It replaces only Lacuna's own files and never touches your notes, misses or settings. Set up before v0.3.1? The first time, paste the sentence under [Update Lacuna](https://lacunamethod.net/install#update) instead.
 
@@ -92,7 +92,7 @@ The plugin is the same files as the ZIP. Everything it runs is local Python with
 - **When a session starts**, `System/lacuna.py plugin-hello` prints Lacuna's rules and a one-line status for the AI to read. Outside a Lacuna vault (a folder without `System/config.json`) it prints nothing.
 - **When Claude is about to stop**, `System/guard.py` reads that session's transcript, which Claude Code keeps on your computer. If you're being tutored and have answered three or more questions since your answers were last saved, it asks Claude to save them first. It writes nothing and runs nothing else.
 - **The commands** (`/lacuna`, `/quiz`, `/log-misses`, `/import`) and the skills in `.claude/skills/` run the scripts in `System/` on your vault folder. They read and write only that folder.
-- **Updates** come through Claude Code (`claude plugin update lacuna@lacuna-socratic`). The plugin never downloads anything itself. Only a vault from the ZIP uses `System/update.py`, which downloads the latest release from GitHub when you ask it to. That download, from github.com, is the only network address in Lacuna's code, and `plugin.json` declares it.
+- **Updates** come through Claude Code: say "update Lacuna" and Claude runs `claude plugin update` for you. The plugin never downloads anything itself. Only a vault from the ZIP uses `System/update.py`, which downloads the latest release from GitHub when you ask it to. That download, from github.com, is the only network address in Lacuna's code, and `plugin.json` declares it.
 
 No account, no analytics, no data collected. Lacuna is a study aid for exams, not medical advice, and it isn't for real patient information.
 
