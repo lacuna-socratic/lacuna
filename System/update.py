@@ -33,7 +33,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 URL = "https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip"
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -266,9 +266,11 @@ def unpack(zip_path, into):
     return found[0].parent.parent
 
 
-PLUGIN_UPDATE = ("Lacuna is the Claude Code plugin here, so it updates through Claude Code, not this script. Run:\n"
-                 "  claude plugin marketplace update lacuna-socratic\n"
-                 "  claude plugin update lacuna@lacuna-socratic\n"
+PLUGIN_UPDATE = ("Lacuna is the Claude Code plugin here, so it updates through Claude Code, not this script.\n"
+                 "Run `claude plugin list` to see Lacuna's marketplace (lacuna-socratic, or the one Anthropic's plugin\n"
+                 "directory used), then:\n"
+                 "  claude plugin marketplace update <marketplace>\n"
+                 "  claude plugin update lacuna@<marketplace>\n"
                  "then start a new session or type /reload-plugins. Your folder is never touched by a plugin update.")
 
 

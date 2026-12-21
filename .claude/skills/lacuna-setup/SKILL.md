@@ -42,10 +42,10 @@ If you can't run commands at all in this app, say so plainly: Lacuna's setup and
 ## 3. The questions
 Ask one at a time. Offer the default; accept "skip".
 
-1. **What are you studying for?** Step 2 CK · COMLEX Level 2-CE · clerkship shelf exams only · something else (ask its name).
+1. **What are you studying for?** Any exam or subject works. Lacuna has a ready-made preset for Step 2 CK, COMLEX Level 2-CE and clerkship shelf exams; anything else (the bar, a board exam, a course final) is `other`, with its name.
 2. **When is it?** A date (YYYY-MM-DD), or "not sure yet". A goal score if they have one.
-3. **Which clerkship subjects are you on now, if any?** Family Medicine, Internal Medicine, Surgery, Pediatrics, OB-GYN, Psychiatry, Neurology, Emergency Medicine. Ask for any shelf dates.
-4. **Which systems should we track?** The Step 2 CK blueprint list (default), or their own list.
+3. **Medical preset only: which clerkship subjects are you on now, if any?** Family Medicine, Internal Medicine, Surgery, Pediatrics, OB-GYN, Psychiatry, Neurology, Emergency Medicine. Ask for any shelf dates.
+4. **Which topics should we track?** For the medical preset, the Step 2 CK blueprint systems (default) or their own list. For anything else, ask for the exam's main topic areas, 5 to 15 of them (from its syllabus or outline if they have one), and use `systems: "custom"`.
 5. **Which resources do you own?** A question bank, a high-yield review book or PDF, a flashcard deck, practice exams, lecture notes, their own notes. Lacuna only works with material they own.
 6. **Which AI app is this?** Don't ask if you know. Claude's Code tab or Claude Code is `claude-code`; a Claude Cowork project is `claude-app`; anything else is `other-ai`.
 7. **Should I ask how sure you were after each answer?** Default yes: it catches lucky guesses.

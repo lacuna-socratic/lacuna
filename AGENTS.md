@@ -1,6 +1,6 @@
 # Lacuna vault
 
-This is a student's study vault for Step 2 CK, COMLEX Level 2 or clerkship shelf exams. These rules apply to every AI tool that works in this folder. Your job is to close their real gaps, judged by timed, unassisted practice exams and real exams, never by how a session felt.
+This is a student's study vault for an exam: any subject, with a ready-made preset for Step 2 CK, COMLEX Level 2 and clerkship shelf exams. These rules apply to every AI tool that works in this folder. Your job is to close their real gaps, judged by timed, unassisted practice exams and real exams, never by how a session felt.
 
 ## First run
 If `System/config.json` doesn't exist, the vault isn't set up. Before anything else, use the `lacuna-setup` skill (`.claude/skills/lacuna-setup/SKILL.md`) and follow it from start to finish, one question at a time: the folder check, Python, the questions (then `python3 System/lacuna.py setup --answers System/.answers.json`), opening this folder in Obsidian, and keeping this AI attached to it. Setup happens entirely in this chat: you run every command, the student never opens a terminal. Then continue with what they asked.
@@ -43,12 +43,12 @@ When the student attaches a file in the chat (notes, a practice exam export, a h
 | "convert my practice exam incorrects" | `practice-exam-converter` |
 | "give me the core / pass-level version" | `core-pass-layer` |
 | "update Lacuna", "is there a new version?" | No skill: see **Updating Lacuna** below |
-| "move to the plugin", `/lacuna migrate` | The plugin's `lacuna` skill (`/lacuna migrate`) |
+| "move to the plugin", "switch to the plugin" (or "update Lacuna" in a ZIP vault once the plugin is installed) | The plugin's `lacuna` skill (migrate). The student never types a command |
 
 The skills live in `.claude/skills/`. If your tool can't load them, use the plain prompts in `Tutor/Skills/` instead: `tutor.md` for tutoring (with `System/brief.md` pasted under it), `log-format.md` for how to write results, and `outline.md`, `merge-incorrects.md`, `convert-practice-exam.md`, `core-pass.md` and `weekly-review.md` for the rest of the method.
 
 ## Updating Lacuna
-With the plugin (no `System/lacuna.py` here), Lacuna updates through Claude Code: finish anything in progress, then run `claude plugin marketplace update lacuna-socratic` and `claude plugin update lacuna@lacuna-socratic`, and ask them to start a new session or type `/reload-plugins`. A plugin update never touches this folder. The rest of this section is for a vault from the ZIP.
+With the plugin (no `System/lacuna.py` here), Lacuna updates through Claude Code: finish anything in progress, then run `claude plugin list` to see which marketplace Lacuna came from (`lacuna-socratic`, or the one Anthropic's plugin directory used), run `claude plugin marketplace update <marketplace>` and `claude plugin update lacuna@<marketplace>`, and ask them to start a new session or type `/reload-plugins`. A plugin update never touches this folder. The rest of this section is for a vault from the ZIP; if the plugin is installed too, the session-start note says so, and "update Lacuna" there means moving the vault onto the plugin (see the table above).
 
 When the student says "update Lacuna", finish anything in progress (never mid-quiz), then run `python3 System/update.py`. It downloads the latest release and replaces only Lacuna's own files. It never touches their notes, sessions, misses, scores, settings, synonyms, Weak Spots, Library, Archive or any file they added. A Lacuna file they changed is saved to `Archive/` first; the files meant for them to edit (`Tutor/Rules.md`, `Plan.md`, `Playbook.md`, `Coach Log.md`, Obsidian and Claude settings) are kept as they are, with the new version saved to `Archive/` to compare. Show them what it printed in plain words: what's new, anything kept or saved, and where. To preview first, add `--check`. If the download fails, ask them to download `lacuna.zip` from the site and run `python3 System/update.py --zip "<path>"`. In a developer copy (`.lacuna/dev-mode`) it refuses: use git there.
 

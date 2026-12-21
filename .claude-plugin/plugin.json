@@ -1,13 +1,33 @@
 {
   "name": "lacuna",
   "displayName": "Lacuna",
-  "version": "0.4.0",
-  "description": "A Socratic tutor and gap tracker for Step 2 CK, COMLEX Level 2 and clerkship shelf prep. Your notes stay in your own folder; the plugin brings the tutor, scripts and commands.",
-  "author": { "name": "Lacuna", "url": "https://github.com/lacuna-socratic" },
+  "version": "0.5.0",
+  "description": "A Socratic tutor and gap tracker for any exam, built from your own notes, with a ready-made preset for Step 2 CK, COMLEX and clerkship shelves. Your notes stay in your own folder.",
+  "author": {
+    "name": "Lacuna",
+    "url": "https://github.com/lacuna-socratic"
+  },
   "homepage": "https://lacunamethod.net",
   "repository": "https://github.com/lacuna-socratic/lacuna",
   "license": "MIT",
-  "keywords": ["medical-education", "step-2-ck", "comlex", "shelf-exams", "socratic-tutor", "obsidian", "study"],
-  "skills": ["./.claude/skills"],
-  "network": { "hosts": ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"] }
+  "keywords": [
+    "study",
+    "exam-prep",
+    "socratic-tutor",
+    "spaced-retesting",
+    "obsidian",
+    "step-2-ck",
+    "comlex",
+    "medical-education"
+  ],
+  "skills": [
+    "./.claude/skills"
+  ],
+  "network": {
+    "hosts": [
+      "github.com",
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com"
+    ]
+  }
 }

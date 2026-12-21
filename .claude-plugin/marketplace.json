@@ -1,15 +1,23 @@
 {
   "name": "lacuna-socratic",
   "description": "Lacuna, the Socratic study vault for Step 2 CK, COMLEX Level 2 and clerkship shelves.",
-  "owner": { "name": "Lacuna", "url": "https://github.com/lacuna-socratic" },
+  "owner": {
+    "name": "Lacuna",
+    "url": "https://github.com/lacuna-socratic"
+  },
   "plugins": [
     {
       "name": "lacuna",
       "displayName": "Lacuna",
       "source": "./",
-      "description": "A Socratic tutor and gap tracker for Step 2 CK, COMLEX Level 2 and clerkship shelf prep. Your notes stay in your own folder.",
+      "description": "A Socratic tutor and gap tracker for any exam, built from your own notes, with a ready-made preset for Step 2 CK, COMLEX and clerkship shelves. Your notes stay in your own folder.",
       "category": "education",
-      "tags": ["medical-education", "study", "tutor"]
+      "tags": [
+        "study",
+        "tutor",
+        "exam-prep",
+        "education"
+      ]
     }
   ]
 }

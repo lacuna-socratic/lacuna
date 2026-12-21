@@ -2,6 +2,17 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## [0.5.0] - 2026-12-21
+
+### Added
+- **Move to the plugin in plain words.** With the plugin installed, open a vault made from the ZIP and say "move my vault to the plugin", or just "update Lacuna". Claude shows what it would remove (only Lacuna's own copied files), asks first, and does the rest. No command to remember. Tested on vaults from every release back to v0.1.0.
+- **Any exam or subject.** Setup now asks what you're studying for and treats Step 2 CK, COMLEX and the clerkship shelves as a ready-made preset. For anything else it asks for the exam's main topic areas and tracks those.
+
+### Changed
+- Updating the plugin works whichever marketplace it came from, including Anthropic's plugin directory: say "update Lacuna" and Claude finds it and updates it.
+- The plugin's description, keywords and README describe Lacuna as a study tool for any exam.
+- The install command is written in full: `/plugin install lacuna@lacuna-socratic`.
+
 ## [0.4.0] - 2026-12-20
 
 ### Added
