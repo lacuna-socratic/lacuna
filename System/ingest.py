@@ -3,9 +3,9 @@
 
   python3 System/ingest.py
 
-- A .md file moves to Sources/<subject>/.
-- A .txt, .csv, .tsv, .html or .docx file has its text copied into a note in Sources/<subject>/,
-  and the original moves to Library/<subject>/ (kept out of git).
+- A .md file moves to Sources/<Subject>/ (a book or deck to its Books/ or Decks/ folder).
+- A .txt, .csv, .tsv, .html or .docx file has its text copied into a note there, and the original
+  moves to Library/<Subject>/ (kept out of git).
 - A PDF is converted if your computer has `pdftotext` (Poppler) or the `pypdf` Python package.
   Otherwise it stays in Inbox with a note on how to add one. Each page starts with a <!-- page N -->
   line, so search can cite the page, and bullets the PDF split over two lines are joined back.
@@ -13,38 +13,16 @@
   running headers it could leave out. Nothing is left out until the student says OK and your AI runs
   python3 System/clean.py "<note>" --yes. The original PDF is never changed.
 - Anything else (images, slide decks, flashcard decks) stays in Inbox: export it as PDF or text.
-The subject comes from the file name (for example "psych", "peds", "cardio"); otherwise General.
+The subject comes from the file's name ("psych outline", "Contracts lecture"). A file whose name doesn't say it stays in Inbox and is listed as NEEDS A PLACE: System/organize.py helps your AI place it.
+Every move is logged, so "undo the last organize" can put it back.
 Each new note is listed in System/review-queue.md so your AI can log any scores or misses in it.
 """
-import csv, html, io, json, re, shutil, subprocess, sys, zipfile
+import csv, html, io, re, shutil, subprocess, sys, zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
-import clean  # noqa: E402
-ALIASES = {
-    "Family Medicine": ["fm", "family", "ambulatory"], "Internal Medicine": ["im", "medicine", "internal"],
-    "Surgery": ["surg", "surgery"], "Pediatrics": ["peds", "pediatric", "pediatrics", "paeds"],
-    "OB-GYN": ["obgyn", "ob-gyn", "ob", "gyn", "obstetrics", "gynecology"], "Psychiatry": ["psych", "psychiatry"],
-    "Neurology": ["neuro", "neurology"], "Emergency Medicine": ["em", "emergency"],
-}
-
-
-def subjects():
-    try:
-        return json.loads((ROOT / "System/config.json").read_text(encoding="utf8"))["subjects"]
-    except (OSError, ValueError, KeyError):
-        return ["General"]
-
-
-def subject_for(name):
-    tokens = set(re.split(r"[^a-z0-9-]+", name.lower()))
-    for sub in subjects():
-        if sub.lower() in name.lower() or tokens & set(ALIASES.get(sub, [])):
-            return sub
-    return "General"
-
-
+import clean, organize, vault  # noqa: E402
 def from_docx(p):
     with zipfile.ZipFile(p) as z:
         xml = z.read("word/document.xml").decode("utf8", errors="ignore")
@@ -107,50 +85,94 @@ def free(path):
     return out
 
 
-def main():
-    inbox = ROOT / "Inbox"
-    queue = ROOT / "System/review-queue.md"
-    done, left = [], []
-    for p in sorted(inbox.iterdir()) if inbox.exists() else []:
-        if p.name.startswith((".", "_")) or p.is_dir():
-            continue
-        sub, ext = subject_for(p.stem), p.suffix.lower()
-        dest = free(ROOT / "Sources" / sub / (p.stem + ".md"))
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if ext == ".md":
-            shutil.move(str(p), str(dest))
-        elif ext in CONVERT:
-            try:
-                text = CONVERT[ext](p)
-            except (OSError, zipfile.BadZipFile, KeyError, UnicodeError) as e:
-                left.append(f"{p.name}: couldn't read it ({e.__class__.__name__}). Export it again as PDF or text.")
-                continue
-            if not text or not text.strip():
-                left.append(f"{p.name}: no text found. " + ("Install pdftotext (Mac: brew install poppler) or run: python3 -m pip install pypdf" if ext == ".pdf" else "Is it a scan? Ask your AI to transcribe it into a .md note."))
-                continue
-            dest.write_text(f"# {p.stem}\n\n*Converted from `{p.name}` (original in Library/{sub}/). Pictures and layout don't carry over.*\n\n{text.strip()}\n", encoding="utf8")
-            lib = free(ROOT / "Library" / sub / p.name)
-            lib.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(p), str(lib))
-        else:
-            left.append(f"{p.name}: Lacuna can't read {ext or 'this'} files. Export it as PDF or text, or ask your AI to turn it into a .md note.")
-            continue
-        done.append(dest.relative_to(ROOT).as_posix())
-    if done:
-        old = queue.read_text(encoding="utf8") if queue.exists() else "# Review queue\n\nNew notes to check for scores or misses. Your AI clears each line once it's logged.\n\n"
-        queue.write_text(old + "".join(f"- {d}\n" for d in done), encoding="utf8")
-    for d in done:
-        print("Added", d)
-    for d in done:
-        head, pages = clean.split((ROOT / d).read_text(encoding="utf8"))
+class CantRead(ValueError):
+    pass
+
+
+def convert(p, folder, batch):
+    """Turn one file into a note in `folder`, keep the original in Library/<Subject>/, and return the note's path."""
+    ext, sub = p.suffix.lower(), folder.relative_to(ROOT / "Sources").parts[0]
+    if ext not in CONVERT:
+        raise CantRead(f"Lacuna can't read {ext or 'this'} files. Export it as PDF or text, or ask your AI to turn it into a .md note.")
+    try:
+        text = CONVERT[ext](p)
+    except Exception as e:                               # a damaged file stays put; it mustn't stop the others
+        raise CantRead(f"couldn't read it ({e.__class__.__name__}). Export it again as PDF or text.")
+    if not text or not text.strip():
+        raise CantRead("no text found. " + ("Install pdftotext (Mac: brew install poppler) or run: python3 -m pip install pypdf. If it's a scan, ask your AI to transcribe it into a .md note." if ext == ".pdf" else "Is it a scan? Ask your AI to transcribe it into a .md note."))
+    dest, lib = free(folder / (p.stem + ".md")), free(ROOT / "Library" / sub / p.name)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    organize.log_move(batch, "note", "", organize.rel_of(dest))
+    dest.write_text(f"# {p.stem}\n\n*Converted from `{p.name}` (original in Library/{sub}/). Pictures and layout don't carry over.*\n\n{text.strip()}\n", encoding="utf8")
+    try:
+        organize.move(p, lib, batch, "original")
+    except (OSError, ValueError):
+        dest.unlink()                                    # the file never left Inbox, so don't leave a second copy
+        raise
+    return organize.rel_of(dest)
+
+
+def queue(added):
+    """List new notes in System/review-queue.md, for the AI to check for scores and misses."""
+    path = ROOT / "System/review-queue.md"
+    if added:
+        old = path.read_text(encoding="utf8") if path.exists() else "# Review queue\n\nNew notes to check for scores or misses. Your AI clears each line once it's logged.\n\n"
+        path.write_text(old + "".join(f"- {d}\n" for d in added), encoding="utf8")
+
+
+def clean_up_plans(added):
+    for d in added:
+        head, pages = clean.split((ROOT / d).read_text(encoding="utf8", errors="ignore"))
         if pages:
             drop, found, example = clean.plan(pages)
             if drop or found:
                 print()
                 print("\n".join(clean.describe(d, pages, drop, found, example)))
+
+
+def main():
+    if vault.not_a_vault():
+        print(vault.not_a_vault())
+        return 1
+    inbox = ROOT / "Inbox"
+    subs, batch = organize.subjects(), organize.new_batch()
+    done, left, unsure = [], [], []
+    for p in [inbox / name for name in organize.waiting()]:
+        if p.is_symlink():
+            continue
+        if p.is_dir():
+            unsure.append(f"{p.name}/ (a folder)")
+            continue
+        ext = p.suffix.lower()
+        if ext != ".md" and ext not in CONVERT:
+            left.append(f"{p.name}: Lacuna can't read {ext or 'this'} files. Export it as PDF or text, or ask your AI to turn it into a .md note.")
+            continue
+        sub, kind = organize.guess(f"Inbox/{p.name}", subs)
+        big = organize.big_subjects(organize.notes())
+        if not sub or (not kind and organize.needs_kind(sub, big)):
+            unsure.append(p.name + (f"  (subject: {sub})" if sub else "") + (f"  (kind: {kind})" if kind else ""))
+            continue
+        folder = organize.home(sub, kind, big)
+        try:
+            if ext == ".md":
+                dest = free(folder / p.name)
+                organize.move(p, dest, batch)
+                done.append(organize.rel_of(dest))
+            else:
+                done.append(convert(p, folder, batch))
+        except (OSError, ValueError) as e:
+            left.append(f"{p.name}: {e}")
+    queue(done)
+    for d in done:
+        print("Added", d)
+    clean_up_plans(done)
     for x in left:
         print("LEFT IN INBOX:", x)
-    if not done and not left:
+    for x in unsure:
+        print("NEEDS A PLACE:", x)
+    if unsure:
+        print(f"Next: {vault.command('organize')} look, then place each one and show the student the plan before moving anything.")
+    if not done and not left and not unsure:
         print("Inbox is empty.")
     return 0
 

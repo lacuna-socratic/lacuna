@@ -15,7 +15,8 @@ SAMPLES = REPO / ".lacuna/samples"
 VAULT_ITEMS = ["AGENTS.md", "Dashboard.md", "Start Here.md", ".claude", ".obsidian",
                "Archive", "Inbox", "Library", "Sessions", "Sources", "System", "Tutor", "Weak Spots"]
 # A developer may have run setup in their own copy; tests always start from a fresh vault.
-STUDENT_FILES = ["System/config.json", "System/misses.csv", "System/exams.csv", "System/brief.md", "System/tidy-report.md"]
+STUDENT_FILES = ["System/config.json", "System/misses.csv", "System/exams.csv", "System/brief.md", "System/tidy-report.md",
+                 "System/organize-log.csv", "System/organize-plan.csv", "System/review-queue.md", "System/tidy-keep.txt"]
 TODAY = "2026-12-13"
 
 sys.path.insert(0, str(TEMPLATE / "System"))
@@ -30,6 +31,8 @@ class Vault:
         skip = shutil.ignore_patterns("__pycache__", "apple-design", ".DS_Store")
         for name in VAULT_ITEMS:
             src = TEMPLATE / name
+            if not src.exists():
+                continue                     # Weak Spots and Archive are made when there's something to put in them
             if src.is_dir():
                 shutil.copytree(src, self.dir / name, ignore=skip, dirs_exist_ok=True)
             else:
@@ -37,7 +40,7 @@ class Vault:
         for rel in STUDENT_FILES:
             (self.dir / rel).unlink() if (self.dir / rel).exists() else None
         for folder in ("Sources", "Inbox", "Sessions", "Weak Spots", "Archive", "Library"):
-            for p in (self.dir / folder).iterdir():
+            for p in (self.dir / folder).iterdir() if (self.dir / folder).exists() else []:
                 if not p.name.startswith((".", "_")):
                     shutil.rmtree(p) if p.is_dir() else p.unlink()
         if demo:
@@ -83,7 +86,8 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         cfg = json.loads(self.v.read("System/config.json"))
         self.assertEqual(cfg["ai_tool"], "none")
-        self.assertTrue((self.v.dir / "Sources/Internal Medicine").is_dir())
+        self.assertEqual(cfg["subjects"], ["Internal Medicine", "OB-GYN"])
+        self.assertFalse((self.v.dir / "Sources/Internal Medicine").exists(), "a folder is made with its first note")
 
     def test_no_setup_without_keyboard_says_so(self):
         r = self.v.run("lacuna.py")
@@ -155,7 +159,7 @@ class LayoutTest(unittest.TestCase):
         self.assertIn('"lacuna/" + name', release)  # the sentence tells the AI to move the lacuna folder's contents up
 
     def test_vault_parts_are_at_the_top(self):
-        for name in VAULT_ITEMS:
+        for name in [n for n in VAULT_ITEMS if n not in ("Archive", "Weak Spots")]:   # made when needed
             self.assertTrue((REPO / name).exists(), name)
         self.assertTrue((REPO / ".claude/skills/lacuna-setup/SKILL.md").exists())
         self.assertTrue((REPO / "Tutor/Skills/project-instructions.md").exists())

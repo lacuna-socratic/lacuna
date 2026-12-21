@@ -147,6 +147,17 @@ class UpdateFromEveryRelease(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertIn("1 misses", r.stdout)
 
+                # The empty folders older setups made are gone after a tidy, and filing their notes loses nothing.
+                (vault / "Sources/General").mkdir(exist_ok=True)
+                (vault / "Sources/General/psych outline.md").write_text("# mood\n", encoding="utf8")
+                self.assertEqual(run("System/organize.py", "apply", "--yes", cwd=vault).returncode, 0)
+                self.assertEqual((vault / "Sources/Behavioral Health/psych outline.md").read_text(encoding="utf8"), "# mood\n")
+                self.assertIn("My outline", (vault / "Weak Spots/Internal Medicine misses.md").read_text(encoding="utf8"))
+                run("System/tidy.py", cwd=vault)
+                self.assertFalse((vault / "Sources/General").exists())
+                self.assertEqual(run("System/organize.py", "undo", cwd=vault).returncode, 0)
+                self.assertEqual(snapshot(vault, mine), before)
+
                 # "update Lacuna" from the updated vault (through a ZIP) changes nothing and saves nothing more.
                 r = run(vault / "System/update.py", "--zip", str(self.zip), cwd=vault)
                 self.assertIn("up to date", r.stdout, r.stdout + r.stderr)
@@ -204,7 +215,8 @@ class Rules(unittest.TestCase):
         if not TAGS:
             self.skipTest("no release tags in this checkout")
         data = json.loads((REPO / "System/release-history.json").read_text(encoding="utf8"))
-        self.assertEqual(list(data["releases"]), TAGS, "Run: python3 .lacuna/scripts/release_history.py")
+        earlier = [t for t in TAGS if t != f"v{update.VERSION}"]      # this version's own tag may exist already
+        self.assertEqual(list(data["releases"]), earlier, "Run: python3 .lacuna/scripts/release_history.py")
         self.assertEqual(data, release_history.build())
 
 

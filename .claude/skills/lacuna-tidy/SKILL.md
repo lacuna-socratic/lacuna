@@ -1,11 +1,17 @@
 ---
 name: lacuna-tidy
-description: Settle a Lacuna vault's housekeeping list (System/tidy-report.md): notes with the same name, leftover download names. Use for "tidy" or "clean up the vault". Never during a practice exam or a tutoring session.
+description: "Settle a Lacuna vault's housekeeping list (System/tidy-report.md): exact copies, notes with the same name, leftover download names, one topic under two codes. Use for \"tidy\" or \"clean up the vault\". Never during a practice exam or a tutoring session."
 ---
 
 # Tidy
 
 Run `python3 System/tidy.py check`, then settle each item. Don't read whole notes: compare with the script below. Move with `git mv` if the vault uses git, otherwise a plain move, so it can be undone. **Never delete or edit a note.**
+
+## Exact copies
+Keep the one that's filed best (in its subject's folder, with the plainer name). Move the others to `Archive/`, making the folder if needed.
+
+## Maybe one topic under two codes
+Ask the student whether they're the same topic. If so, change the newer code to the older one in the `concept` column of `System/misses.csv` (with Python's `csv` module), and in `NEW`, `CORRECT` and other result lines in `Sessions/`. If not, add the line to `System/tidy-keep.txt` as below.
 
 ## Same name, maybe the same material
 Check how much of the smaller note is in the bigger one:

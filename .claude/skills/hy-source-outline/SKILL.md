@@ -10,7 +10,7 @@ Stage 1 of the outline pipeline:
 2. `incorrects-merger` folds their missed questions into it, by error type
 3. `core-pass-layer` condenses it into a short decision spine
 
-The output `.md` is the student's own study note. It goes in `Sources/<subject>/` in a Lacuna vault, and stays private: it's derived from a copyrighted source they own. Never offer to publish or share it.
+The output `.md` is the student's own study note. In a Lacuna vault it goes in `Sources/<Subject>/`, or its `Outlines/` folder if there is one, and stays private: it's derived from a copyrighted source they own. Never offer to publish or share it.
 
 ## Step 1: read the whole source
 Read every page, not a sample. If a page, table or diagram fails to extract, list which. If the source is only on disk as a PDF, extract its text first (`pdftotext -layout file.pdf -`, or Lacuna's `System/ingest.py`).
@@ -70,7 +70,7 @@ Put a legend near the top:
 `> *Legend: **NBS** = next best step | 🎯 Pearl | ⚠️ Trap | 📋 Guideline | **[GAP]** = added or corrected content*`
 
 ## Step 5: write it
-Save as `<System> Outline.md` (in a Lacuna vault: `Sources/<subject>/`). Every entry is a decision block, not a definition. Every screening or management number gets a `📋 GUIDELINE` line so it's findable. Write in your own words; don't paste the source's sentences.
+Save as `<System> Outline.md` (in a Lacuna vault: `Sources/<Subject>/`, or its `Outlines/` folder if there is one). Every entry is a decision block, not a definition. Every screening or management number gets a `📋 GUIDELINE` line so it's findable. Write in your own words; don't paste the source's sentences.
 
 **Optional Word copy:** if they want one and `pandoc` is installed, `pandoc "<System> Outline.md" -o "<System> Outline.docx"`. The `.md` stays the source of truth.
 

@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_update import STUDENT, release_folder  # noqa: E402
 
 TODAY = "2026-12-20"
-TOOLS = ("find", "log", "ingest", "clean", "tidy", "migrate", "update", "guard")
+TOOLS = ("find", "log", "ingest", "clean", "tidy", "migrate", "update", "guard", "organize")
 
 
 def tracked(into, leave_out=()):
@@ -111,11 +111,18 @@ class Plugin(unittest.TestCase):
         r = self.lacuna("setup", "--defaults", cwd=vault)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         for rel in ("System/config.json", "Start Here.md", "Tutor/Rules.md", "Tutor/Error Types.md", ".obsidian/app.json",
-                    "Dashboard.md", "Sessions/_template.md"):
+                    "Dashboard.md", "Inbox/_What to drop here.md", "AGENTS.md"):
             self.assertTrue((vault / rel).exists(), rel)
-        # Only the student's side lands in the folder: no engine, no skills, no rules file.
-        for rel in ("System/lacuna.py", "System/find.py", "AGENTS.md", ".claude", "Tutor/Skills"):
+        # Only the student's side lands in the folder: no engine, no skills, nothing empty.
+        for rel in ("System/lacuna.py", "System/find.py", ".claude", "Tutor/Skills", "Sources", "Library", "Archive", "Weak Spots", "Sessions"):
             self.assertFalse((vault / rel).exists(), rel)
+        self.assertEqual([d for d in vault.rglob("*") if d.is_dir() and not any(d.iterdir())], [])
+        rules, full = (vault / "AGENTS.md").read_text(encoding="utf8"), (REPO / "AGENTS.md").read_text(encoding="utf8")
+        for n in range(1, 8):
+            line = next(x for x in full.splitlines() if x.startswith(f"{n}. **"))
+            self.assertIn(line, rules, "the short rules come from AGENTS.md")
+        self.assertLess(len(rules.split()), 500)
+        self.assertNotIn(str(self.tmp), rules)
         self.assertFalse((self.plugin / "System/config.json").exists(), "setup wrote into the plugin")
         self.assertEqual(before, {r: digest(self.plugin / r) for r in before})
 
@@ -144,6 +151,49 @@ class Plugin(unittest.TestCase):
         self.assertIn("# Lacuna vault", r.stdout)
         self.assertIn("follow the Lacuna rules above", r.stdout)
         self.assertIn(f"LACUNA PLUGIN FOLDER: {self.plugin.resolve()}", r.stdout)
+
+    def test_other_projects_are_left_alone(self):
+        """v0.5.0 took any folder with a System/config.json for a vault."""
+        other = self.folder("other project")
+        (other / "System").mkdir()
+        (other / "Inbox").mkdir()
+        (other / "Inbox/Psych outline.md").write_text("# theirs\n", encoding="utf8")
+        (other / "Dashboard.md").write_text("theirs\n", encoding="utf8")
+        for config in ('{"exams": [], "systems": {"a": ["A", 12]}, "names": {}}', '{"port": 80}', "not json"):
+            (other / "System/config.json").write_text(config, encoding="utf8")
+            before = {r: digest(other / r) for r in files(other)}
+            hello = self.lacuna("plugin-hello", cwd=other)
+            self.assertEqual((hello.returncode, hello.stdout), (0, ""), config)
+            for args in ((), ("setup", "--defaults"), ("ingest",), ("tidy",), ("organize", "apply", "--yes"), ("organize", "undo"),
+                         ("log", "im", "GAP | x")):
+                self.assertEqual(self.lacuna(*args, cwd=other).returncode, 1, args)
+            quiz = [("user", "quiz me"), ("skill", "lacuna:quiz")] + [("user", "B")] * 4
+            self.assertIsNone(self.guard(self.transcript("other", *quiz), other))
+            self.assertEqual(before, {r: digest(other / r) for r in files(other)})
+
+    def test_a_typo_in_the_settings_is_reported(self):
+        vault = self.folder("typo vault")
+        self.lacuna("setup", "--defaults", cwd=vault)
+        text = (vault / "System/config.json").read_text(encoding="utf8")
+        (vault / "System/config.json").write_text(text.replace('"version": 1,', '"version": 1'), encoding="utf8")
+        for args in (("plugin-hello",), ()):
+            r = self.lacuna(*args, cwd=vault)
+            self.assertIn("config.json", r.stdout, args)
+            self.assertNotIn("Traceback", r.stderr, args)
+
+    def test_the_students_own_rules_file_is_kept(self):
+        vault = self.folder("own rules")
+        (vault / "AGENTS.md").write_text("mine\n", encoding="utf8")
+        self.lacuna("setup", "--defaults", cwd=vault)
+        self.assertEqual((vault / "AGENTS.md").read_text(encoding="utf8"), "mine\n")
+        (vault / "AGENTS.md").unlink()
+        self.lacuna(cwd=vault)
+        made = (vault / "AGENTS.md").read_text(encoding="utf8")
+        self.lacuna(cwd=vault)
+        self.assertEqual((vault / "AGENTS.md").read_text(encoding="utf8"), made)
+        (vault / "AGENTS.md").write_text(made + "8. My own rule.\n", encoding="utf8")
+        self.lacuna(cwd=vault)
+        self.assertIn("8. My own rule.", (vault / "AGENTS.md").read_text(encoding="utf8"))
 
     def test_update_points_to_the_plugin(self):
         r = self.lacuna("update", cwd=self.folder("update vault"))
@@ -183,10 +233,11 @@ class Plugin(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("Left in place because you changed them (delete any you no longer need) (1):\n  - .claude/skills/lacuna-tutor/SKILL.md", r.stdout)
         self.assertIn("Rebuilt the Dashboard: Built:", r.stdout)
-        for rel in ("System/lacuna.py", "System/update.py", "System/vault.py", "System/release-history.json", "AGENTS.md",
+        for rel in ("System/lacuna.py", "System/update.py", "System/vault.py", "System/organize.py", "System/release-history.json",
                     "README.md", "Tutor/Skills/tutor.md", ".claude/skills/socratic-tutor/SKILL.md", ".claude/settings.json", ".lacuna"):
             self.assertFalse((vault / rel).exists(), rel)
         self.assertEqual(before, {r: digest(vault / r) for r in mine}, "migrate changed a student file")
+        self.assertIn("Written by Lacuna", (vault / "AGENTS.md").read_text(encoding="utf8"))
 
         # The vault now runs from the plugin, and migrating again does nothing.
         self.assertEqual(self.lacuna("log", "im", "GAP | pheochromocytoma", cwd=vault).returncode, 0)

@@ -6,7 +6,7 @@ This file is the one place the method is written down. The vault, the skills and
 
 ## The three parts
 
-1. **Your notes** (`Sources/`). Markdown you made or own. The tutor teaches only from them and cites the file and line. When something isn't there, it says so.
+1. **Your notes** (`Sources/<Subject>/`; books and decks in their own folder inside it, and a subject with many notes sorted by kind). Markdown you made or own. The tutor teaches only from them and cites the file and line. When something isn't there, it says so.
 2. **Your misses** (`System/misses.csv`). Every wrong answer, one row each, tagged with *why* you missed it.
 3. **Your tutor.** Asks one question at a time, puts your old trap in the answer choices, and logs every answer to `Sessions/`.
 

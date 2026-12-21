@@ -29,8 +29,9 @@ import vault  # noqa: E402
 ROOT, PLUGIN = vault.ROOT, vault.HOME
 STUDENT_FOLDERS = ("Sources/", "Inbox/", "Sessions/", "Weak Spots/", "Archive/", "Library/")
 STUDENT_FILES = {"System/config.json", "System/synonyms.txt", "System/misses.csv", "System/exams.csv", "System/brief.md",
-                 "System/tidy-report.md", "System/review-queue.md", "System/tidy-keep.txt", "System/.answers.json"}
-KEEP = set(vault.STARTER) | {".gitignore"}
+                 "System/tidy-report.md", "System/review-queue.md", "System/tidy-keep.txt", "System/.answers.json",
+                 "System/organize-log.csv", "System/organize-plan.csv"}
+KEEP = set(vault.STARTER) | set(vault.PLACEHOLDERS) | {".gitignore"}
 SKIP = {".git", "node_modules", "__pycache__", ".DS_Store", "Thumbs.db"}
 # The plugin's own parts, and the website: no vault ever had them.
 NOT_IN_VAULTS = (".claude-plugin/", "bin/", "hooks/", "skills/")

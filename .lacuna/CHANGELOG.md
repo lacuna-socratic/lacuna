@@ -2,6 +2,27 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## [0.6.0] - 2026-12-21
+
+### Fixed
+- **The plugin no longer mistakes other projects for a Lacuna vault.** Before, any folder with a `System/config.json` counted. Now it looks for settings only Lacuna's setup writes, and its scripts refuse to touch a folder Lacuna didn't set up. Vaults from every earlier version are still recognized.
+- Several answers on one topic in one day count in the order you gave them. They used to count in alphabetical order.
+- A topic area with a slash in its name ("Trusts/Wills") no longer stops the Dashboard from building, and "psych" and "Psychiatry" share one page.
+- A typo in `System/config.json` is reported as one, instead of as an error.
+- "update Lacuna" gives the right steps when the plugin was installed in the Claude app.
+
+### Added
+- **"Organize my vault".** Lacuna files your notes by subject. Books and flashcard decks get their own folder inside it, and a subject that grows past 10 notes is also sorted into Outlines, Practice Forms and Incorrects, so a small vault stays simple. It places what it can from names, your AI reads the start of the rest, and you see the whole plan before anything moves. It never deletes, renames or edits a note, never moves one onto another, and leaves a note where it is if moving it would break a link. "Undo the last organize" puts everything back.
+- **Every note is connected.** Each subject's page in `Weak Spots/` links all your notes on it, next to your misses. Each weak topic links to the passage in your own notes, or says it isn't there. Links are rebuilt from where your files are, so moving or renaming a note doesn't break them for long.
+- The Dashboard says how many notes aren't filed yet. "Tidy" also finds exact copies and one topic logged under two codes.
+- A vault that uses the plugin gets a short `AGENTS.md`, so an AI that opens it without the plugin still knows the rules.
+
+### Changed
+- **Each topic you type at setup is a subject**, with its own folder for notes. For Step 2 CK, COMLEX and the shelves, setup asks whether to group notes by body system or by clerkship subject. There is no General folder any more. A dropped file whose name doesn't say its subject waits in `Inbox/` until you say where it goes.
+- **No empty folders.** Setup used to make a folder per subject, and the plugin also made Library, Archive, Sessions and Weak Spots. Each is now made when there's something to put in it.
+- `AGENTS.md` opens with seven short rules for keeping a vault simple.
+- The outline, merge, core-pass and practice-exam skills save into the subject's folder.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added
