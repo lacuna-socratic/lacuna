@@ -52,6 +52,25 @@ class SearchNamesTest(unittest.TestCase):
     def find(self, *args):
         return self.v.run("find.py", *args)
 
+    def test_looking_only_near_brackets_finds_the_same_terms(self):
+        """before_brackets() is a faster way to run LONG_SHORT over a whole note: it must find exactly the same."""
+        import random
+        bits = ["diabetic", "ketoacidosis", "(DKA)", "DKA", "(", ")", "\n", "\r\n", "\t", "3alpha", "x-ray", "Ringer's", "(VT)", "\u00e9", "1st",
+                "non-sustained ventricular tachycardia (VT)", "one two three four five six seven eight nine ten (OT)", "\u00a0"]
+        pick = random.Random(1)
+        for _ in range(3000):
+            text = "".join(pick.choice(bits) + pick.choice([" ", " ", "", "  "]) for _ in range(pick.randint(1, 30)))
+            self.assertEqual([m.span() for m in find.before_brackets(text)], [m.span() for m in find.LONG_SHORT.finditer(text)], repr(text))
+
+    def test_a_name_list_is_worked_out_once(self):
+        """A rebuild looks up every topic. Working the names out again for each one made a save take seconds."""
+        from unittest import mock
+        groups = [["VT", "ventricular tachycardia"], ["PE", "pulmonary embolism"]]
+        with mock.patch.dict(find._cache, {"groups": groups}, clear=True), mock.patch.object(find, "ambiguous", wraps=find.ambiguous) as worked_out:
+            for _ in range(20):
+                self.assertEqual(find.expand("VT"), [["VT", "ventricular tachycardia"]])
+            self.assertEqual(worked_out.call_count, 1)
+
     def test_abbreviation_finds_full_term(self):
         r = self.find("DKA")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

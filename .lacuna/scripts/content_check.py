@@ -9,7 +9,7 @@ A line that must quote a blocked pattern (for example, documentation of this scr
 can end with the marker  content-check: allow
 Exit code 1 means something was found. Uses only the Python standard library.
 """
-import fnmatch, re, subprocess, sys
+import fnmatch, hashlib, re, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -22,11 +22,11 @@ PRIVATE_WORDS = ".lacuna/private-words.txt"
 
 # (what it is, pattern, files where it is allowed)
 RULES = [
-    # Naming a product is fine in the README and on the site ("works with your qbank's exports").
+    # Naming a product is fine in the README and on the site ("works with NBME practice exams").
     # Anywhere else it usually means copied material.
-    ("third-party product name", r"\b(u\s?world|nbme|mehlman|anki|anking|first\s?aid|amboss|pathoma|sketchy|boards\s?(and|&)\s?beyond|comsae|cbse|kaplan|truelearn|divine\s+intervention|emma\s+holliday|lecturio|onlinemeded|rosh\s+review|osmosis\.org|statpearls|boardvitals)\b", SELF + PUBLIC_PAGES),
+    ("third-party product name", r"\b(nbme|mehlman|anki|anking|first\s?aid|amboss|pathoma|sketchy|boards\s?(and|&)\s?beyond|comsae|cbse|kaplan|truelearn|divine\s+intervention|emma\s+holliday|lecturio|onlinemeded|rosh\s+review|osmosis\.org|statpearls|boardvitals)\b", SELF + PUBLIC_PAGES),
     ("question-bank export marker", r"(educational objective|correct answer\s*:\s*[a-h]\b|incorrect answers?\s*:|\bqid\b|question id\s*:|#separator:tab|#html:true|\{\{c\d+::)", SELF),
-    ("copyright notice from a prep company", r"(©|\(c\)|copyright)\s*\d{4}.{0,40}\b(u\s?world|nbme|kaplan|amboss|usmle|nbome)\b", SELF),
+    ("copyright notice from a prep company", r"(©|\(c\)|copyright)\s*\d{4}.{0,40}\b(nbme|kaplan|amboss|usmle|nbome)\b", SELF),
     ("secret or access key", r"(sk-ant-[A-Za-z0-9_-]{10,}|\bsk-[A-Za-z0-9]{32,}|\bgh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bxox[abprs]-[A-Za-z0-9-]{10,})", SELF),
     ("full path on someone's computer", r"(/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/|\b[A-Za-z]:\\Users\\[A-Za-z0-9._ -]+\\)", SELF),
     ("social security number", r"\b\d{3}-\d{2}-\d{4}\b", SELF),
@@ -36,6 +36,9 @@ RULES = [
     ("patient identifier", r"\b([Pp]t|[Pp]atient)\s+[A-Z]\.\s?[A-Z]\.", SELF),
     ("email address", r"[\w.+-]+@(?!example\.(com|org)\b|users\.noreply\.github\.com\b)[\w-]+\.[\w.]+", SELF + LICENSES),
 ]
+# Names that may appear nowhere in the repo, this file included, so they're listed by the sha256 of the lowercase
+# name without spaces. One word, or two in a row, is compared: "Ab Cd" and "abcd" are the same name.
+NEVER_NAMED = {"0ac3945af95d175c70a42bb609d7ee854d20d7a7c05357a08127d6831eff0585"}
 CASE_SENSITIVE = {"patient identifier", "secret or access key"}
 
 # Files that should never be in this repo at all.
@@ -65,6 +68,11 @@ def compiled():
         flags = 0 if name in CASE_SENSITIVE else re.I
         out.append((name, re.compile(pat, flags), allowed))
     return out
+
+
+def never_named(line):
+    words = re.findall(r"[a-z0-9]+", line.lower())
+    return any(hashlib.sha256(w.encode("utf8")).hexdigest() in NEVER_NAMED for w in words + [a + b for a, b in zip(words, words[1:])])
 
 
 def allowed(path, globs):
@@ -98,6 +106,8 @@ def check_file(rel, rules):
         for name, rx, ok in rules:
             if not allowed(rel, ok) and rx.search(line):
                 problems.append((rel, n, name, line.strip()[:100]))
+        if never_named(line):
+            problems.append((rel, n, "name that stays out of Lacuna", ""))
     return problems
 
 

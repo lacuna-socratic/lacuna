@@ -17,6 +17,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "System"))
+import lacuna  # noqa: E402
 import update  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -136,6 +137,28 @@ class Plugin(unittest.TestCase):
         r = self.lacuna(cwd=vault)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("Built:", r.stdout)
+
+    def test_setup_keeps_every_file_already_there(self):
+        """A folder can already have files with the names Lacuna uses. None may be lost or changed."""
+        vault = self.folder("lived-in folder")
+        starter = [p.relative_to(self.plugin).as_posix() for p in self.plugin.rglob("*") if p.is_file()
+                   and p.relative_to(self.plugin).as_posix() in lacuna.vault.STARTER]
+        self.assertEqual(sorted(starter), sorted(lacuna.vault.STARTER))
+        made = ["AGENTS.md", "CLAUDE.md", "README.md", "System/brief.md", "System/misses.csv", "System/exams.csv", "Weak Spots/Not filed.md"]
+        for n, rel in enumerate(starter + made):
+            (vault / rel).parent.mkdir(parents=True, exist_ok=True)
+            (vault / rel).write_text(f"theirs {n}\n", encoding="utf8")
+        (vault / "Dashboard (your note).md").write_text("theirs too\n", encoding="utf8")
+        before = sorted(digest(vault / r) for r in files(vault))
+        r = self.lacuna("setup", "--defaults", cwd=vault)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("your note there is now Dashboard (your note 2).md", r.stdout)
+        self.assertIn("your note there is now System/brief (your note).md", r.stdout)
+        for _ in range(2):
+            after = [digest(vault / r) for r in files(vault)]
+            self.assertEqual([d for d in before if d not in after], [], "a file of theirs was changed or lost")
+            self.assertIn("# Lacuna", (vault / "Dashboard.md").read_text(encoding="utf8"))
+            self.assertNotIn("your note", self.lacuna(cwd=vault).stdout)
 
     def test_setup_refuses_the_plugin_folder(self):
         r = self.lacuna("setup", "--defaults", cwd=self.plugin)

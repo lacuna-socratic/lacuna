@@ -1,4 +1,5 @@
 """Tests for .lacuna/scripts/content_check.py. This file is exempt from the check itself."""
+import hashlib
 import importlib.util
 import shutil
 import tempfile
@@ -32,11 +33,22 @@ class ContentCheckTest(unittest.TestCase):
         self.assertEqual(self.problems(".lacuna/samples/Sources/x.md", "- **Syncope** → **NBS:** ECG\n"), [])
 
     def test_product_name_blocked_in_notes(self):
-        self.assertIn("third-party product name", self.problems(".claude/skills/x/SKILL.md", "Paste your UWorld explanation here"))
+        self.assertIn("third-party product name", self.problems(".claude/skills/x/SKILL.md", "Paste your Kaplan explanation here"))
 
     def test_product_name_allowed_in_readme_and_site(self):
-        self.assertEqual(self.problems("README.md", "Not affiliated with UWorld or NBME."), [])
+        self.assertEqual(self.problems("README.md", "Not affiliated with AMBOSS or NBME."), [])
         self.assertEqual(self.problems(".lacuna/docs/index.html", "works with NBME forms"), [])
+
+    def test_a_name_that_may_appear_nowhere(self):
+        saved, cc.NEVER_NAMED = cc.NEVER_NAMED, {hashlib.sha256(b"quillbank").hexdigest()}
+        try:
+            for rel in ("README.md", "a.md", ".lacuna/docs/x.md", ".lacuna/tests/test_content_check.py"):
+                for text in ("a QuillBank export", "quill bank", "QUILL-BANK's notes"):
+                    self.assertIn("name that stays out of Lacuna", self.problems(rel, text), (rel, text))
+            self.assertEqual(self.problems("b.md", "a quill in the bank"), [])
+        finally:
+            cc.NEVER_NAMED = saved
+        self.assertTrue(saved)
 
     def test_question_bank_markers(self):
         self.assertIn("question-bank export marker", self.problems("a.md", "Educational objective: blah"))
