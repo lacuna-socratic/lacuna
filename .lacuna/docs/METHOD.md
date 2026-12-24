@@ -42,11 +42,12 @@ Each missed topic (a short code like `siadh-workup`) has a status:
 | **Open** | Missed, no cold right answer since |
 | **Retesting** | One cold right answer |
 | **Holding** | Two or more cold right answers, on different days |
-| **Fixed** | Holding, then right again on a practice exam |
-| **Didn't transfer** | You got it right in tutoring, then missed it on a practice exam |
+| **Fixed** | Holding, then right again on a practice exam on a later day |
+| **Didn't transfer** | You got it right, then missed it on a practice exam. Two cold right answers on different days clear it |
 
-- *Cold* means the tutor asked it without teaching it first in that session.
-- Only one cold right answer counts per day: spacing, not cramming.
+- *Cold* means the tutor asked it without teaching it first in that session, or you got it right on a practice exam with nothing looked up.
+- Only one cold right answer counts per day, in tutoring or on an exam, however many questions you got: spacing, not cramming.
+- Right and wrong on the same practice exam counts as a miss. Only a later exam can show the topic is fixed.
 - A wrong answer, a hint, or a guess resets the count.
 - Retests come back 0, 3, 10 and 30 days after each cold right answer.
 

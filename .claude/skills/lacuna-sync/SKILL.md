@@ -19,7 +19,7 @@ For each line in `System/review-queue.md` (skip if missing or empty). If a path 
   - Ask how they took it if they didn't say: timed? one sitting? looked anything up? Without that, the score doesn't count as a prediction.
   - Add one row to `System/exams.csv`: `date, subject, exam, kind, score, conditions`. `score` is a plain number: a percent for a practice exam (18 of 25 is 72), or the scaled score. `kind` is `form` for a practice exam, `quiz` for a short block, `real` for the real exam.
   - Add one row per miss to `System/misses.csv` (columns below).
-  - For each topic answered right that is already in the ledger, add a `FORM-OK | code | exam name` line to `Sessions/<date> <subject> form.md`. Skip any item they flagged or looked up: that answer was assisted.
+  - For each topic answered right that is already in the ledger, and not also missed on this exam, add one `FORM-OK | code | exam name` line to `Sessions/<date> <subject> form.md`, where `<date>` is the day they took it, the same as in `misses.csv`. Skip any item they flagged or looked up: that answer was assisted.
   - End that session file with `Habit to change next time:` and one habit drawn from the misses.
 - **A real exam score:** a `real` row in `exams.csv`.
 - **A new exam date:** update `System/config.json` and set `approx` to false.

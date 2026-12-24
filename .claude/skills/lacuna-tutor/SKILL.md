@@ -35,7 +35,7 @@ It shows the student's own notes first (`[your notes]`), then forms, misses and 
 
 If `find.py` prints NOT IN YOUR NOTES, every name missed: tell the student that plainly. Teach it from standard knowledge only after saying so, and log the gap line it prints, which carries every name: `GAP | MI | myocardial infarction | heart attack`. The Dashboard lists these as Notes gaps until a note covers any of the names.
 
-If the Dashboard's Notes gaps list a topic that you then find in their notes under another name, log `GAP | <listed name> | <name the notes use>`. That clears the old gap the next time `System/lacuna.py` runs.
+If the Dashboard's Notes gaps list a topic that you then find in their notes under another name, log `GAP | <listed name> | <name the notes use>`. That clears the old gap.
 
 ## Saving: after every graded question
 Students often just stop, so nothing may wait for a goodbye. Before asking the next question, run this without mentioning it:
@@ -54,7 +54,7 @@ python3 System/log.py <subject> "RESULT | code | note | sure"
 
 If `ask_confidence` is true in `System/config.json`, ask "sure or unsure?" before you grade, and add `sure` or `unsure` as the last field. A confident wrong answer is the most useful thing you can log.
 
-If it prints NOTHING SAVED, fix the line and run it again. Use only codes from the brief or `Weak Spots/`; system codes and error types are listed at the bottom of the brief.
+It also updates the Dashboard and the brief. If it prints NOTHING SAVED, fix the line and run it again. Use only codes from the brief or `Weak Spots/`; system codes and error types are listed at the bottom of the brief.
 
 ## When a subskill is done, and at "status", "save state" or the end
 1. Update `Tutor/tutor-status-<subject>.md` from the tutor's `references/status-template.md`. Keep it under two pages.

@@ -59,7 +59,7 @@ Use one AI chat or project for Lacuna, attached to your vault folder, and study 
 |---|---|
 | Claude (recommended) | Desktop app, Code tab, with the plugin. The plugin hasn't been tested in Cowork yet |
 | ChatGPT | Desktop app: make a project, then Edit project → Add folder. Setup asks you to paste `Tutor/Skills/project-instructions.md` |
-| Gemini | Mac app: add the vault under Connected folders. On the web, paste a prompt and upload your brief each session |
+| Gemini | Mac app, or Windows app on Windows 11 24H2 or later: click **Task** below the text box, then add the vault (Mac: Connected folders → Add Mac folder; Windows: Folder → Add new folder). Google limits this to adults with a personal account, outside the EEA, UK, Switzerland and Nigeria. We haven't tested whether Gemini can run Lacuna's scripts. Without them, paste a prompt from `Tutor/Skills/` and upload your brief each session |
 
 It works with what you already use: question-bank exports, a review book you own, NBME or COMSAE practice exams, your own notes. It doesn't come with any of them.
 
