@@ -101,6 +101,39 @@ class Guess(unittest.TestCase):
             self.assertEqual(organize.find_subject("cardio outline", subs), want, answers)
 
 
+class TopicNames(LawVault):
+    def topics(self, *names):
+        self.setup_with(exam="other", exam_name="Exam", systems="custom", custom_systems=list(names))
+        return {v[0]: k for k, v in json.loads(self.v.read("System/config.json"))["systems"].items()}
+
+    def test_every_topic_gets_its_own_code(self):
+        for names in (("循環器", "呼吸器", "腎臓"), ("C", "C++", "C#"), ("القلب", "الرئة"), ("🫀", "🧠"), ("内科 A", "外科 A")):
+            codes = self.topics(*names)
+            self.assertEqual(len(codes), len(names), codes)
+            self.assertTrue(all(codes.values()), codes)
+        self.assertEqual(list(self.topics("Torts", "Con Law", " torts ").values()), ["torts", "con-law"])
+
+    def test_answers_and_pages_stay_apart(self):
+        codes = self.topics("C", "C++", "C#", "循環器")
+        self.assertEqual(self.topics("循環器", "C#", "C++", "C"), codes, "setup again, in another order, keeps each code")
+        for i, (name, code) in enumerate(codes.items()):
+            r = self.v.run("log.py", name, f"NEW | {name} | {code} | topic-{i} | a → b | rule {i} | knowledge")
+            self.assertIn("SAVED", r.stdout)
+            self.assertNotIn("couldn't", r.stdout)
+        pages = [p.read_text(encoding="utf8") for p in (self.v.dir / "Weak Spots").glob("*.md")]
+        for i in range(4):
+            self.assertEqual(sum(f"> rule {i}\n" in p for p in pages), 1)
+            self.assertEqual(sum(p.split("\n")[0].endswith(" misses") and f"rule {i} " in p for p in pages), 1)
+
+    def test_a_file_that_could_be_either_waits(self):
+        self.topics("C++", "C#")
+        self.put("Inbox/C# lecture.md")
+        self.assertIn("NEEDS A PLACE: C# lecture.md", self.v.run("ingest.py").stdout)
+        self.organize("set", "Inbox/C# lecture.md", "C#")
+        self.organize("apply", "--yes")
+        self.assertTrue((self.v.dir / "Sources/C/C# lecture.md").exists())
+
+
 class Setup(LawVault):
     def test_topics_are_subjects_and_no_empty_folders(self):
         cfg = json.loads(self.v.read("System/config.json"))
@@ -323,11 +356,11 @@ class Links(LawVault):
         self.assertIn("looks like the topic already logged as iied-elements", r.stdout)
         self.assertIn("one topic under two codes", self.v.run("tidy.py", "check").stdout)
 
-    def test_same_day_answers_count_in_the_order_given(self):
-        self.log("NEW | Torts | torts | battery | a → b | rule | knowledge")
-        self.log("WRONG | battery | x", "CORRECT | battery | then right")
-        self.v.run("lacuna.py")
-        self.assertIn("**Retesting**", self.v.read("Weak Spots/Torts.md"))
+    def test_right_again_minutes_after_a_miss_is_not_a_cold_retest(self):
+        self.log("NEW | Torts | torts | battery | a → b | rule | knowledge", "CORRECT | battery | right after teaching")
+        page = self.v.read("Weak Spots/Torts.md")
+        self.assertIn("**Open**", page)
+        self.assertIn("next cold retest Dec 14, 2026", page)         # the day after TODAY
 
 
 class Tidy(LawVault):

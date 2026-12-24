@@ -107,8 +107,21 @@ def notes(subject=None):
         if subject and subject.lower() not in rel.lower():
             continue
         if rel not in texts:                         # each note is read once per run
-            texts[rel] = p.read_text(encoding="utf8", errors="ignore")
-        yield rel, texts[rel]
+            try:
+                texts[rel] = p.read_text(encoding="utf8", errors="ignore")
+            except OSError:                          # one bad file mustn't stop the search
+                if p.is_dir():
+                    continue                         # a folder called "x.md": the notes in it are read
+                texts[rel] = None
+        if texts[rel] is not None:
+            yield rel, texts[rel]
+
+
+def unreadable():
+    """Notes that can't be opened: locked, or a link to a file that's gone."""
+    for _ in notes():
+        pass
+    return [rel for rel, text in _cache.get("texts", {}).items() if text is None]
 
 
 def layers():
@@ -179,9 +192,9 @@ def before_brackets(text):
         last = b.start()
         while last > end and text[last].isspace():
             last -= 1
-        m = LONG_SHORT.search(text, max(end, text.rfind("\n", 0, last + 1) + 1), b.end())
+        m = LONG_SHORT.search(text, max(end, text.rfind("\n", end, last + 1) + 1), b.end())
+        end = b.end()                                    # a term can't reach back past a bracket, so never look there again
         if m:
-            end = m.end()
             yield m
 
 

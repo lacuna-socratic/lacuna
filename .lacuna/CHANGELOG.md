@@ -4,7 +4,12 @@ All notable changes to Lacuna. Versions follow [semantic versioning](https://sem
 
 ## [0.6.2] - 2026-12-24
 
+**Some topics may move back to Open, Retesting or Holding.** Statuses are worked out again from your saved answers with the stricter rule below. No answer, miss or note is changed or lost.
+
 ### Fixed
+- **Right again minutes after a miss isn't a cold retest.** It counted as one, so a topic could be marked learned too early. Now a right answer on the same day as a miss, a wrong answer, a hint or a guess earns no credit, and the retest comes back the next day.
+- **Every topic you type at setup is kept.** Names in scripts such as Japanese or Arabic merged into one topic, and so did names like "C++" and "C#". If yours did, say "change my settings" and give your topics again.
+- **One unreadable file no longer stops everything.** A locked note or a link to a missing file in `Sources/` stopped search and the Dashboard. Now it's skipped, and the Dashboard names it.
 - **Setup keeps your own `Dashboard.md`.** If the folder already had a note with that name, setup used to write over it. Now yours is renamed to `Dashboard (your note).md` and you're told. The same goes for `System/brief.md`. Every other file you already have was, and is, left alone.
 - **Answers saved under a subject with a slash count.** "OB/GYN" was saved into a folder Lacuna never read, though it said SAVED. Now the slash becomes a dash in the file name, and answers already saved that way are picked up at the next rebuild. Topics may move because of them.
 - **Saving an answer is fast again in a big vault.** v0.6.1 updates the Dashboard after every answer, and that took several seconds with hundreds of notes. It still updates every time, and search and rebuilds are faster too, with the same results.

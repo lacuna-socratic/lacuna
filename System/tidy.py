@@ -19,11 +19,14 @@ LEFTOVER = re.compile(r"(\s\(\d+\)|_\d+|\s-\s?copy|\scopy(\s\d+)?)$", re.I)
 
 def report():
     src = ROOT / "Sources"
-    notes = sorted(src.rglob("*.md")) if src.exists() else []
+    notes = sorted(p for p in src.rglob("*.md") if p.is_file()) if src.exists() else []
     keep = set(KEEP.read_text(encoding="utf8").splitlines()) if KEEP.exists() else set()
     items, copies = [], collections.defaultdict(list)
     for p in notes:
-        copies[hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n").strip()).hexdigest()].append(p.relative_to(ROOT).as_posix())
+        try:
+            copies[hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n").strip()).hexdigest()].append(p.relative_to(ROOT).as_posix())
+        except OSError:                                  # a locked note: lacuna.py reports it
+            continue
     same = [paths for paths in copies.values() if len(paths) > 1]
     items += ["Exact copies: " + " and ".join(paths) for paths in same]
     by = collections.defaultdict(list)

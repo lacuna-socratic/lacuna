@@ -182,7 +182,7 @@ def build_config(a):
             d = parse_date((a.get("shelf_dates") or {}).get(key))
             exams.append(dict(key=key, name=f"{SHELVES[key]} shelf", date=d, approx=d is None, goal=None))
     if a.get("systems") == "custom" and a.get("custom_systems"):
-        systems = {re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-"): [n.strip(), 1, 1] for n in a["custom_systems"]}
+        systems = topic_codes(a["custom_systems"])
     else:
         systems = {k: list(v) for k, v in STEP2_SYSTEMS.items()}
     # The folders notes can go in. For Step, clerkships or body systems, as the student chose; for any other exam, each
@@ -208,6 +208,40 @@ def build_config(a):
         "names": {},
         "acronyms": ["acs", "aki", "ckd", "copd", "ct", "dka", "dvt", "ecg", "gerd", "hcg", "hcm", "hiv", "ibd", "ivf", "mi", "mri", "mtx", "pe", "siadh", "sle", "ssri", "tia", "uti"],
     }
+
+
+def topic_codes(names):
+    """{code: [name, 1, 1]} for the topics the student typed. Each gets a code of its own, even when the plain-letter
+    codes come out the same ("C++" and "C#") or empty (Japanese). A topic from an earlier setup keeps its code, because
+    logged answers use it."""
+    import organize
+    systems = organize.config().get("systems")
+    old = [(str(v[0]), k) for k, v in systems.items() if v] if isinstance(systems, dict) else []
+    before = {re.sub(r" \(\d+\)$", "", shown): (k, shown) for shown, k in old}     # numbered below, typed without it
+    before.update({shown: (k, shown) for shown, k in old})
+    first = {}
+    for n in names:
+        if n.strip():
+            first.setdefault(n.strip().lower(), n.strip())
+    names = list(first.values())
+    kept = [before[n] for n in names if n in before]
+    codes, pages, out = {k for k, _ in kept}, {organize.safe_name(shown).lower() for _, shown in kept}, {}
+    for name in names:
+        if name in before:
+            code, shown = before[name]
+        else:
+            low = name.lower()
+            base = re.sub(r"[^a-z0-9]+", "-", low).strip("-") or re.sub(r"[\W_]+", "-", low).strip("-") or "topic"
+            code, n = base, 2
+            while code in codes:
+                code, n = f"{base}-{n}", n + 1
+            shown, n = name, 2                           # "C" and "C#" would share a folder and a page, so one is numbered
+            while organize.safe_name(shown).lower() in pages:
+                shown, n = f"{name} ({n})", n + 1
+            codes.add(code)
+            pages.add(organize.safe_name(shown).lower())
+        out[code] = [shown, 1, 1]
+    return out
 
 
 def layers_for(extra=None):
@@ -469,8 +503,16 @@ def concepts(cfg, misses, results):
         ev = sorted([(r["d"], 0, "MISS", r["from"], r["conf"]) for r in rows] + [(r["d"], 1, r["kind"], "", r["conf"]) for r in res[slug]],
                     key=lambda e: e[:2])
         streak, last_day, moved, formok, extra, sure_wrong = 0, None, False, False, 0.0, []
+        off_day, wait = None, 0                          # the last day it was missed; 1 if it was then answered right that day
         form_missed = {r["d"] for r in rows if r["from"] == "form"}
         for day, _, kind, src, conf in ev:
+            if kind in ("MISS", "WRONG", "HINT", "GUESSED"):
+                off_day, wait = day, 0
+            elif day == off_day:                         # right again the day it was missed isn't cold: it was just taught
+                wait = 1
+                continue
+            else:
+                wait = 0
             if kind == "MISS":
                 moved = moved or (src == "form" and streak >= 1)
                 streak, formok, last_day = 0, False, None
@@ -495,7 +537,7 @@ def concepts(cfg, misses, results):
         srcs = {r["source"] for r in rows}
         base = evidence ** 0.5 * STATUS_MULT[status] * (1.25 if len(srcs) > 1 else 1)   # sqrt: the 6th miss adds less than the 1st
         out.append(dict(slug=slug, name=title(slug, cfg), base=base, score=base * weight(cfg, system) / mean_w, system=system, status=status,
-                        streak=streak, due=ev[-1][0] + dt.timedelta(days=GAPS[min(streak, 3)]), sources=srcs, sure_wrong=sure_wrong,
+                        streak=streak, due=ev[-1][0] + dt.timedelta(days=GAPS[min(streak, 3)] + wait), sources=srcs, sure_wrong=sure_wrong,
                         rows=sorted(rows, key=lambda r: r["d"], reverse=True), subjects={r["subject"] for r in rows}))
     return sorted(out, key=lambda c: -c["score"])
 
@@ -708,7 +750,9 @@ def empty_dashboard(cfg, attention, gaps, pages=()):
 
 def build(cfg):
     import organize
+    import find
     misses, results, sessions, gaps, exams, errors = load(cfg)
+    errors += [f"{rel} can't be read, so search and links leave it out. Is it locked, or a link to a file that's gone?" for rel in find.unreadable()]
     cs = concepts(cfg, misses, results)
     ahead, nxt = next_exam(cfg)
     inbox = organize.waiting()

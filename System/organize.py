@@ -126,13 +126,15 @@ def find_subject(text, subs):
     if not hits:
         words = set(t.split())
         hits = [s for s in subs if words & set(ALIASES.get(s, []))]
-    return hits[0] if len(hits) == 1 else None
+    if len(hits) != 1 or sum(plain(s) == plain(hits[0]) for s in subs) > 1:   # "C++" and "C#" read the same: ask
+        return None
+    return hits[0]
 
 
 def same_subject(name, subs):
     """The subject this name stands for ("psych" is Psychiatry), or None."""
-    p = plain(str(name))
-    return next((s for s in subs if plain(s) == p), None) or next((s for s in subs if p in ALIASES.get(s, [])), None)
+    p, exact = plain(str(name)), safe_name(str(name).strip()).lower()
+    return next((s for s in subs if safe_name(s).lower() == exact), None) or next((s for s in subs if plain(s) == p), None) or next((s for s in subs if p in ALIASES.get(s, [])), None)
 
 
 def find_kind(text):
@@ -283,7 +285,10 @@ def path_links():
             p = here / n
             if not n.endswith(".md") or p.is_symlink() or rel_of(p) in ("Dashboard.md", "AGENTS.md"):
                 continue
-            text = p.read_text(encoding="utf8", errors="ignore")
+            try:
+                text = p.read_text(encoding="utf8", errors="ignore")
+            except OSError:                              # a locked note mustn't stop the rest
+                continue
             found = {m.strip().rstrip("\\") for m in WIKI.findall(text) if "/" in m}
             for m in MARKDOWN.findall(text):
                 m = unquote(m.strip())
@@ -305,7 +310,10 @@ def breaks(rel, links):
             t = (t[:-3] if t.lower().endswith(".md") else t).strip("/").lower()
             if note != rel and (bare == t or bare.endswith("/" + t)):
                 return f"{note} links to it by its folder path"
-    text = (ROOT / rel).read_text(encoding="utf8", errors="ignore") if rel.endswith(".md") else ""
+    try:
+        text = (ROOT / rel).read_text(encoding="utf8", errors="ignore") if rel.endswith(".md") else ""
+    except OSError:
+        return "it can't be read"
     here = (ROOT / rel).parent
     for m in MARKDOWN.findall(text):
         m = unquote(m.strip())
