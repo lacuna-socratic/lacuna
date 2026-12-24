@@ -2,6 +2,16 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## [0.6.2] - 2026-12-24
+
+### Fixed
+- **Setup keeps your own `Dashboard.md`.** If the folder already had a note with that name, setup used to write over it. Now yours is renamed to `Dashboard (your note).md` and you're told. The same goes for `System/brief.md`. Every other file you already have was, and is, left alone.
+- **Answers saved under a subject with a slash count.** "OB/GYN" was saved into a folder Lacuna never read, though it said SAVED. Now the slash becomes a dash in the file name, and answers already saved that way are picked up at the next rebuild. Topics may move because of them.
+- **Saving an answer is fast again in a big vault.** v0.6.1 updates the Dashboard after every answer, and that took several seconds with hundreds of notes. It still updates every time, and search and rebuilds are faster too, with the same results.
+
+### Changed
+- The README asks for your own notes on the questions you missed instead of question-bank exports.
+
 ## [0.6.1] - 2026-12-24
 
 **Some topics may move from Fixed back to Holding, Retesting or Open.** Statuses are worked out again from your saved answers, now with the stricter rule below. No answer, miss or note is changed or lost. Those topics were marked Fixed too early, so they come back into your study list.

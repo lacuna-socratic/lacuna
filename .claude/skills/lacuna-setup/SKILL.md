@@ -67,7 +67,7 @@ Write the answers to `System/.answers.json` (inside the vault, so this works the
 python3 System/lacuna.py setup --answers System/.answers.json
 ```
 
-Keys: `exam` is one of `step2`, `comlex2`, `shelves`, `other` (with `exam_name`). Shelf keys: `fm`, `im`, `surgery`, `peds`, `obgyn`, `psych`, `neurology`, `em`. `folders` is `subject` or `system`, for the medical preset only. `systems` is `blueprint` or `custom` (with `custom_systems`, a list of names). `ai_tool` is `claude-code`, `claude-app` or `other-ai`. If it prints PROBLEM, fix that before going on. If it says the folder already has a `System/config.json` that isn't Lacuna's, this is another project's folder: ask them to make a new one.
+Keys: `exam` is one of `step2`, `comlex2`, `shelves`, `other` (with `exam_name`). Shelf keys: `fm`, `im`, `surgery`, `peds`, `obgyn`, `psych`, `neurology`, `em`. `folders` is `subject` or `system`, for the medical preset only. `systems` is `blueprint` or `custom` (with `custom_systems`, a list of names). `ai_tool` is `claude-code`, `claude-app` or `other-ai`. If it prints PROBLEM, fix that before going on. If it prints NOTE that a note of theirs was renamed (they already had a `Dashboard.md`, say), tell them its new name. If it says the folder already has a `System/config.json` that isn't Lacuna's, this is another project's folder: ask them to make a new one.
 
 ## 4. Obsidian
 Obsidian is the free app they read their notes and Dashboard in. The folder already holds Lacuna's Obsidian settings (the hidden `.obsidian` folder), so they only need to open it once:

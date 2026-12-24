@@ -61,7 +61,7 @@ Use one AI chat or project for Lacuna, attached to your vault folder, and study 
 | ChatGPT | Desktop app: make a project, then Edit project → Add folder. Setup asks you to paste `Tutor/Skills/project-instructions.md` |
 | Gemini | Mac app, or Windows app on Windows 11 24H2 or later: click **Task** below the text box, then add the vault (Mac: Connected folders → Add Mac folder; Windows: Folder → Add new folder). Google limits this to adults with a personal account, outside the EEA, UK, Switzerland and Nigeria. We haven't tested whether Gemini can run Lacuna's scripts. Without them, paste a prompt from `Tutor/Skills/` and upload your brief each session |
 
-It works with what you already use: question-bank exports, a review book you own, NBME or COMSAE practice exams, your own notes. It doesn't come with any of them.
+It works with what you already have: your own notes, including your notes on the questions you missed, a review book you own, and NBME or COMSAE practice exams. It doesn't come with any of them.
 
 ## What's in this repo
 
@@ -103,7 +103,7 @@ No account, no analytics, no data collected. Lacuna is a study aid for exams, no
 
 ## Disclaimer
 
-Lacuna is an independent project. It is not affiliated with or endorsed by the NBME, the NBOME, the FSMB, the USMLE, UWorld, AMBOSS, Mehlman Medical, AnKing, First Aid, Jane Street, Anthropic, OpenAI, Google or Obsidian. Their names are used only to say what Lacuna can work alongside. You are responsible for only putting in material you have the right to use, and for keeping your own vault private.
+Lacuna is an independent project. It is not affiliated with or endorsed by the NBME, the NBOME, the FSMB, the USMLE, AMBOSS, Mehlman Medical, AnKing, First Aid, Jane Street, Anthropic, OpenAI, Google or Obsidian. Their names are used only to say what Lacuna can work alongside. You are responsible for only putting in material you have the right to use, and for keeping your own vault private.
 
 USMLE is a joint program of the FSMB and the NBME. COMLEX-USA is a registered trademark of the NBOME. All other names and trademarks belong to their owners.
 

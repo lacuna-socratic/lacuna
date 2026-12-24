@@ -504,6 +504,47 @@ class LogTest(unittest.TestCase):
         self.assertIn(f"[[Sessions/{TODAY} im|", dash)
         self.assertIn("[syncope-head-ct]", self.v.read("System/brief.md"))
 
+    def test_the_shipped_dashboard_is_replaced_and_an_edited_one_kept(self):
+        v = Vault()
+        try:
+            self.assertNotIn("NOTE", v.run("lacuna.py", "setup", "--defaults").stdout)
+            self.assertNotIn("NOTE", v.run("lacuna.py").stdout)
+        finally:
+            v.close()
+        v = Vault()
+        try:
+            (v.dir / "Dashboard.md").write_text(v.read("Dashboard.md") + "\nmy list\n", encoding="utf8")
+            self.assertIn("NOTE", v.run("lacuna.py", "setup", "--defaults").stdout)
+            self.assertIn("my list", v.read("Dashboard (your note).md"))
+        finally:
+            v.close()
+
+    def test_a_subject_no_file_can_be_named(self):
+        for subject, name in (("OB/GYN", "OB-GYN"), ("a\\b: c?", "a-b- c"), ("../../out", "out"), ("Peds\nweek 1", "Peds week 1")):
+            r = self.v.run("log.py", subject, "CORRECT | hcm-preload | cold")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn(f"Sessions/{TODAY} {name}.md", r.stdout)
+            self.assertIn(f"[[Sessions/{TODAY} {name}|", self.v.read("Dashboard.md"))
+        self.assertEqual([p for p in (self.v.dir / "Sessions").iterdir() if p.is_dir()], [])
+
+    def test_answers_stranded_by_a_slash_are_read(self):
+        """Before v0.6.2, "OB/GYN" was saved as a file in a folder of its own, which nothing read."""
+        lost = self.v.dir / "Sessions/2026-12-11 OB/GYN.md"
+        lost.parent.mkdir()
+        text = ("# Session 2026-12-11 OB/GYN\n\nwhere: AI tutor\n\n"
+                "- NEW | OB/GYN | pregnancy | previa-exam | digital exam → ultrasound first | Painless bleeding: no digital exam | knowledge\n")
+        lost.write_text(text, encoding="utf8")
+        (lost.parent / "2026-12-01 im.md").write_text("- WRONG | hcm-preload | a copy the student keeps\n", encoding="utf8")
+        (lost.parent / "thoughts.md").write_text("no results here\n", encoding="utf8")
+        r = self.v.run("lacuna.py")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Built: 11 misses, 10 topics, 4 sessions.", r.stdout)
+        self.assertIn("[previa-exam]", self.v.read("System/brief.md"))
+        self.assertIn("[[Sessions/2026-12-11 OB/GYN|2026-12-11 OB/GYN]]", self.v.read("Dashboard.md"))
+        self.assertEqual(self.v.run("log.py", "OB/GYN", "CORRECT | previa-exam | cold").returncode, 0)
+        self.assertIn("**Retesting**", self.v.read("Weak Spots/Pregnancy, Childbirth and Postpartum.md"))
+        self.assertEqual(lost.read_text(encoding="utf8"), text, "the old file is read, not changed")
+
     def test_a_failed_rebuild_still_says_saved(self):
         (self.v.dir / "Dashboard.md").unlink()
         (self.v.dir / "Dashboard.md").mkdir()                # can't be written

@@ -1,8 +1,8 @@
-# How the engine works (v0.6.1 baseline)
+# How the engine works (v0.6.2 baseline)
 
 Lacuna is a folder of plain files, a set of local Python scripts that do the bookkeeping, and written instructions that tell an AI how to tutor. The scripts contain no AI and never contact a server, except the updater, which downloads new releases from GitHub.
 
-This file describes the engine as it stands at v0.6.1, so a change can be compared with it. The study method, scoring formula and topic statuses are in [METHOD.md](METHOD.md). The folder tour and file formats are on [Technicals](https://lacunamethod.net/technicals). This page covers how the parts connect, what each one touches, and what an upgrade must not break.
+This file describes the engine as it stands at v0.6.2, so a change can be compared with it. The study method, scoring formula and topic statuses are in [METHOD.md](METHOD.md). The folder tour and file formats are on [Technicals](https://lacunamethod.net/technicals). This page covers how the parts connect, what each one touches, and what an upgrade must not break.
 
 ## How the parts connect
 
@@ -34,7 +34,7 @@ Practice exams enter by another door: at "sync", the AI writes misses and scores
 
 ## What each script reads and writes
 
-Eleven Python scripts, 3,297 lines, no packages to install. Each command prints plain text for the AI to act on.
+Eleven Python scripts, 3,388 lines, no packages to install. Each command prints plain text for the AI to act on.
 
 | Script | Reads | Writes |
 |---|---|---|
@@ -116,6 +116,7 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 | "Fixed" needs two cold right answers on different days, then a later practice exam | Code and tests |
 | Notes are never deleted or overwritten when filed, and moves can be undone | Code and tests |
 | A rebuild never deletes a file in `Weak Spots/` that Lacuna didn't make | Code and tests: pages are recognized by the line under their title and their file name |
+| Setup and rebuilds never write over a student's own `Dashboard.md` or `System/brief.md` | Code and tests: Lacuna's are recognized by their wording; any other is renamed first |
 | Updates never touch the student's files | Code and tests, from every past release |
 | Lacuna stays silent in folders it didn't set up | Code and tests |
 | No script sends notes or answers anywhere | Code: only `update.py` uses the network, to download |
@@ -128,11 +129,11 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 | No help during a practice exam or real exam | Instruction |
 | Credit Jane Street for the tutor | License file shipped with the skill |
 
-## Known limits at v0.6.1
+## Known limits at v0.6.2
 
 1. **Edits inside a generated page are lost.** A rebuild keeps any file in `Weak Spots/` that Lacuna didn't make, but text typed into one of Lacuna's own pages is replaced.
 2. **"Didn't transfer" doesn't check for tutoring.** A topic answered right on one practice exam and missed on the next gets this status even if it was never tutored.
-3. **Saving rebuilds everything.** `log.py` runs the full rebuild after each save. That took about 4 seconds in a test vault with 280 long notes and 180 topics, and is much faster in a small one.
+3. **Saving rebuilds everything.** `log.py` runs the full rebuild after each save. In test vaults that took about 0.2 seconds with 50 notes, 0.5 with 300 and 2 with 1,500.
 4. **The hooks call `python3`.** Windows computers often don't have that name, so the hooks may fail there. Untested.
 5. **Search matches words, not meaning.** It knows abbreviations the notes spell out and the student's own synonym list.
 6. **File types.** PDFs need `pdftotext` or `pypdf`. PowerPoint, images and scanned PDFs aren't read.
@@ -140,7 +141,7 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 
 ## Comparing an upgrade with this baseline
 
-The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its files into a fresh copy of the ZIP version, set the date with `LACUNA_TODAY=2026-12-10`, and run `lacuna.py setup --defaults`. v0.6.1 reports 10 misses, 9 topics, 3 sessions and no problems:
+The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its files into a fresh copy of the ZIP version, set the date with `LACUNA_TODAY=2026-12-10`, and run `lacuna.py setup --defaults`. v0.6.2 reports 10 misses, 9 topics, 3 sessions and no problems:
 
 | Topic | Status | Cold in a row | Score |
 |---|---|---|---|
@@ -156,8 +157,8 @@ The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its 
 
 For each upgrade, answer these before merging:
 
-1. Do the tests still pass (161 at v0.6.1), and does the sample vault give the same table? If not, was the change intended?
-2. Does a vault made with v0.6.1 open and keep its full history?
+1. Do the tests still pass (168 at v0.6.2), and does the sample vault give the same table? If not, was the change intended?
+2. Does a vault made with v0.6.2 open and keep its full history?
 3. Which rules above moved from code to instruction, or the other way?
 4. Does it add an install, an account, a network call or a paid plan?
 5. Does it still work without the plugin, and without Claude?

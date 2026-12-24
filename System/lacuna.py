@@ -345,6 +345,26 @@ def parse_result(line, systems):
     return kind, dict(concept=parts[0], note=" | ".join(parts[1:]), conf=conf)
 
 
+def session_logs(systems):
+    """Every tutoring log. Before v0.6.2 a subject with a slash ("OB/GYN") was saved as "2026-12-24 OB/GYN.md", a file
+    in a folder nobody read. Those are read where they are. A file there that starts with a date is a copy the student
+    keeps, and one with no results isn't a log, so both are left out."""
+    base = ROOT / "Sessions"
+    logs = [p for p in sorted(base.glob("*.md")) if not p.name.startswith("_")]
+    for d in sorted(base.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] *")):
+        for p in sorted(d.rglob("*.md")) if d.is_dir() else []:
+            if p.is_file() and not re.match(r"[._]|\d{4}-\d{2}-\d{2}", p.name):
+                found = (parse_result(line, systems) for line in p.read_text(encoding="utf8", errors="ignore").splitlines())
+                if any(r and r[0] for r in found):
+                    logs.append(p)
+    return logs
+
+
+def log_name(p):
+    """A log's name as Obsidian links it, without the .md: "2026-12-24 im"."""
+    return p.relative_to(ROOT / "Sessions").as_posix()[:-3]
+
+
 def load(cfg):
     errors, results, sessions, gaps = [], [], [], []
     systems = cfg["systems"]
@@ -372,21 +392,19 @@ def load(cfg):
     misses = [r for r in misses if r["system"] in systems]
     known = {r["concept"] for r in misses}
     parsed = []
-    for p in sorted((ROOT / "Sessions").glob("*.md")):
-        if p.name.startswith("_"):
-            continue
-        m = re.match(r"(\d{4}-\d{2}-\d{2})", p.name)
+    for p in session_logs(systems):
+        m = re.match(r"(\d{4}-\d{2}-\d{2})", log_name(p))
         day = parse_date(m.group(1)) if m else None
         if not day:
-            errors.append(f"Sessions/{p.name}: the name must start with YYYY-MM-DD")
+            errors.append(f"Sessions/{log_name(p)}.md: the name must start with YYYY-MM-DD")
             continue
-        parsed.append((p, dt.date.fromisoformat(day), p.read_text(encoding="utf8").splitlines()))
+        parsed.append((p, dt.date.fromisoformat(day), p.read_text(encoding="utf8", errors="replace").splitlines()))
     for p, day, lines in parsed:                      # NEW lines first, so any log can use their codes
         for n, line in enumerate(lines, 1):
             r = parse_result(line, systems)
             if r and r[0] == "NEW":
                 f = r[1]
-                row = dict(id=f"{p.stem}-{n}", date=day.isoformat(), d=day, subject=f["subject"], source=f"Tutoring {day}", q="",
+                row = dict(id=f"{log_name(p)}-{n}", date=day.isoformat(), d=day, subject=f["subject"], source=f"Tutoring {day}", q="",
                            system=f["system"], concept=f["concept"], picked_to_answer=f["picked_to_answer"], rule=f["rule"],
                            error=f["error"], error_by="tutor", weight="0.7", w=0.7, conf=f["conf"])
                 row["from"] = "tutor"
@@ -400,18 +418,18 @@ def load(cfg):
                 continue
             kind, f = r
             if kind is None:
-                errors.append(f"Sessions/{p.name} line {n}: {f}: '{line.strip()[:70]}'")
+                errors.append(f"Sessions/{log_name(p)}.md line {n}: {f}: '{line.strip()[:70]}'")
                 continue
             count[kind] += 1
             if kind == "GAP":
-                gaps.append(dict(d=day, topic=f["topic"], file=p.stem))
+                gaps.append(dict(d=day, topic=f["topic"], file=log_name(p)))
             elif kind != "NEW":
                 if f["concept"] not in known:
-                    errors.append(f"Sessions/{p.name} line {n}: '{f['concept']}' isn't a topic yet (use NEW to add it)")
+                    errors.append(f"Sessions/{log_name(p)}.md line {n}: '{f['concept']}' isn't a topic yet (use NEW to add it)")
                 else:
                     results.append(dict(d=day, kind=kind, concept=f["concept"], conf=f["conf"]))
         if not count:
-            errors.append(f"Sessions/{p.name}: no results found in this log")
+            errors.append(f"Sessions/{log_name(p)}.md: no results found in this log")
         sessions.append((p, day, count))
     exams = []
     if EXAMS.exists():
@@ -562,16 +580,44 @@ def made_by_lacuna(path):
     return normalize("NFC", path.stem) in {normalize("NFC", n) for n in names}
 
 
+def set_aside(path):
+    """Rename a note of the student's that has a name Lacuna needs. Their note is never overwritten."""
+    n, kept = 1, path.with_name(f"{path.stem} (your note).md")
+    while kept.exists():
+        n += 1
+        kept = path.with_name(f"{path.stem} (your note {n}).md")
+    path.rename(kept)
+    rel, now = path.relative_to(ROOT).as_posix(), kept.relative_to(ROOT).as_posix()
+    print(f"NOTE: Lacuna needs the name {rel}, so your note there is now {now}.")
+
+
 def write_page(path, text):
-    """Write a Weak Spots page. A note of the student's that already has that name is renamed first, never overwritten."""
+    """Write a Weak Spots page. A note of the student's that already has that name is renamed first."""
     if path.exists() and not made_by_lacuna(path):
-        n, kept = 1, path.with_name(f"{path.stem} (your note).md")
-        while kept.exists():
-            n += 1
-            kept = path.with_name(f"{path.stem} (your note {n}).md")
-        path.rename(kept)
-        print(f"NOTE: Lacuna needs the name Weak Spots/{path.name}, so your note there is now Weak Spots/{kept.name}.")
+        set_aside(path)
     path.write_text(text, encoding="utf8")
+
+
+# How the Dashboard and the brief have read in every version since v0.1.0, and the Dashboard Lacuna ships before setup.
+# Changing that wording? Keep the old one here too.
+OWN_PAGES = {
+    "Dashboard.md": re.compile(r"^\*Updated .+\. This page rebuilds itself; don't edit it\.\*$"
+                               r"|\A\s*# Lacuna\s+Not set up yet\.[^\n]*\s+Then see \[\[Start Here\]\]\.\s*\Z", re.M),
+    "System/brief.md": re.compile(r"\ALacuna brief, "),
+}
+
+
+def write_own(rel, lines):
+    """Write the Dashboard or the brief. If the file there isn't Lacuna's, it's the student's, so it is renamed first."""
+    path = ROOT / rel
+    if path.is_file():
+        try:
+            mine = OWN_PAGES[rel].search(path.read_text(encoding="utf8"))
+        except ValueError:                               # not text Lacuna wrote
+            mine = None
+        if not mine:
+            set_aside(path)
+    path.write_text("\n".join(lines) + "\n", encoding="utf8")
 
 
 def link(c, cfg, table=True):
@@ -592,22 +638,12 @@ def note_link(rel, heading=""):
 def in_your_notes(cs):
     """{topic code: a line linking the student's own passages on it}. Says so when there's nothing under any name."""
     import find
-    docs = find.documents()
-    index = collections.defaultdict(set)
-    for i, d in enumerate(docs):
-        for t in d[4] | d[5]:
-            index[t].add(i)
     out = {}
     for c in cs:
         q = c["slug"].replace("-", " ")
-        parts = [[find.key(a) for a in part if find.key(a)] for part in find.expand(q)]
-        parts = [p for p in parts if p]
-        rows = None
-        for p in parts:                                  # passages with every word of the topic, under any of its names
-            found = set().union(*(set.intersection(*(index.get(t, set()) for t in k)) for k in p))
-            rows = found if rows is None else rows & found
+        docs, rows = find.holding(find.part_keys(q))   # passages with every word of the topic, under any of its names
         best = []
-        for i in rows or ():
+        for i in rows:
             rel, line, heading, text, terms, head, layer, _ = docs[i]
             exact = any(find.key(n) == find.key(heading) for n in (q, c["name"])) or q in text.lower()
             best.append((not exact, find.LAYER_RANK.get(layer, 1), rel, line, heading))
@@ -697,7 +733,7 @@ def build(cfg):
     pages = write_subject_pages(cfg, cs)
 
     if not cs:
-        (ROOT / "Dashboard.md").write_text("\n".join(empty_dashboard(cfg, attention, gaps, pages)) + "\n", encoding="utf8")
+        write_own("Dashboard.md", empty_dashboard(cfg, attention, gaps, pages))
         write_brief(cfg, nxt, [], [])
         return misses, cs, sessions, errors
 
@@ -766,7 +802,7 @@ def build(cfg):
     L += gaps_section(gaps)
 
     L += ["## Recent sessions", ""]
-    L += [f"- [[Sessions/{p.stem}|{p.stem}]]: " + ", ".join(f"{v} {k.lower()}" for k, v in n.items())
+    L += [f"- [[Sessions/{log_name(p)}|{log_name(p)}]]: " + ", ".join(f"{v} {k.lower()}" for k, v in n.items())
           for p, d, n in sorted(sessions, key=lambda x: x[1], reverse=True)[:5]] or ["None yet. Say \"teach me\" to start one."]
     log = ROOT / "Tutor/Coach Log.md"
     if log.exists():
@@ -774,7 +810,7 @@ def build(cfg):
         if m:
             L += ["", f"> [!tip] Latest weekly review: {m.group(1).strip()}"] + ["> " + x for x in m.group(2).strip().splitlines()]
     L += ["", "---", "[[Start Here]] · [[Tutor/Plan|Plan]] · [[Tutor/Rules|Rules]] · [[Tutor/Playbook|Playbook]] · [[Tutor/Error Types|Error types]]"]
-    (ROOT / "Dashboard.md").write_text("\n".join(L) + "\n", encoding="utf8")
+    write_own("Dashboard.md", L)
 
     where = in_your_notes(cs)
     for k, v in cfg["systems"].items():
@@ -880,7 +916,7 @@ def write_brief(cfg, nxt, live, due):
           "ERROR TYPES: " + ", ".join(ERRORS),
           "ASK HOW SURE THEY WERE after each answer: " + ("yes" if cfg.get("ask_confidence", True) else "no"),
           "", "Log format and tutoring rules: Tutor/Rules.md and Sessions/_template.md (with the plugin, in the plugin folder)."]
-    (ROOT / "System/brief.md").write_text("\n".join(b) + "\n", encoding="utf8")
+    write_own("System/brief.md", b)
 
 
 # ---------------------------------------------------------------- entry points

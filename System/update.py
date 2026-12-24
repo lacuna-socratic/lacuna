@@ -33,7 +33,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 URL = "https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip"
 ROOT = Path(__file__).resolve().parent.parent
 

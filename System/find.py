@@ -26,7 +26,7 @@ in it, is on a list: "Psych Outlines" is "own".
 The tutor answers from what this prints and cites the file:line. When no name matches, it says
 "not in your notes" instead of answering from memory, and logs the topic as a GAP.
 """
-import json, math, re, sys
+import collections, functools, json, math, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -77,6 +77,7 @@ def words(text):
     return [w for w in normalize(text) if w not in STOP and len(w) > 1]
 
 
+@functools.lru_cache(maxsize=None)
 def stem(w):
     for suf in ("ations", "ation", "ing", "ies", "es", "s"):
         if len(w) > len(suf) + 3 and w.endswith(suf):
@@ -100,11 +101,14 @@ def notes(subject=None):
     base = ROOT / "Sources"
     if not base.exists():
         return
+    texts = _cache.setdefault("texts", {})
     for p in sorted(base.rglob("*.md")):
         rel = p.relative_to(ROOT).as_posix()
         if subject and subject.lower() not in rel.lower():
             continue
-        yield rel, p.read_text(encoding="utf8", errors="ignore")
+        if rel not in texts:                         # each note is read once per run
+            texts[rel] = p.read_text(encoding="utf8", errors="ignore")
+        yield rel, texts[rel]
 
 
 def layers():
@@ -163,10 +167,28 @@ def passages(subject=None):
 
 # ---------------------------------------------------------------- other names
 
+LONG_SHORT = re.compile(r"([A-Za-z][\w'-]*(?: [\w'-]+){0,8})\s+\(([A-Z][A-Za-z0-9]{1,7})\)")
+IN_BRACKETS = re.compile(r"\s\([A-Z][A-Za-z0-9]{1,7}\)")
+
+
+def before_brackets(text):
+    """Every LONG_SHORT match, in order. Looks only at the line leading up to each "(DKA)", because trying
+    the pattern at every word of a long note is slow."""
+    end = 0
+    for b in IN_BRACKETS.finditer(text):
+        last = b.start()
+        while last > end and text[last].isspace():
+            last -= 1
+        m = LONG_SHORT.search(text, max(end, text.rfind("\n", 0, last + 1) + 1), b.end())
+        if m:
+            end = m.end()
+            yield m
+
+
 def spelled_out(text):
     """(abbreviation, full term) pairs a note defines itself: "diabetic ketoacidosis (DKA)" or "DKA (diabetic ketoacidosis)"."""
     text = re.sub(r"[*_`]", "", text)
-    for m in re.finditer(r"([A-Za-z][\w'-]*(?: [\w'-]+){0,8})\s+\(([A-Z][A-Za-z0-9]{1,7})\)", text):
+    for m in before_brackets(text):
         long = full_term(m.group(2), m.group(1).split())
         if long:
             yield m.group(2), long
@@ -246,20 +268,29 @@ def ambiguous(groups):
     return {k for k, gs in seen.items() if len(gs) > 1 or " ".join(k) in EVERYDAY}
 
 
-def expand(name, groups=None):
-    """Split one typed name into parts, giving each known name every other name of its topic.
-    "MI management" gives [["MI", "myocardial infarction", "heart attack"], ["management"]]."""
-    groups = name_groups() if groups is None else groups
-    skip = ambiguous(groups)
-    typed = []   # (stem, word as typed) for each word the search uses
-    for w in re.findall(r"[A-Za-z0-9][\w'\u2019+\-]*", name):
-        typed += [(stem(part), w) for part in words(w)]
+def by_first_word(groups):
+    """(the names a search never adds, {first stem of a name: [(its stems, the name, its group)]})."""
     index = {}
     for g in groups:
         for n in g:
             k = key(n)
             if k:
                 index.setdefault(k[0], []).append((k, n, g))
+    return ambiguous(groups), index
+
+
+def expand(name, groups=None):
+    """Split one typed name into parts, giving each known name every other name of its topic.
+    "MI management" gives [["MI", "myocardial infarction", "heart attack"], ["management"]]."""
+    if groups is None:
+        if "names" not in _cache:                    # the same for every search, so it's worked out once
+            _cache["names"] = by_first_word(name_groups())
+        skip, index = _cache["names"]
+    else:
+        skip, index = by_first_word(groups)
+    typed = []   # (stem, word as typed) for each word the search uses
+    for w in re.findall(r"[A-Za-z0-9][\w'\u2019+\-]*", name):
+        typed += [(stem(part), w) for part in words(w)]
     parts, i = [], 0
     while i < len(typed):
         best, alts = 0, []
@@ -304,12 +335,36 @@ def also_searched(query):
 def documents(subject=None):
     k = ("docs", (subject or "").lower())
     if k not in _cache:
-        table, layer = layers(), {}
-        _cache[k] = [(rel, line, heading, text, {stem(w) for w in words(text)},
-                      {stem(w) for w in words(heading + " " + Path(rel).stem)},
-                      layer.setdefault(rel, layer_of(rel, table)), page)
-                     for rel, line, heading, text, page in passages(subject)]
+        table, layer, out = layers(), {}, []
+        for rel, line, heading, text, page in passages(subject):
+            if rel not in layer:
+                layer[rel] = layer_of(rel, table)
+            out.append((rel, line, heading, text, {stem(w) for w in words(text)},
+                        {stem(w) for w in words(heading + " " + Path(rel).stem)}, layer[rel], page))
+        _cache[k] = out
     return _cache[k]
+
+
+def part_keys(name):
+    """One typed name as the stems to look for: a list of parts, each a list of the names that part goes by."""
+    return [p for p in ([key(a) for a in part if key(a)] for part in expand(name)) if p]
+
+
+def holding(parts, need=1.0):
+    """(passages, the numbers of those holding at least this share of the parts, under any of their names)."""
+    if not parts:
+        return [], []
+    docs = documents()
+    if "index" not in _cache:                            # {stem: the passages it's in}, worked out once
+        index = _cache["index"] = collections.defaultdict(set)
+        for i, d in enumerate(docs):
+            for t in d[4] | d[5]:
+                index[t].add(i)
+    index = _cache["index"]
+    n = collections.Counter()
+    for p in parts:
+        n.update(set().union(*(set.intersection(*(index.get(t, set()) for t in k)) for k in p)))
+    return docs, [i for i, c in n.items() if c / len(parts) >= need]
 
 
 def search(query, subject=None, n=3):
@@ -372,8 +427,7 @@ def search_any(query, subject=None, n=3):
 
 def covered(query):
     """True when your notes have a passage with most of the words of any name in the query: used to clear Notes gaps."""
-    best = search_any(query, n=1)
-    return bool(best) and best[0]["coverage"] >= 0.75
+    return any(holding(part_keys(q), 0.75)[1] for q in names(query))
 
 
 def main(argv):
