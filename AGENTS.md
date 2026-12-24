@@ -34,7 +34,7 @@ When the student attaches a file in the chat (notes, a practice exam export, a h
 - **Nothing found:** only when every name misses, say "that's not in your notes", and only then teach from standard knowledge, marked as such. Log the gap with the line `find.py` prints, which carries every name: `GAP | DKA | diabetic ketoacidosis`.
 - **"What should I study?"** Read `System/brief.md`.
 - Before tutoring, a sync or a review, run `python3 System/lacuna.py`. If it prints PROBLEM, fix that first.
-- Save every graded answer the moment it's graded: `python3 System/log.py <subject> "RESULT | code | note"`. Line formats are in `Sessions/_template.md`.
+- Save every graded answer the moment it's graded: `python3 System/log.py <subject> "RESULT | code | note"`. It updates the Dashboard too. Line formats are in `Sessions/_template.md`.
 
 ## Which skill to use
 | They say | Use |
@@ -62,7 +62,7 @@ Never mid-quiz. An update never touches the student's notes, misses, scores or s
 ## Where things live
 | Folder | What it is | Who writes it |
 |---|---|---|
-| `Dashboard.md`, `Weak Spots/` (including each subject's `<Subject> misses` page: links to all their notes on it, and every miss by block), `System/brief.md` | Generated, rebuilt every run; edits are lost | Only `System/lacuna.py` |
+| `Dashboard.md`, `Weak Spots/` (including each subject's `<Subject> misses` page: links to all their notes on it, and every miss by block), `System/brief.md` | Generated, rebuilt every run and after every saved answer; edits to these pages are lost. A note the student adds to `Weak Spots/` is kept, but search doesn't read it: suggest `Sources/` | Only `System/lacuna.py` |
 | `Sources/<Subject>/` | Their notes, as Markdown. This is what you tutor from. A subject is a topic of their exam (for Step, a body system or a clerkship). Books and flashcards sit in `Books/` and `Decks/` inside it; a subject with more than 10 notes also gets `Outlines/`, `Practice Forms/` and `Incorrects/` | The student, `System/ingest.py`, `System/organize.py`, and the outline and converter skills (new notes only). Don't rewrite their notes |
 | `Library/` | Their originals (PDF, Word). Not in git | The student; `System/ingest.py` moves originals here. Leave it alone |
 | `Inbox/` | Where new files land. `System/ingest.py` turns each into a note once and lists it in `System/review-queue.md` | The student |

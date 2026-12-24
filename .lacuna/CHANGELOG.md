@@ -2,6 +2,17 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## [0.6.1] - 2026-12-24
+
+**Some topics may move from Fixed back to Holding, Retesting or Open.** Statuses are worked out again from your saved answers, now with the stricter rule below. No answer, miss or note is changed or lost. Those topics were marked Fixed too early, so they come back into your study list.
+
+### Fixed
+- **"Fixed" is earned again.** Several right answers on one practice exam used to count as several cold answers, so a single exam could mark a topic Fixed. Now a topic gets one credit per day, in tutoring or on an exam. Fixed takes right answers on two different days, then a right answer on a practice exam on a later day. Right and wrong on the same exam counts as a miss.
+- **"Didn't transfer" can clear on practice exams.** Only tutoring could clear it before. Now two cold right answers on different days clear it, whether they come from tutoring, practice exams or one of each.
+- **Rebuilding never deletes a note you put in `Weak Spots/`.** Before, every Markdown file there was removed. Now only pages Lacuna made are replaced, including pages from older versions. If your note has a name Lacuna needs, it is renamed, not overwritten. Text typed into one of Lacuna's own pages is still replaced, so keep your notes in `Sources/`.
+- **The Dashboard updates after every saved answer**, not only at the start or end of a session.
+- The Gemini instructions match Google's current app: click Task first, then add the folder. It works on Mac and on Windows 11 (24H2 or later), and Google's help pages list no paid plan as a requirement. We haven't tested whether Gemini can run Lacuna's scripts.
+
 ## [0.6.0] - 2026-12-21
 
 ### Fixed

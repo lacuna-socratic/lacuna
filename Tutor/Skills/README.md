@@ -13,6 +13,6 @@ The Lacuna method as plain prompts, for ChatGPT, Gemini or any AI that can't loa
 | `convert-practice-exam.md` | Turn a practice exam's incorrects into a review note | The incorrects export |
 | `weekly-review.md` | Judge what's working | `Dashboard.md` |
 
-After a tutoring session in another AI, copy the result lines it gave you into a file in `Sessions/` (or run `python3 System/log.py` with them), then run `python3 System/lacuna.py`.
+After a tutoring session in another AI, copy the result lines it gave you into a file in `Sessions/` and run `python3 System/lacuna.py`. Or run `python3 System/log.py` with them, which saves them and updates the Dashboard in one step.
 
 The Claude skills in `.claude/skills/` are the fuller versions of these prompts.

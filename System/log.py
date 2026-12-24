@@ -5,6 +5,7 @@
 
 Adds the lines to today's log, Sessions/YYYY-MM-DD <subject>.md. Every line is checked first;
 if any line is wrong, nothing is saved and it says why. Line formats are in Sessions/_template.md.
+Then it rebuilds the Dashboard, Weak Spots and brief, so they always include the last answer.
 """
 import datetime as dt, sys
 from pathlib import Path
@@ -58,6 +59,10 @@ def main(argv):
     print(f"SAVED {len(out)} line(s) to Sessions/{path.name}")
     for new, old in twins:
         print(f"NOTE: {new} looks like the topic already logged as {old}. If it's the same, use {old} from now on.")
+    try:
+        lacuna.build(cfg)
+    except Exception as e:                               # the answer is already saved: never report it as lost
+        print(f"NOTE: the answer is saved, but the Dashboard couldn't be rebuilt ({e}). Run: {lacuna.command()}")
     return 0
 
 
