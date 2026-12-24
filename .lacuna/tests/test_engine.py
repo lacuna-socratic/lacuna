@@ -396,6 +396,14 @@ class StatusTest(unittest.TestCase):
     def test_right_and_wrong_on_one_exam_is_a_miss(self):
         self.assertEqual(self.status((1, "MISS"), (1, "FORM-OK")), ("Open", 0))
 
+    def test_right_on_the_day_it_was_missed_is_not_cold(self):
+        for miss in ("MISS", "WRONG", "HINT", "GUESSED"):
+            for right in ("CORRECT", "FORM-OK"):
+                self.assertEqual(self.status((1, "MISS"), (5, miss), (5, right), (5, right)), ("Open", 0), (miss, right))
+        self.assertEqual(self.status((1, "MISS"), (1, "CORRECT"), (2, "CORRECT"), (3, "FORM-OK")), ("Holding", 2))
+        self.assertEqual(self.status((1, "MISS"), (5, "CORRECT"), (5, "WRONG"), (5, "CORRECT")), ("Open", 0))
+        self.assertEqual(self.status((1, "MISS"), (5, "WRONG"), (6, "CORRECT")), ("Retesting", 1))
+
     def test_a_miss_reopens_a_fixed_topic(self):
         self.assertEqual(self.status((1, "MISS"), (5, "CORRECT"), (8, "CORRECT"), (12, "FORM-OK"), (20, "WRONG")), ("Open", 0))
 
@@ -473,6 +481,39 @@ class FindTest(unittest.TestCase):
         r = self.v.run("find.py", "cyproheptadine serotonin syndrome")
         self.assertEqual(r.returncode, 1)
         self.assertIn("NOT IN YOUR NOTES", r.stdout)
+
+
+class UnreadableNoteTest(unittest.TestCase):
+    """One bad item in Sources/ mustn't stop search, saving, filing or the Dashboard."""
+
+    def test_everything_still_runs(self):
+        v = Vault(demo=True)
+        self.addCleanup(v.close)
+        v.run("lacuna.py", "setup", "--defaults")
+        here = v.dir / "Sources/Internal Medicine"
+        (here / "Folder.md").mkdir()
+        (here / "Folder.md/Inside.md").write_text("# Inside\n\nquokka sign\n", encoding="utf8")
+        bad = []
+        try:
+            (here / "gone.md").symlink_to(v.dir / "nowhere.md")
+            bad.append("gone.md")
+        except OSError:
+            pass                                             # Windows may not allow links
+        (here / "locked.md").write_text("x", encoding="utf8")
+        (here / "locked.md").chmod(0)
+        if not os.access(here / "locked.md", os.R_OK):       # an administrator can read it anyway
+            bad.append("locked.md")
+        for args in (("lacuna.py",), ("log.py", "im", "CORRECT | hcm-preload | cold"), ("find.py", "syncope"), ("find.py", "quokka sign"),
+                     ("organize.py",), ("tidy.py", "check"), ("lacuna.py", "hello")):
+            r = v.run(*args)
+            self.assertNotIn("Traceback", r.stderr, args)
+            self.assertNotIn("couldn't be rebuilt", r.stdout, args)
+            if args[0] == "find.py":
+                self.assertEqual(r.returncode, 0, args)
+        for name in bad:
+            self.assertIn(f"{name} can't be read", v.read("Dashboard.md"))
+        self.assertNotIn("Folder.md can't", v.read("Dashboard.md"))
+        (here / "locked.md").chmod(0o644)
 
 
 class LogTest(unittest.TestCase):

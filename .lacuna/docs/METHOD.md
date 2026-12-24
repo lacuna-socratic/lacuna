@@ -46,6 +46,7 @@ Each missed topic (a short code like `siadh-workup`) has a status:
 | **Didn't transfer** | You got it right, then missed it on a practice exam. Two cold right answers on different days clear it |
 
 - *Cold* means the tutor asked it without teaching it first in that session, or you got it right on a practice exam with nothing looked up.
+- A right answer later on the same day as a miss, a wrong answer, a hint or a guess isn't cold, so it earns no credit. The retest comes back the next day.
 - Only one cold right answer counts per day, in tutoring or on an exam, however many questions you got: spacing, not cramming.
 - Right and wrong on the same practice exam counts as a miss. Only a later exam can show the topic is fixed.
 - A wrong answer, a hint, or a guess resets the count.

@@ -34,7 +34,7 @@ Practice exams enter by another door: at "sync", the AI writes misses and scores
 
 ## What each script reads and writes
 
-Eleven Python scripts, 3,388 lines, no packages to install. Each command prints plain text for the AI to act on.
+Eleven Python scripts, 3,456 lines, no packages to install. Each command prints plain text for the AI to act on.
 
 | Script | Reads | Writes |
 |---|---|---|
@@ -112,6 +112,7 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 | Rule | What holds it in place |
 |---|---|
 | A guess or hint earns no credit | Code and tests |
+| A right answer on the day of a miss, wrong answer, hint or guess earns no credit | Code and tests |
 | One credit per topic per day, from tutoring or a practice exam | Code and tests |
 | "Fixed" needs two cold right answers on different days, then a later practice exam | Code and tests |
 | Notes are never deleted or overwritten when filed, and moves can be undone | Code and tests |
@@ -157,7 +158,7 @@ The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its 
 
 For each upgrade, answer these before merging:
 
-1. Do the tests still pass (168 at v0.6.2), and does the sample vault give the same table? If not, was the change intended?
+1. Do the tests still pass (173 at v0.6.2), and does the sample vault give the same table? If not, was the change intended?
 2. Does a vault made with v0.6.2 open and keep its full history?
 3. Which rules above moved from code to instruction, or the other way?
 4. Does it add an install, an account, a network call or a paid plan?
