@@ -1,8 +1,8 @@
-# How the engine works (v0.6.0 baseline)
+# How the engine works (v0.6.1 baseline)
 
 Lacuna is a folder of plain files, a set of local Python scripts that do the bookkeeping, and written instructions that tell an AI how to tutor. The scripts contain no AI and never contact a server, except the updater, which downloads new releases from GitHub.
 
-This file describes the engine as it stood at v0.6.0, so a change can be compared with it. The study method, scoring formula and topic statuses are in [METHOD.md](METHOD.md). The folder tour and file formats are on [Technicals](https://lacunamethod.net/technicals). This page covers how the parts connect, what each one touches, and what an upgrade must not break.
+This file describes the engine as it stands at v0.6.1, so a change can be compared with it. The study method, scoring formula and topic statuses are in [METHOD.md](METHOD.md). The folder tour and file formats are on [Technicals](https://lacunamethod.net/technicals). This page covers how the parts connect, what each one touches, and what an upgrade must not break.
 
 ## How the parts connect
 
@@ -11,7 +11,7 @@ flowchart TD
     AI["The AI, following AGENTS.md and the skills<br>Asks, grades and explains"]
     ING["ingest.py, organize.py<br>File new material by subject"]
     FIND["find.py<br>Search notes, cite file and line"]
-    LOG["log.py<br>Check and save graded answers"]
+    LOG["log.py<br>Check and save graded answers, then rebuild"]
     BUILD["lacuna.py<br>Score every topic, rebuild the views"]
     NOTES["Notes<br>Sources/, Library/"]
     REC["Record<br>Sessions/, misses.csv, exams.csv"]
@@ -22,18 +22,19 @@ flowchart TD
     AI --> LOG --> REC
     AI --> BUILD
     REC --> BUILD
+    LOG --> BUILD
     NOTES --> BUILD
     BUILD --> VIEWS
     VIEWS -->|"brief.md picks the next question"| AI
 ```
 
-The AI is the only part that uses judgment. The loop closes through `System/brief.md`: the AI reads it to choose the next question, saves the graded answer, and the next rebuild changes the brief. `lacuna.py` also reads `Sources/`, to link each weak topic to a note and to clear gaps a new note covers.
+The AI is the only part that uses judgment. The loop closes through `System/brief.md`: the AI reads it to choose the next question, saves the graded answer, and that save rebuilds the brief. `lacuna.py` also reads `Sources/`, to link each weak topic to a note and to clear gaps a new note covers.
 
 Practice exams enter by another door: at "sync", the AI writes misses and scores straight into `misses.csv` and `exams.csv`. No script does that step.
 
 ## What each script reads and writes
 
-Eleven Python scripts, 3,257 lines, no packages to install. Each command prints plain text for the AI to act on.
+Eleven Python scripts, 3,297 lines, no packages to install. Each command prints plain text for the AI to act on.
 
 | Script | Reads | Writes |
 |---|---|---|
@@ -41,7 +42,7 @@ Eleven Python scripts, 3,257 lines, no packages to install. Each command prints 
 | `lacuna.py setup` | The setup answers | `config.json`, empty `misses.csv` and `exams.csv`; starter files with the plugin; then a rebuild |
 | `lacuna.py check`, `hello` | Settings; `check` also reads the record | Nothing |
 | `find.py` | Notes in `Sources/`, `synonyms.txt`, the search order in settings | Nothing |
-| `log.py` | Settings, existing topic codes | Adds lines to today's file in `Sessions/`, all or none |
+| `log.py` | Settings, existing topic codes | Adds lines to today's file in `Sessions/`, all or none; then a rebuild |
 | `ingest.py` | `Inbox/` | A note in `Sources/`, the original in `Library/`, the move log, the review queue |
 | `organize.py` | Notes, Inbox, loose study files | Moves files; keeps a plan and a move log; `undo` reverses the last batch; then a rebuild |
 | `clean.py` | One converted PDF note | That note, only with `--yes` |
@@ -59,7 +60,7 @@ An upgrade can throw away and rebuild the views. It must never lose or reinterpr
 | Kind | Files | If deleted |
 |---|---|---|
 | Record | `Sources/`, `Library/`, `Sessions/`, `misses.csv`, `exams.csv`, `config.json`, `synonyms.txt`, `Tutor/` | Gone, unless the student has a backup |
-| Rebuilt views | `Dashboard.md`, `Weak Spots/`, `brief.md` | Back on the next run of `lacuna.py` |
+| Rebuilt views | `Dashboard.md`, Lacuna's pages in `Weak Spots/`, `brief.md` | Back on the next run of `lacuna.py` or `log.py` |
 | Housekeeping | `review-queue.md`, `organize-log.csv`, `organize-plan.csv`, `tidy-report.md`, `tidy-keep.txt` | Notes survive; undo, pending plans or "already reviewed" marks are lost |
 
 Topic status and score are never stored. They are worked out from the misses and session lines on every rebuild, so a formula change re-scores a student's whole history.
@@ -111,9 +112,10 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 | Rule | What holds it in place |
 |---|---|
 | A guess or hint earns no credit | Code and tests |
-| One tutoring credit per topic per day | Code |
-| "Fixed" needs two cold right answers on different days, then a later practice exam | Code, with a gap listed under Known limits |
+| One credit per topic per day, from tutoring or a practice exam | Code and tests |
+| "Fixed" needs two cold right answers on different days, then a later practice exam | Code and tests |
 | Notes are never deleted or overwritten when filed, and moves can be undone | Code and tests |
+| A rebuild never deletes a file in `Weak Spots/` that Lacuna didn't make | Code and tests: pages are recognized by the line under their title and their file name |
 | Updates never touch the student's files | Code and tests, from every past release |
 | Lacuna stays silent in folders it didn't set up | Code and tests |
 | No script sends notes or answers anywhere | Code: only `update.py` uses the network, to download |
@@ -126,22 +128,19 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 | No help during a practice exam or real exam | Instruction |
 | Credit Jane Street for the tutor | License file shipped with the skill |
 
-## Known limits at v0.6.0
+## Known limits at v0.6.1
 
-The first two are places where the code and METHOD.md disagree. Both were confirmed by running the scoring code.
-
-1. **"Fixed" can come too early.** Right answers on a practice exam also count as cold answers, with no one-per-day limit. If three right answers on one topic are logged from a single exam, it becomes Fixed with no tutoring retest at all.
-2. **"Didn't transfer" can stick.** Only a right answer in tutoring clears it. A topic answered right on three later practice exams still shows "Didn't transfer".
-3. **The Dashboard isn't live.** Saving an answer doesn't rebuild it. It changes the next time `lacuna.py` runs, usually at the start or end of a session.
-4. **Rebuilding empties `Weak Spots/`.** Every Markdown file there is removed first, including one a student added.
-5. **The hooks call `python3`.** Windows computers often don't have that name, so the hooks may fail there. Untested.
-6. **Search matches words, not meaning.** It knows abbreviations the notes spell out and the student's own synonym list.
-7. **File types.** PDFs need `pdftotext` or `pypdf`. PowerPoint, images and scanned PDFs aren't read.
-8. **Medicine is still in the engine.** The Step 2 systems, subject nicknames and the tutor's board-exam style are built in. Other exams work through setup, but the tutor's examples are clinical.
+1. **Edits inside a generated page are lost.** A rebuild keeps any file in `Weak Spots/` that Lacuna didn't make, but text typed into one of Lacuna's own pages is replaced.
+2. **"Didn't transfer" doesn't check for tutoring.** A topic answered right on one practice exam and missed on the next gets this status even if it was never tutored.
+3. **Saving rebuilds everything.** `log.py` runs the full rebuild after each save. That took about 4 seconds in a test vault with 280 long notes and 180 topics, and is much faster in a small one.
+4. **The hooks call `python3`.** Windows computers often don't have that name, so the hooks may fail there. Untested.
+5. **Search matches words, not meaning.** It knows abbreviations the notes spell out and the student's own synonym list.
+6. **File types.** PDFs need `pdftotext` or `pypdf`. PowerPoint, images and scanned PDFs aren't read.
+7. **Medicine is still in the engine.** The Step 2 systems, subject nicknames and the tutor's board-exam style are built in. Other exams work through setup, but the tutor's examples are clinical.
 
 ## Comparing an upgrade with this baseline
 
-The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its files into a fresh copy of the ZIP version, set the date with `LACUNA_TODAY=2026-12-10`, and run `lacuna.py setup --defaults`. v0.6.0 reports 10 misses, 9 topics, 3 sessions and no problems:
+The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its files into a fresh copy of the ZIP version, set the date with `LACUNA_TODAY=2026-12-10`, and run `lacuna.py setup --defaults`. v0.6.1 reports 10 misses, 9 topics, 3 sessions and no problems:
 
 | Topic | Status | Cold in a row | Score |
 |---|---|---|---|
@@ -157,8 +156,8 @@ The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its 
 
 For each upgrade, answer these before merging:
 
-1. Do the tests still pass (148 at v0.6.0), and does the sample vault give the same table? If not, was the change intended?
-2. Does a vault made with v0.6.0 open and keep its full history?
+1. Do the tests still pass (161 at v0.6.1), and does the sample vault give the same table? If not, was the change intended?
+2. Does a vault made with v0.6.1 open and keep its full history?
 3. Which rules above moved from code to instruction, or the other way?
 4. Does it add an install, an account, a network call or a paid plan?
 5. Does it still work without the plugin, and without Claude?
