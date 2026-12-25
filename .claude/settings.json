@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/System/lacuna.py\" hello",
+            "command": "echo --% >/dev/null;: ' | Out-Null <#'; python3 \"${CLAUDE_PROJECT_DIR}/System/lacuna.py\" hello || py \"${CLAUDE_PROJECT_DIR}/System/lacuna.py\" hello || python \"${CLAUDE_PROJECT_DIR}/System/lacuna.py\" hello; exit #>; foreach ($p in 'py','python3','python') { if (Get-Command $p -ErrorAction SilentlyContinue) { & $p \"$env:CLAUDE_PROJECT_DIR/System/lacuna.py\" hello; if ($?) { break } } }",
             "timeout": 15
           }
         ]

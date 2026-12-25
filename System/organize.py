@@ -20,12 +20,12 @@ What it promises:
 - A note stays put, and is listed, when moving it would break a link written with its folder path.
 - Every move is written to System/organize-log.csv before it happens, so undo works even if it was interrupted.
 """
-import csv, datetime as dt, json, os, re, shutil, subprocess, sys
+import csv, datetime as dt, hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import vault  # noqa: E402
+import formats, vault  # noqa: E402
 from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
 
 KINDS = ("Outlines", "Practice Forms", "Incorrects", "Books", "Decks")
@@ -78,14 +78,14 @@ NOT_NOTES = {"start here.md", "dashboard.md", "readme.md", "agents.md", "claude.
              "changelog.md", "contributing.md"}
 # A folder with one of these is a project or another vault, not a pile of notes.
 PROJECT = (".git", ".obsidian", "package.json", "pyproject.toml", "requirements.txt", "System/config.json", "System/lacuna.py")
-STUDY_FILES = {".md", ".txt", ".csv", ".tsv", ".html", ".htm", ".docx", ".pdf"}
+STUDY_FILES = {".md", ".pdf", *formats.CONVERT}
 
 
 # ---------------------------------------------------------------- subjects and kinds
 
 def config():
     try:
-        cfg = json.loads((ROOT / "System/config.json").read_text(encoding="utf8"))
+        cfg = json.loads((ROOT / "System/config.json").read_text(encoding="utf-8-sig"))
         return cfg if isinstance(cfg, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -93,14 +93,23 @@ def config():
 
 def safe_name(name):
     """A subject or topic as a folder or page name that every computer and Obsidian accept."""
-    return re.sub(r'[\\/:*?"<>|#^\[\]]+', "-", str(name)).strip(" -.") or "Unnamed"
+    return shorten(re.sub(r'[\\/:*?"<>|#^\[\]]+', "-", str(name)).strip(" -.")) or "Unnamed"
+
+
+def shorten(name, limit=180):
+    """A file name can hold about 255 bytes. A longer one is cut, with a few letters worked out from the whole name so
+    that two long names stay apart."""
+    raw = name.encode("utf8")
+    if len(raw) <= limit:
+        return name
+    return raw[:limit - 8].decode("utf8", "ignore").rstrip(" -.") + "-" + hashlib.sha256(raw).hexdigest()[:6]
 
 
 def subjects(cfg=None):
     """The folders notes can go in: the student's subjects, or their exam's topics. "General" isn't one: it only
     ever meant "unsure", and vaults from before v0.6.0 have it listed."""
     cfg = config() if cfg is None else cfg
-    out = [s for s in cfg.get("subjects", []) if isinstance(s, str) and s.strip() and s.strip().lower() != "general"]
+    out = [s for s in cfg.get("subjects") or [] if isinstance(s, str) and s.strip() and s.strip().lower() != "general"]
     if not out:
         systems = cfg.get("systems") or {}
         out = [v[0] for v in systems.values() if v and str(v[0]).strip()]
@@ -134,7 +143,9 @@ def find_subject(text, subs):
 def same_subject(name, subs):
     """The subject this name stands for ("psych" is Psychiatry), or None."""
     p, exact = plain(str(name)), safe_name(str(name).strip()).lower()
-    return next((s for s in subs if safe_name(s).lower() == exact), None) or next((s for s in subs if plain(s) == p), None) or next((s for s in subs if p in ALIASES.get(s, [])), None)
+    typed = re.sub(r'[\\/:*?"<>|#^\[\]]+', "-", str(name).strip()).lower()       # "C#" beside "C" is the folder "C- (2)"
+    beside = next((s for s in subs if typed != exact and re.sub(r" \(\d+\)$", "", s).lower() == typed != s.lower()), None)
+    return beside or next((s for s in subs if safe_name(s).lower() == exact), None) or next((s for s in subs if plain(s) == p), None) or next((s for s in subs if p in ALIASES.get(s, [])), None)
 
 
 def find_kind(text):
@@ -554,7 +565,9 @@ def rebuild():
     find._cache.clear()                                  # notes have moved since they were read
     cfg = lacuna.load_cfg()
     if cfg is not None:
-        for e in lacuna.build(cfg)[-1]:
+        with vault.one_at_a_time():
+            errors = lacuna.build(cfg)[-1]
+        for e in errors:
             print("PROBLEM:", e)
         print("Rebuilt the Dashboard and every link.")
 

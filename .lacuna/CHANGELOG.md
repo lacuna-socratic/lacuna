@@ -2,6 +2,41 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## [0.7.0] - 2026-12-25
+
+**Some topics may move a little.** Follow-up questions no longer lower a topic, so new sessions score differently from old ones. Answers you already saved keep the score they had. No answer, miss or note is changed or lost.
+
+### Added
+- **Every graded answer is kept.** A right answer or a guess on a topic you'd never missed used to be refused, and follow-up questions often left no record. Now each one gets a line. The Dashboard has a new list, **Right so far**.
+- **One name for each topic.** When your tutor adds a topic, Lacuna shows it the closest ones you already have, and it decides whether they're the same. If they are, their history counts as one. Your logs aren't rewritten, and a join can be undone.
+- **A fuller record of each answer:** the question in short, your whole reply, why it was graded that way, the note it came from, and which AI graded it.
+- **Wrong grades can be corrected.** Tell your tutor. The first line stays, with the correction under it.
+- **PowerPoint, Excel and more.** Drop in slides (with their speaker notes), spreadsheets, OpenDocument, RTF and EPUB files, and lecture transcripts, with nothing to install. For a file Lacuna can't read, such as a photo or an older `.doc`, it says what to do instead.
+- **A notice when a new version is out.** About once a week Lacuna asks GitHub for the latest version's number. It sends nothing about you, and stays silent when you're offline. Say "stop checking for updates" to turn it off.
+
+### Changed
+- **Follow-up questions don't affect your score.** Only your first answer to a question does.
+- **Practice exams are checked before they're saved.** Dates, topics, reasons and repeats are checked by a script. If anything is wrong, nothing is saved and your AI is told what to fix.
+- Studying past midnight counts as the same day, until 4 in the morning.
+- A weak topic links to the note your tutor used, so it's less often "not found" when your notes cover it.
+- Your AI saves with one new command, `System/record.py`. `System/log.py` still works for result lines pasted as text.
+
+### Fixed
+- **`misses.csv` saved by Excel no longer stops saving.** An older text format, Excel's hidden mark and semicolons between columns are all read, and the Dashboard says how to fix the file.
+- Two chats saving at the same moment take turns, so the Dashboard always has both answers.
+- Symbols like ≤ no longer stop search on Windows.
+- On Windows, the start-up message and the save reminder now run when Python isn't called `python3`, with or without Git installed.
+- A date in the future is reported and counts as today, so a mistyped year can't hide a retest.
+- Text and CSV files saved in an older Windows or Excel format keep their symbols when they're imported.
+- Word files with tracked changes show the final text. Words the author had deleted used to come back.
+- Dates that Excel rewrote in `misses.csv`, like 11/20/2026, are read when it's clear which number is the month. When it isn't, Lacuna asks.
+- When `System/config.json` is damaged, every command says so in plain words.
+- With "C" and "C#" as two subjects, misses for C# no longer show on C's page.
+- "Update Lacuna" no longer says you changed a file you never touched.
+- A very long subject name no longer stops a save.
+- A practice exam score shows on the Dashboard even before you've logged a miss.
+- If the disk fills up partway through a save, the file goes back to how it was and you're told the answer wasn't saved.
+
 ## [0.6.2] - 2026-12-24
 
 **Some topics may move back to Open, Retesting or Holding.** Statuses are worked out again from your saved answers with the stricter rule below. No answer, miss or note is changed or lost.

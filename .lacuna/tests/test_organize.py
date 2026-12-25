@@ -281,7 +281,7 @@ class Moves(LawVault):
     def test_git_vault(self):
         (self.v.dir / ".gitignore").unlink() if (self.v.dir / ".gitignore").exists() else None
         self.put("Sources/General/Torts outline.md", "# T\n")
-        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=self.v.dir, capture_output=True, text=True)
+        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=self.v.dir, capture_output=True, text=True, encoding="utf8")
         git("init", "-q"); git("add", "-A"); git("commit", "-qm", "x")
         self.organize("apply", "--yes")
         self.assertIn("R  ", git("status", "--porcelain").stdout)
@@ -322,7 +322,7 @@ class Links(LawVault):
         self.v.run("lacuna.py")
         page = self.v.read("Weak Spots/Torts.md")
         self.assertIn("In your notes: [[Sources/Torts/Outlines/Negligence#Duty of care|Negligence: Duty of care]]", page)
-        self.assertIn("**Not found in your notes** under this name.", page)
+        self.assertIn("No note found under this name.", page)
         self.assertIn("(Sources/Torts/Outlines/Odd%20%231%20%5Bdraft%5D.md)", page)
         subject = self.v.read("Weak Spots/Torts misses.md")
         for name in ("Negligence", "Big Book", "Odd%20"):

@@ -11,7 +11,18 @@ Run `python3 System/tidy.py check`, then settle each item. Don't read whole note
 Keep the one that's filed best (in its subject's folder, with the plainer name). Move the others to `Archive/`, making the folder if needed.
 
 ## Maybe one topic under two codes
-Ask the student whether they're the same topic. If so, change the newer code to the older one in the `concept` column of `System/misses.csv` (with Python's `csv` module), and in `NEW`, `CORRECT` and other result lines in `Sessions/`. If not, add the line to `System/tidy-keep.txt` as below.
+Ask the student whether they're the same topic. Then save their answer, with the newer code first: `same_as` is the older code. If they're different, send `"same_as": null, "different_from": "mi-workup"` instead, and the pair isn't raised again.
+
+```
+python3 System/record.py <<'JSON'
+{"action": "topic", "new": "workup-mi", "same_as": "mi-workup"}
+JSON
+```
+
+Their history joins under the older name. Nothing in `misses.csv` or `Sessions/` is rewritten, and `"same_as": null` later undoes it. Never edit the codes by hand.
+
+## New topics not compared yet
+If the Dashboard says new topics haven't been compared with the older ones, run `python3 System/record.py` with `{"action": "topics"}`. For each, compare what it tests with the ones listed and save your choice the same way. You can decide these yourself; ask the student only when it's a close call.
 
 ## Same name, maybe the same material
 Check how much of the smaller note is in the bigger one:
