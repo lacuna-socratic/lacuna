@@ -208,6 +208,7 @@ def build_config(a):
         "sources_owned": a.get("sources", []),
         "ai_tool": a.get("ai_tool", "claude-code"),
         "ask_confidence": bool(a.get("ask_confidence", True)),
+        "check_for_updates": bool(a.get("check_for_updates", True)),
         "layers": layers_for(a.get("layers")),
         "layers_note": "Search shows your own notes first. Each list holds folder names inside Sources/: 'own' first, 'middle' next, 'reference' last. A folder whose name, or a word in it, isn't on any list counts as 'middle'. Every note is still searched; this only changes the order.",
         "names": {},
@@ -596,7 +597,7 @@ def read(cfg):
         r["concept"] = one_name(r["concept"], R.same)
     misses = [r for r in misses if r["system"] in systems]
     known, R.seen, R.notes = {r["concept"] for r in misses}, {}, collections.defaultdict(list)
-    parsed, emptied = [], set()
+    parsed, emptied, wrong = [], set(), {}
     for p in session_logs(systems):
         name = f"Sessions/{log_name(p)}.md"
         m = re.match(r"(\d{4}-\d{2}-\d{2})", log_name(p))
@@ -612,7 +613,7 @@ def read(cfg):
         if late:
             errors.append(f"{name} is dated in the future. Its answers count as today until the file's date is fixed")
         entries, bad = read_log(text, systems)
-        errors += [f"{name} line {n}: {why}: '{line.strip()[:70]}'" for n, why, line in bad]
+        wrong[p] = [(n, f"{name} line {n}: {why}: '{line.strip()[:70]}'") for n, why, line in bad]
         for e in entries:
             if "concept" in e["f"]:
                 e["code"] = e["f"]["concept"]
@@ -650,9 +651,10 @@ def read(cfg):
             if kind in ("NEW", "FOLLOW-UP"):             # a follow-up is kept, but only the first answer to a question is scored
                 continue
             if f["concept"] not in known:
-                errors.append(f"Sessions/{log_name(p)}.md line {e['n']}: '{f['concept']}' isn't a topic yet (use NEW to add it)")
+                wrong[p].append((e["n"], f"Sessions/{log_name(p)}.md line {e['n']}: '{f['concept']}' isn't a topic yet (use NEW to add it)"))
             else:
                 results.append(dict(d=day, kind=kind, concept=f["concept"], conf=f["conf"]))
+        errors += [text for _, text in sorted(wrong[p])]
         if not entries and p not in emptied:
             errors.append(f"Sessions/{log_name(p)}.md: no results found in this log")
         sessions.append((p, day, count))
@@ -988,7 +990,6 @@ def empty_dashboard(cfg, attention, gaps, pages=()):
 def build(cfg):
     import organize
     import find
-    find._cache.clear()                                  # a tool that stays open must see notes changed since the last save
     R = read(cfg)
     misses, results, sessions, gaps, exams, errors = R.misses, R.results, R.sessions, R.gaps, R.exams, R.errors
     errors += [f"{rel} can't be read, so search and links leave it out. Is it locked, or a link to a file that's gone?" for rel in find.unreadable()]
@@ -1014,6 +1015,10 @@ def build(cfg):
     if unsettled:
         attention = attention[:-1] or ["> [!warning] Needs attention"]
         attention += [f"> - {len(unsettled)} new topic{'s' if len(unsettled) != 1 else ''} not compared with your older ones yet, so one weakness may show twice: say \"tidy\"", ""]
+
+    import newer
+    if newer.allowed(cfg) and newer.newer():
+        attention = attention + [f"> [!tip] Lacuna v{newer.newer()} is out. Say \"update Lacuna\" to get it. Your notes, misses and scores stay as they are.", ""]
 
     write_rules()
     ws = ROOT / "Weak Spots"
@@ -1239,6 +1244,11 @@ def hello(cfg):
     tp = ROOT / "System/tidy-report.md"
     if tp.exists() and any(x.startswith("- ") for x in tp.read_text(encoding="utf8").splitlines()):
         notes.append("housekeeping items in System/tidy-report.md (lacuna-tidy, after the user's request, never mid-tutoring)")
+    import newer
+    news = newer.tell(cfg)
+    if news:
+        notes.append(news)
+    newer.check_soon(cfg)
     # AGENTS.md is the only rules file. Older Claude Code versions, and a folder with its own CLAUDE.md, don't load it by themselves.
     rules = "AGENTS.md" if vault.HOME == ROOT else "the Lacuna rules above"
     print(f"Lacuna vault: follow {rules}." + (" Also: " + "; ".join(notes) + "." if notes else ""))
@@ -1297,7 +1307,8 @@ def main(argv):
         with vault.one_at_a_time():
             misses, cs, ss, errors = build(cfg)
         _, nxt = next_exam(cfg)
-        import organize
+        import newer, organize
+        newer.check_soon(cfg)                            # an AI without Claude's session note runs this first
         unfiled = len(organize.unfiled_notes())
         print(f"Built: {len(misses)} misses, {len(cs)} topics, {len(ss)} sessions." + (f" Next exam: {nxt['name']} {nxt['date']}." if nxt else ""))
         if unfiled:

@@ -138,6 +138,7 @@ class UpdateFromEveryRelease(unittest.TestCase):
                 self.assertTrue((vault / "System/update.py").exists())
                 # Their changed engine file and the new rules are saved for them in Archive/.
                 backups = lacuna_backups(vault)
+                self.assertFalse((backups[0] / "Your changed copies/System/release-history.json").exists(), "nobody edited it")
                 self.assertEqual(len(backups), 1)
                 self.assertIn("# my tweak", (backups[0] / "Your changed copies/System/find.py").read_text(encoding="utf8"))
                 self.assertEqual(digest(backups[0] / f"New in v{update.VERSION}/Tutor/Rules.md"),

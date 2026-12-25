@@ -4,55 +4,33 @@
   python3 System/ingest.py
 
 - A .md file moves to Sources/<Subject>/ (a book or deck to its Books/ or Decks/ folder).
-- A .txt, .csv, .tsv, .html or .docx file has its text copied into a note there, and the original
-  moves to Library/<Subject>/ (kept out of git).
+- PowerPoint, Word, Excel, OpenDocument, RTF, EPUB, web page, text, CSV and transcript (.vtt, .srt) files have
+  their text copied into a note there, and the original moves to Library/<Subject>/ (kept out of git).
+  System/formats.py reads them, with nothing to install.
 - A PDF is converted if your computer has `pdftotext` (Poppler) or the `pypdf` Python package.
   Otherwise it stays in Inbox with a note on how to add one. Each page starts with a <!-- page N -->
   line, so search can cite the page, and bullets the PDF split over two lines are joined back.
   Then it prints a CLEAN-UP PLAN: the cover, copyright, social-media, blank and index pages and the
   running headers it could leave out. Nothing is left out until the student says OK and your AI runs
   python3 System/clean.py "<note>" --yes. The original PDF is never changed.
-- Anything else (images, slide decks, flashcard decks) stays in Inbox: export it as PDF or text.
+- Anything else (pictures, flashcard decks, older Office files) stays in Inbox, and it says what to do instead.
 The subject comes from the file's name ("psych outline", "Contracts lecture"). A file whose name doesn't say it stays in Inbox and is listed as NEEDS A PLACE: System/organize.py helps your AI place it.
 Every move is logged, so "undo the last organize" can put it back.
 Each new note is listed in System/review-queue.md so your AI can log any scores or misses in it.
 """
-import csv, html, io, re, shutil, subprocess, sys, zipfile
+import shutil, subprocess, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
-import clean, organize, vault  # noqa: E402
-def from_docx(p):
-    with zipfile.ZipFile(p) as z:
-        xml = z.read("word/document.xml").decode("utf8", errors="ignore")
-    xml = re.sub(r"</w:p>", "\n", xml)
-    return html.unescape(re.sub(r"<[^>]+>", "", xml))
-
-
-def from_html(p):
-    t = p.read_text(encoding="utf8", errors="ignore")
-    t = re.sub(r"(?is)<(script|style).*?</\1>", "", t)
-    t = re.sub(r"(?i)<br\s*/?>|</p>|</li>|</h\d>|</tr>", "\n", t)
-    return re.sub(r"\n{3,}", "\n\n", html.unescape(re.sub(r"<[^>]+>", "", t))).strip()
-
-
-def from_table(p):
-    text = p.read_text(encoding="utf8", errors="ignore")
-    rows = list(csv.reader(io.StringIO(text), delimiter="\t" if p.suffix.lower() == ".tsv" or text.count("\t") > text.count(",") else ","))
-    rows = [r for r in rows if any(c.strip() for c in r)]
-    if not rows or max(len(r) for r in rows) > 20:
-        return "```\n" + text + "\n```"
-    width = max(len(r) for r in rows)
-    fix = lambda r: "| " + " | ".join(c.replace("|", "/").replace("\n", " ") for c in r + [""] * (width - len(r))) + " |"
-    return "\n".join([fix(rows[0]), "|" + "---|" * width] + [fix(r) for r in rows[1:]])
+import clean, formats, organize, vault  # noqa: E402
 
 
 def from_pdf(p):
     """The PDF's text with each page marked, so search can cite pages and clean.py can tidy them."""
     pages = None
     if shutil.which("pdftotext"):
-        r = subprocess.run(["pdftotext", "-layout", str(p), "-"], capture_output=True, text=True)
+        r = subprocess.run(["pdftotext", "-layout", "-enc", "UTF-8", str(p), "-"], capture_output=True, text=True, encoding="utf8", errors="replace")
         if r.returncode == 0 and r.stdout.strip():
             pages = r.stdout.split("\f")
             if pages and not pages[-1].strip():
@@ -73,8 +51,7 @@ def mark_pages(pages):
     return "\n\n".join(f"<!-- page {n} -->\n{clean.join_bullets(t).strip()}" for n, t in enumerate(pages, 1))
 
 
-CONVERT = {".txt": lambda p: p.read_text(encoding="utf8", errors="ignore"), ".csv": from_table, ".tsv": from_table,
-           ".html": from_html, ".htm": from_html, ".docx": from_docx, ".pdf": from_pdf}
+CONVERT = {**formats.CONVERT, ".pdf": from_pdf}
 
 
 def free(path):
@@ -93,9 +70,11 @@ def convert(p, folder, batch):
     """Turn one file into a note in `folder`, keep the original in Library/<Subject>/, and return the note's path."""
     ext, sub = p.suffix.lower(), folder.relative_to(ROOT / "Sources").parts[0]
     if ext not in CONVERT:
-        raise CantRead(f"Lacuna can't read {ext or 'this'} files. Export it as PDF or text, or ask your AI to turn it into a .md note.")
+        raise CantRead(formats.why_not(ext))
     try:
         text = CONVERT[ext](p)
+    except formats.Locked as e:
+        raise CantRead(str(e))
     except Exception as e:                               # a damaged file stays put; it mustn't stop the others
         raise CantRead(f"couldn't read it ({e.__class__.__name__}). Export it again as PDF or text.")
     if not text or not text.strip():
@@ -116,7 +95,7 @@ def queue(added):
     """List new notes in System/review-queue.md, for the AI to check for scores and misses."""
     path = ROOT / "System/review-queue.md"
     if added:
-        old = path.read_text(encoding="utf8") if path.exists() else "# Review queue\n\nNew notes to check for scores or misses. Your AI clears each line once it's logged.\n\n"
+        old = path.read_text(encoding="utf8", errors="replace") if path.exists() else "# Review queue\n\nNew notes to check for scores or misses. Your AI clears each line once it's logged.\n\n"
         path.write_text(old + "".join(f"- {d}\n" for d in added), encoding="utf8")
 
 
@@ -145,7 +124,7 @@ def main():
             continue
         ext = p.suffix.lower()
         if ext != ".md" and ext not in CONVERT:
-            left.append(f"{p.name}: Lacuna can't read {ext or 'this'} files. Export it as PDF or text, or ask your AI to turn it into a .md note.")
+            left.append(f"{p.name}: {formats.why_not(ext)}")
             continue
         sub, kind = organize.guess(f"Inbox/{p.name}", subs)
         big = organize.big_subjects(organize.notes())

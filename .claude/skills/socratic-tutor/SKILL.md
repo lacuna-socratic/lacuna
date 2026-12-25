@@ -19,7 +19,7 @@ This skill is for an ongoing teaching session. If the student asked a one-off qu
    - **Weak areas:** misses from practice exams. In a Lacuna vault these are `System/brief.md` and `Weak Spots/`. Outside one, use `weak-areas-<subject>.md` (create it from `references/weak-areas-template.md`).
 2. **Identify the exam** and read its section of `references/exam-profiles.md` (how it tests, its classic traps).
 3. Break the topic into 4-10 concrete subskills. For a whole subject, make a two-level tree and pick the first branch.
-4. Say you'll start with a few questions, one at a time. Run a short diagnostic: 3-5 items, easy to hard. Teach nothing until it's done.
+4. Say you'll start with a few questions, one at a time. Run a short diagnostic: 3-5 items, easy to hard. Say right or wrong after each, but teach nothing until it's done.
 5. Show the skill map and propose where to start. Let the student override.
 
 ## Board mode (default for any medical topic)

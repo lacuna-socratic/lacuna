@@ -25,7 +25,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import vault  # noqa: E402
+import formats, vault  # noqa: E402
 from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
 
 KINDS = ("Outlines", "Practice Forms", "Incorrects", "Books", "Decks")
@@ -78,7 +78,7 @@ NOT_NOTES = {"start here.md", "dashboard.md", "readme.md", "agents.md", "claude.
              "changelog.md", "contributing.md"}
 # A folder with one of these is a project or another vault, not a pile of notes.
 PROJECT = (".git", ".obsidian", "package.json", "pyproject.toml", "requirements.txt", "System/config.json", "System/lacuna.py")
-STUDY_FILES = {".md", ".txt", ".csv", ".tsv", ".html", ".htm", ".docx", ".pdf"}
+STUDY_FILES = {".md", ".pdf", *formats.CONVERT}
 
 
 # ---------------------------------------------------------------- subjects and kinds
@@ -143,7 +143,9 @@ def find_subject(text, subs):
 def same_subject(name, subs):
     """The subject this name stands for ("psych" is Psychiatry), or None."""
     p, exact = plain(str(name)), safe_name(str(name).strip()).lower()
-    return next((s for s in subs if safe_name(s).lower() == exact), None) or next((s for s in subs if plain(s) == p), None) or next((s for s in subs if p in ALIASES.get(s, [])), None)
+    typed = re.sub(r'[\\/:*?"<>|#^\[\]]+', "-", str(name).strip()).lower()       # "C#" beside "C" is the folder "C- (2)"
+    beside = next((s for s in subs if typed != exact and re.sub(r" \(\d+\)$", "", s).lower() == typed != s.lower()), None)
+    return beside or next((s for s in subs if safe_name(s).lower() == exact), None) or next((s for s in subs if plain(s) == p), None) or next((s for s in subs if p in ALIASES.get(s, [])), None)
 
 
 def find_kind(text):

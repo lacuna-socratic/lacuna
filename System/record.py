@@ -35,7 +35,8 @@ import lacuna, organize, vault  # noqa: E402
 LOG_HEAD = "# Session {date} {subject}\n\nwhere: {where}\n\n"
 TOPICS_HEAD = ("# Topic names\n\nWhich new topics are the same as one you already had. Lacuna reads the last line about each topic, "
                "so a join can be undone. Nothing in your logs is changed.\n\n")
-CLOSEST = 8                          # how many topics a new one is compared with
+CLOSEST = 8                          # how many topics a new one is compared with, by code and rule
+MORE = 60                            # and how many others in its system, by code only
 QUESTION_LIMIT = 400                 # the tutor's question is kept short; the student's answer is kept whole
 SCORED = lacuna.GRADES
 # Weight of a miss: how much it says about the real exam.
@@ -107,15 +108,22 @@ def rules_of(R):
     return out
 
 
-def offer(code, names, rules):
-    """What to compare a new topic with, for the AI to answer same or different."""
-    return dict(new=code, closest=[dict(topic=k, tests=rules.get(k, "")[:160]) for k in names])
+def offer(code, names, rules, systems):
+    """What to compare a new topic with, for the AI to answer same or different: the closest, and the names of the rest
+    in its system, because two people can word one topic with no word in common."""
+    others = [k for k, s in systems.items() if s == systems.get(code) and k != code and k not in names and k in rules][:MORE]
+    return dict(new=code, closest=[dict(topic=k, tests=rules.get(k, "")[:160]) for k in names], **(dict(also_there=others) if others else {}))
+
+
+def systems_of(R):
+    """{topic code: its system}, the latest topics last."""
+    return {**{r["concept"]: r["system"] for r in R.misses}, **{k: v["system"] for k, v in R.seen.items()}}
 
 
 def unsettled(R, rules):
     """New topics nobody has compared yet, with the ones offered."""
     codes = {r["code"] for r in R.misses} | R.known
-    return [offer(c, [k for k in names if k in rules], rules) for c, names in R.waiting.items() if c in codes]
+    return [offer(c, [k for k in names if k in rules], rules, systems_of(R)) for c, names in R.waiting.items() if c in codes]
 
 
 # ---------------------------------------------------------------- writing
@@ -186,13 +194,14 @@ def add_topic_line(line):
     append(lacuna.ROOT / lacuna.TOPICS, line + "\n", TOPICS_HEAD)
 
 
-def ask_about(code, R, rules):
+def ask_about(code, R, rules, system):
     """Note that a new topic hasn't been compared yet, and return the topics to compare it with."""
-    names = closest(code, rules.get(code, ""), rules)
-    if not names:
+    names, systems = closest(code, rules.get(code, ""), rules), dict(systems_of(R), **{code: system})
+    ask = offer(code, names, rules, systems)
+    if not names and "also_there" not in ask:
         return None
     add_topic_line(f"- ASK | {code} | {', '.join(names)}")
-    return offer(code, names, rules)
+    return ask
 
 
 # ---------------------------------------------------------------- one entry at a time
@@ -310,7 +319,7 @@ def answer(cfg, R, a):
         out["check"] = warn
     if new:
         rules = dict(rules_of(R), **{topic: bar(a.get("rule"))})
-        ask = ask_about(topic, R, rules)
+        ask = ask_about(topic, R, rules, line.split(" | ")[2])
         if ask:
             out["same_or_different"] = ask
     return out
@@ -538,7 +547,7 @@ def exam(cfg, R, a):
         out["right"] = len(lines)
     if skipped:
         notes.append(("they looked things up, so right answers don't count: " if looked else "no credit, because it was also missed on this exam or never missed before: ") + ", ".join(skipped))
-    asks = [x for x in (ask_about(c, R, rules) for c in dict.fromkeys(new)) if x]
+    asks = [x for x in (ask_about(c, R, rules, next(r["system"] for r in rows if r["concept"] == c)) for c in dict.fromkeys(new)) if x]
     if asks:
         out["same_or_different"] = asks
     if notes:
@@ -561,6 +570,8 @@ def save(entries):
         return refuse(entries, str(e))
     if cfg is None:
         return refuse(entries, "Lacuna isn't set up in this folder yet")
+    import find
+    find._cache.clear()                                  # a program that stays open must see notes changed since the last save
     out, wrote = [], False
     with vault.one_at_a_time():
         for a in entries if many else [entries]:

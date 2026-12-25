@@ -80,7 +80,8 @@ def main(argv):
                 twin = next((k for k in old if tidy.topic_key(k) and tidy.topic_key(k) == tidy.topic_key(code)), None)
                 if twin:
                     print(f"NOTE: {code} looks like the topic already logged as {twin}. If it's the same, use {twin} from now on.")
-                ask = record.ask_about(code, R, rules)
+                system = next(x.split(" | ")[2] for x in out if x.startswith(("- NEW", "- SEEN")) and f" | {code} |" in x)
+                ask = record.ask_about(code, R, rules, system)
                 if ask:
                     print(f"SAME OR DIFFERENT? {code} is new. Closest topics: " + "; ".join(f"{c['topic']} ({c['tests']})" for c in ask["closest"]))
                     print(f"  Settle it: {lacuna.command('record')} with {{\"action\": \"topic\", \"new\": \"{code}\", \"same_as\": \"<code>\" or null}}")

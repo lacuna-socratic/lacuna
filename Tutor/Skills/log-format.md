@@ -5,12 +5,14 @@ When you grade my answers, write one result line per graded question, in exactly
 - HINT | code | right letter but wrong reason, or I needed a nudge
 - WRONG | code | what I picked | sure
 - NEW | subject | system | new-code | picked → answer | one-line rule | error type | unsure
+- SEEN | subject | system | new-code | CORRECT | what it tests | sure
+- FOLLOW-UP | code | WRONG | what I said
 - GAP | a topic my notes didn't cover
 
 Rules:
-- `code` is the topic code in [brackets] from my brief. For a topic with no code, use NEW and make one: lowercase-with-dashes, like `lithium-toxicity`.
+- `code` is the topic code in [brackets] from my brief. For a topic with no code, make one: lowercase-with-dashes, like `lithium-toxicity`. Use NEW if I missed it, or SEEN if I got it right, guessed it or needed a hint (CORRECT, GUESSED or HINT goes in the middle).
 - `system` is one of the SYSTEM CODES listed at the bottom of my brief.
 - `error type` is one of: knowledge (didn't know it), misread (missed a word or took the bait), wrong-branch (right idea, wrong next step), guideline (missed a number), ai-override (was right, then switched after asking an AI).
 - The last field, `sure` or `unsure`, is how sure I said I was. Leave it off if you didn't ask.
 - A wrong first answer is WRONG even if I get there after more questions.
-- A right answer right after you taught it gets no line.
+- Only my first answer to a question is scored. Anything after it on the same point (a narrower question, a re-ask right after you taught it) is a FOLLOW-UP line with its own grade.

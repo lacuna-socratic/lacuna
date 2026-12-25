@@ -11,7 +11,7 @@ If `System/config.json` doesn't exist, the vault isn't set up. Before anything e
 1. **Two things are written, the rest is computed.** The student's notes and the log of answers are the record. Counts, links, Weak Spots and the Dashboard are rebuilt from them. Never edit those by hand.
 2. **One way in.** New material goes through `Inbox/`, or a Lacuna skill that files it for you.
 3. **One place for each note:** its subject's folder, `Sources/<Subject>/`. Kind folders inside it (`Books/`, `Outlines/`) appear only when `System/organize.py` makes them, never deeper. Not sure where a note goes? Leave it in `Inbox/` and ask.
-4. **One code for each topic.** Look for an existing code before making a new one. The code ties together the miss, the note and the retest.
+4. **One code for each topic.** Look for an existing code before making a new one. When `record.py` asks whether a new topic is the same as an older one, answer it.
 5. **Links are made by the script.** Don't add links to the student's notes or keep lists by hand.
 6. **Move, never delete.** Show the plan, wait for a yes, and log every move so it can be undone.
 7. **Leave it clean.** After adding anything, run `python3 System/lacuna.py` and fix every PROBLEM it prints. Don't make a file or folder the student doesn't need.
@@ -20,10 +20,10 @@ If `System/config.json` doesn't exist, the vault isn't set up. Before anything e
 If `System/lacuna.py` isn't in this folder, Lacuna runs from its plugin for Claude. The note at the start of the session names the plugin folder (LACUNA PLUGIN FOLDER): run `python3 System/find.py "DKA"` as `python3 "<plugin folder>/System/find.py" "DKA"`, from this folder. Any Lacuna file this folder doesn't have (`Tutor/Skills/`, `Sessions/_template.md`, a skill's `references/`) is at the same path there.
 
 ## Where sessions happen
-Every study session must run in an AI chat attached to this folder (Claude's Code tab with this folder open, or a project linked to it). If the student seems to be studying somewhere that can't see the folder, or pastes results from another chat, say so once: answers given elsewhere aren't saved, so the Dashboard can't learn from them. Help them log those results with `python3 System/log.py`.
+Every study session must run in an AI chat attached to this folder (Claude's Code tab with this folder open, or a project linked to it). If the student seems to be studying somewhere that can't see the folder, or pastes results from another chat, say so once: answers given elsewhere aren't saved, so the Dashboard can't learn from them. Help them save those results with `python3 System/record.py`.
 
 ## New files
-When the student attaches a file in the chat (notes, a practice exam export, a handout), save a copy to `Inbox/` and run `python3 System/ingest.py`. It files whatever says its subject in its name. For each **NEEDS A PLACE** line, use the `lacuna-organize` skill: decide from the start of the file, show the plan, and move only after a yes. If it prints a CLEAN-UP PLAN for a PDF, show the student that list of pages and header lines word for word and ask before running `python3 System/clean.py "<note>" --yes` (add `--keep 2,7` for any page they want kept). Never run `--yes` without their OK. The original PDF in `Library/` is never changed. Never put anything about a real patient in the vault.
+When the student attaches a file in the chat (notes, a practice exam export, a handout), save a copy to `Inbox/` and run `python3 System/ingest.py`. It reads PDF, PowerPoint, Word, Excel, OpenDocument, RTF, EPUB, web pages, text, CSV and transcripts, and says what to do with anything else. For a photo or scan, read it yourself and save what it says as a `.md` note in `Inbox/`. It files whatever says its subject in its name. For each **NEEDS A PLACE** line, use the `lacuna-organize` skill: decide from the start of the file, show the plan, and move only after a yes. If it prints a CLEAN-UP PLAN for a PDF, show the student that list of pages and header lines word for word and ask before running `python3 System/clean.py "<note>" --yes` (add `--keep 2,7` for any page they want kept). Never run `--yes` without their OK. The original PDF in `Library/` is never changed. Never put anything about a real patient in the vault.
 
 ## Spend few tokens
 - Commands here say `python3`. On Windows, if that doesn't work, use `py -3` or `python`.
@@ -31,10 +31,10 @@ When the student attaches a file in the chat (notes, a practice exam export, a h
 - **Medical question:** run `python3 System/find.py "topic"` (add `--in "Psychiatry"` to narrow it) and answer from what it prints, citing the `file:line`. Never open a whole file in `Sources/`.
 - **Every name is searched:** `find.py` also tries each topic's other names ("DKA" finds "diabetic ketoacidosis", and back) and prints them on its "Also searched:" line. They come from abbreviations their notes spell out, like "diabetic ketoacidosis (DKA)", and from `System/synonyms.txt` if the student has one. Plurals, apostrophes and hyphens match too. When the line lacks a name you know, add it after ` | `: `python3 System/find.py "DKA | diabetic ketoacidosis"`. If a note turns up only under that added name, the student needs a synonym list: add the line (`DKA | diabetic ketoacidosis`) to `System/synonyms.txt`, creating it if needed, and tell them once that you started one so searches find it by themselves next time. Don't create it for any other reason.
 - **Your own notes come first:** `find.py` shows the student's outlines before practice forms, misses and pattern guides, and those before raw books and premade decks (marked `[your notes]` and `[reference]`). Every note is still searched: a fact only in a book still turns up, and its "Also matches:" line names the best match from any layer the shown passages left out. Prefer citing their own notes when they cover it. Folder names decide this (`Outlines`, `Books`); others can be added under `layers` in `System/config.json`.
-- **Nothing found:** only when every name misses, say "that's not in your notes", and only then teach from standard knowledge, marked as such. Log the gap with the line `find.py` prints, which carries every name: `GAP | DKA | diabetic ketoacidosis`.
+- **Nothing found:** only when every name misses, say "that's not in your notes", and only then teach from standard knowledge, marked as such. Save the gap with every name on the line `find.py` prints: `GAP | DKA | diabetic ketoacidosis`.
 - **"What should I study?"** Read `System/brief.md`.
 - Before tutoring, a sync or a review, run `python3 System/lacuna.py`. If it prints PROBLEM, fix that first.
-- Save every graded answer the moment it's graded: `python3 System/log.py <subject> "RESULT | code | note"`. It updates the Dashboard too. Line formats are in `Sessions/_template.md`.
+- Save every graded answer the moment it's graded, with `python3 System/record.py`. The `lacuna-tutor` skill shows how; `python3 System/record.py -h` lists every field. It checks the answer, keeps it, and updates the Dashboard. It's also how practice exams, corrected grades and joined topics are saved. Never write `Sessions/`, `misses.csv` or `exams.csv` by hand.
 
 ## Which skill to use
 | They say | Use |
@@ -58,6 +58,7 @@ The skills live in `.claude/skills/`. If your tool can't load them, use the plai
 Never mid-quiz. An update never touches the student's notes, misses, scores or settings.
 - **This folder has `System/lacuna.py`:** run `python3 System/update.py` and show them in plain words what it printed: what's new, and anything it kept or saved to `Archive/`. `--check` previews. If the download fails, ask them to download `lacuna.zip` from the site and add `--zip "<path>"`. If the plugin is installed too, offer to move the vault onto it instead.
 - **It doesn't:** Lacuna updates with the plugin. Use the plugin's `lacuna` skill (update).
+- **"Stop checking for updates":** set `check_for_updates` to false in `System/config.json`.
 
 ## Where things live
 | Folder | What it is | Who writes it |
@@ -67,13 +68,13 @@ Never mid-quiz. An update never touches the student's notes, misses, scores or s
 | `Library/` | Their originals (PDF, Word). Not in git | The student; `System/ingest.py` moves originals here. Leave it alone |
 | `Inbox/` | Where new files land. `System/ingest.py` turns each into a note once and lists it in `System/review-queue.md` | The student |
 | `Archive/` | Older copies of notes, out of search's way | `lacuna-tidy` |
-| `System/misses.csv` | Every missed question. Add rows; never delete them | `lacuna-sync`, with Python's csv module |
-| `System/exams.csv`, `System/config.json` | Scores, exam dates, systems, settings | `lacuna-sync`, `lacuna-setup` |
+| `System/misses.csv`, `System/exams.csv` | Every missed exam question, and every score. Rows are never deleted | `System/record.py` only |
+| `System/config.json` | Exam dates, systems, settings | `lacuna-setup`, `lacuna-sync` |
 | `System/synonyms.txt` | Optional. The student's other names for topics, one topic per line (`MI \| myocardial infarction`). Lacuna doesn't ship one; not in git | The tutor, only when a search missed a note under another name |
 | `System/tidy-report.md` | Housekeeping list | `System/tidy.py`; settled by `lacuna-tidy` |
 | `System/organize-log.csv`, `System/organize-plan.csv` | Every move, so it can be undone, and the plan waiting for a yes | `System/organize.py` only |
 | `System/update.py`, `System/release-history.json` | The updater, and the files each release shipped (how it tells Lacuna's files from yours) | Each Lacuna release |
-| `Sessions/` | Tutoring logs | `System/log.py` only |
+| `Sessions/` | Every graded answer, by day. `_topics.md` holds which topics are the same | `System/record.py` (or `System/log.py`, for lines pasted as text) |
 | `Tutor/` | Rules, error types, playbook, plan, coach log, status docs (`tutor-status-<subject>.md`) | `lacuna-coach`; the tutor writes status docs |
 
 ## Hard rules
