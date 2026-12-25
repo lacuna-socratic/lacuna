@@ -12,7 +12,7 @@ it works on the folder you're in (see System/vault.py).
 You edit:       System/misses.csv  System/exams.csv  System/config.json  Sessions/*.md
 It rebuilds:    Dashboard.md  Weak Spots/*.md  System/brief.md   (never hand-edit these)
 """
-import collections, csv, datetime as dt, json, os, re, sys
+import collections, csv, datetime as dt, io, json, os, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -31,7 +31,10 @@ ERRORS = {"knowledge": "Didn't know it", "misread": "Misread the stem or took th
           "wrong-branch": "Right idea, wrong next step", "guideline": "Missed a number, cutoff or interval",
           "ai-override": "Was right, then switched after asking an AI"}
 KINDS = ("CORRECT", "GUESSED", "HINT", "WRONG", "FORM-OK", "NEW", "GAP")
-LINE = re.compile(r"^\s*[-*]\s*(%s)\s*\|(.*)$" % "|".join(KINDS))
+# Added in v0.7.0. Older versions skip any line that starts with a word they don't know, so a vault with these still opens there.
+LATER_KINDS = ("SEEN", "FOLLOW-UP", "FIX")
+GRADES = ("CORRECT", "GUESSED", "HINT", "WRONG")
+LINE = re.compile(r"^\s*[-*]\s*(%s)\s*\|(.*)$" % "|".join(KINDS + LATER_KINDS))
 LOOKS_LIKE = re.compile(r"^\s*[-*]?\s*(%s)\b" % "|".join(KINDS), re.I)
 CONF = {"sure", "unsure"}
 CODE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -90,7 +93,9 @@ def write_rules():
 
 def today():
     v = os.environ.get("LACUNA_TODAY")
-    return dt.date.fromisoformat(v) if v else dt.date.today()
+    if v:
+        return dt.date.fromisoformat(v)
+    return (dt.datetime.now() - dt.timedelta(hours=4)).date()   # studying past midnight is still the same study day
 
 
 def nice(d):
@@ -320,7 +325,8 @@ def setup(argv):
         if not path.exists():
             with open(path, "w", newline="", encoding="utf8") as f:
                 csv.writer(f).writerow(fields)
-    build(load_cfg())
+    with vault.one_at_a_time():
+        build(load_cfg())
     next_steps = {
         "claude-code": "start every study session in Claude with this folder open, and say \"teach me\".",
         "claude-app": "start every study session in the Claude project linked to this folder, and say \"teach me\".",
@@ -337,13 +343,25 @@ def setup(argv):
 
 # ---------------------------------------------------------------- reading the data
 
-def load_cfg():
+class BadSettings(Exception):
+    """System/config.json is there but can't be used."""
+
+
+def load_cfg_quietly():
+    """The settings, None before setup, or BadSettings."""
     if not CONFIG.exists() or (vault.IS_PLUGIN and not vault.is_vault(ROOT)):
         return None
     try:
-        return json.loads(CONFIG.read_text(encoding="utf8"))
+        return json.loads(CONFIG.read_text(encoding="utf-8-sig"))
     except ValueError as e:
-        print(f"PROBLEM: System/config.json has a typo ({e}). Fix that line. Nothing else was read or changed.")
+        raise BadSettings(f"System/config.json has a typo ({e}). Fix that line. Nothing else was read or changed.") from None
+
+
+def load_cfg():
+    try:
+        return load_cfg_quietly()
+    except BadSettings as e:
+        print(f"PROBLEM: {e}")
         sys.exit(1)
 
 
@@ -351,7 +369,7 @@ def clean_line(line):
     """Undo what copy-paste and Google Docs do to a log: escapes, fancy bullets, a missing dash."""
     line = re.sub(r"\\+([-|#*_=>.+!()\[\]~])", r"\1", line).strip().lstrip("\ufeff")
     line = re.sub(r"^[•●–—]\s*", "- ", line)
-    return re.sub(r"^(%s)\s*\|" % "|".join(KINDS), r"- \1 |", line)
+    return re.sub(r"^(%s)\s*\|" % "|".join(KINDS + LATER_KINDS), r"- \1 |", line)
 
 
 def parse_result(line, systems):
@@ -360,9 +378,29 @@ def parse_result(line, systems):
     if not m:
         return (None, "can't read this line") if LOOKS_LIKE.match(line.strip()) else None
     kind, parts = m.group(1), [x.strip() for x in m.group(2).split("|")]
+    if kind == "FIX":                                    # FIX | 14 | WRONG | code | ...: read line 14 of this log as this instead
+        rest = parts[1:]
+        if len(rest) > 1 and parts[0].isdigit() and rest[0] == "VOID" and CODE.match(rest[1]):
+            return kind, dict(line=int(parts[0]), to=None, concept=rest[1])
+        to = parse_result("- " + " | ".join(rest), systems) if len(rest) > 1 and parts[0].isdigit() and rest[0] != "FIX" else None
+        if to is None or to[0] in (None, "GAP"):
+            return None, "FIX needs: line number | the corrected result line" + (f" ({to[1]})" if to and to[0] is None else "")
+        return kind, dict(line=int(parts[0]), to=to, concept=to[1]["concept"])
     conf = parts.pop().lower() if len(parts) > 1 and parts[-1].lower() in CONF else ""
     if kind == "GAP":
         return (kind, dict(topic=" | ".join(parts))) if parts and parts[0] else (None, "GAP needs a topic: GAP | what your notes didn't cover")
+    if kind == "SEEN":                                   # an answer on a topic that has never been missed
+        if len(parts) < 5 or parts[3] not in ("CORRECT", "GUESSED", "HINT"):
+            return None, "SEEN needs: subject | system | code | CORRECT, GUESSED or HINT | what the topic tests"
+        if parts[1] not in systems:
+            return None, f"unknown system '{parts[1]}' (use one of: {', '.join(systems)})"
+        if not CODE.match(parts[2]):
+            return None, f"code '{parts[2]}' must be lowercase-with-dashes"
+        return kind, dict(subject=parts[0], system=parts[1], concept=parts[2], kind=parts[3], rule=" / ".join(parts[4:]), conf=conf)
+    if kind == "FOLLOW-UP":
+        if len(parts) < 2 or not CODE.match(parts[0]) or parts[1] not in GRADES:
+            return None, "FOLLOW-UP needs: code | CORRECT, GUESSED, HINT or WRONG | note"
+        return kind, dict(concept=parts[0], kind=parts[1], note=" | ".join(parts[2:]), conf=conf)
     if kind == "NEW":
         if len(parts) != 6:
             return None, "NEW needs: subject | system | code | picked → answer | rule | error type"
@@ -388,7 +426,7 @@ def session_logs(systems):
     for d in sorted(base.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] *")):
         for p in sorted(d.rglob("*.md")) if d.is_dir() else []:
             if p.is_file() and not re.match(r"[._]|\d{4}-\d{2}-\d{2}", p.name):
-                found = (parse_result(line, systems) for line in p.read_text(encoding="utf8", errors="ignore").splitlines())
+                found = (parse_result(line, systems) for line in (read_text(p) or "").splitlines())
                 if any(r and r[0] for r in found):
                     logs.append(p)
     return logs
@@ -399,13 +437,140 @@ def log_name(p):
     return p.relative_to(ROOT / "Sessions").as_posix()[:-3]
 
 
-def load(cfg):
+def read_text(path):
+    """A file's text whatever it was saved as, or None if it can't be opened."""
+    try:
+        return path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return None
+
+
+def read_csv(path):
+    """(rows, problem, columns, how it was saved) for misses.csv or exams.csv. Excel may add a hidden mark, use an older
+    encoding or put semicolons between the columns; the rows are read all the same. columns is None if it can't be opened."""
+    if not path.exists():
+        return [], "", None, ("utf8", ",")
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return [], f"{path.name} can't be opened, so what's in it isn't counted. Is it open in another program, or locked?", None, None
+    problem, how = "", "utf-8-sig"
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        how = "utf-16"
+    try:
+        text = raw.decode(how)
+    except ValueError:
+        how, text = "cp1252", raw.decode("cp1252", errors="replace")
+        problem = (f"{path.name} was saved in an older text format. Its rows still count, but symbols like → may look wrong. "
+                   f"To fix it, open it in your spreadsheet app and save it as \"CSV UTF-8\"")
+    text = text.replace("\0", "")
+    head = text.split("\n", 1)[0]
+    mark = max(",;\t", key=head.count)
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=mark)
+    try:
+        rows = list(reader)
+    except csv.Error as e:
+        return [], f"{path.name} can't be read ({e}), so what's in it isn't counted", None, None
+    return rows, problem, reader.fieldnames, (how, mark)
+
+
+def when(day):
+    """A date to score by, and whether it's in the future: a mistyped year. That counts as today, so it can't hide a
+    retest for years. One day ahead is fine: late at night the study day is still yesterday."""
+    late = day > today() + dt.timedelta(days=1)
+    return (today() if late else day), late
+
+
+TOPICS = "Sessions/_topics.md"      # which new topics are the same as older ones. The "_" keeps older versions from reading it as a log.
+TOPIC_LINE = re.compile(r"^\s*[-*]\s*(ASK|SAME|DIFFERENT)\s*\|\s*([^|]*?)\s*(?:\|\s*(.*?)\s*)?$")
+
+
+def topic_choices():
+    """({code: the older code it's the same as}, {pairs that are different}, {code: what it was compared with, not yet
+    settled}, problem). The last line about a topic counts, so a join is undone by adding a line."""
+    path = ROOT / TOPICS
+    text = read_text(path) if path.exists() else ""
+    same, different, waiting = {}, set(), {}
+    for line in (text or "").splitlines():
+        m = TOPIC_LINE.match(clean_line(line))
+        if not m or not CODE.match(m.group(2)):
+            continue
+        what, code, rest = m.group(1), m.group(2), (m.group(3) or "").split("|")[0].strip()
+        if what == "ASK":
+            waiting[code] = [c.strip() for c in rest.split(",") if c.strip()]
+            continue
+        waiting.pop(code, None)
+        if what == "SAME" and CODE.match(rest) and rest != code:
+            same[code] = rest
+        elif what == "DIFFERENT":
+            same.pop(code, None)
+            different.add(frozenset((code, rest)))
+    return same, different, waiting, "" if text is not None else f"{TOPICS} can't be opened, so topics you joined show separately"
+
+
+def one_name(code, same):
+    """The code a topic goes by now, following joins. A loop, which only a hand edit can make, stops where it started."""
+    seen = {code}
+    while code in same and same[code] not in seen:
+        code = same[code]
+        seen.add(code)
+    return code
+
+
+def read_log(text, systems):
+    """A log's result lines with every FIX applied: [dict(n=line number, kind, f, note, said, fixed)], and [(line number,
+    problem, text)]. The lines themselves are never changed."""
+    entries, bad, by_line, last = [], [], {}, None
+    for n, line in enumerate(text.splitlines(), 1):
+        r = parse_result(line, systems)
+        if r is None:
+            d = DETAIL.match(line)
+            if d and last:
+                last["said" if d.group(1) == "Said" else "q" if d.group(1) == "Q" else "note"] = d.group(2).strip()
+            elif line.strip() and not line[:1].isspace():
+                last = None
+            continue
+        kind, f = r
+        if kind is None:
+            bad.append((n, f, line))
+            last = None
+        elif kind == "FIX":
+            target = by_line.get(f["line"])
+            if not target or target["f"].get("concept") != f["concept"]:
+                bad.append((n, f"line {f['line']} isn't an answer on '{f['concept']}', so nothing was corrected", line))
+            elif f["to"] is None:
+                target["kind"], target["fixed"] = "VOID", True
+            else:
+                (target["kind"], target["f"]), target["fixed"] = f["to"], True
+            last = None
+        else:
+            last = dict(n=n, kind=kind, f=f, note="", said="", q="", fixed=False)
+            by_line[n] = last
+            entries.append(last)
+    return [e for e in entries if e["kind"] != "VOID"], bad
+
+
+DETAIL = re.compile(r"^\s+(Q|Said|Note): (.*)$")
+
+
+class Record:
+    """Everything the student's record says, read once: see read()."""
+
+
+def read(cfg):
+    """The whole record: misses, results, sessions, gaps, exams, errors, plus seen (topics never missed), notes (the
+    passages the tutor used), same/different/waiting (one name per topic) and ledger_ok (misses.csv could be opened)."""
+    R = Record()
+    R.same, R.different, R.waiting, problem = topic_choices()
     errors, results, sessions, gaps = [], [], [], []
+    if problem:
+        errors.append(problem)
     systems = cfg["systems"]
-    misses = []
-    if MISSES.exists():
-        with open(MISSES, newline="", encoding="utf8") as f:
-            misses = list(csv.DictReader(f))
+    misses, problem, R.columns, R.saved_as = read_csv(MISSES)
+    R.ledger_ok = R.saved_as is not None
+    misses = [r for r in misses if any(isinstance(v, str) and v.strip() for v in r.values())]   # Excel leaves blank rows
+    if problem:
+        errors.append(problem)
     seen = set()
     for r in misses:
         for k in MISS_FIELDS:
@@ -415,65 +580,102 @@ def load(cfg):
         seen.add(r["id"])
         if r["system"] not in systems:
             errors.append(f"misses.csv: {r['id']} has unknown system '{r['system']}'")
+        if not r["concept"]:
+            errors.append(f"misses.csv: {r['id']} has no topic code")
         if r["error"] and r["error"] not in ERRORS:
             errors.append(f"misses.csv: {r['id']} has unknown error type '{r['error']}'")
         try:
             r["d"], r["w"] = dt.date.fromisoformat(r["date"]), float(r["weight"] or 1)
+            r["d"], late = when(r["d"])
+            if late:
+                errors.append(f"misses.csv: {r['id']} is dated {r['date']}, in the future. It counts as today until the date is fixed")
         except ValueError:
             errors.append(f"misses.csv: {r['id']} has a bad date or weight")
             r["d"], r["w"] = today(), 0.0
-        r["conf"], r["from"] = "", "form"
+        r["conf"], r["from"], r["code"] = "", "form", r["concept"]
+        r["concept"] = one_name(r["concept"], R.same)
     misses = [r for r in misses if r["system"] in systems]
-    known = {r["concept"] for r in misses}
-    parsed = []
+    known, R.seen, R.notes = {r["concept"] for r in misses}, {}, collections.defaultdict(list)
+    parsed, emptied = [], set()
     for p in session_logs(systems):
+        name = f"Sessions/{log_name(p)}.md"
         m = re.match(r"(\d{4}-\d{2}-\d{2})", log_name(p))
         day = parse_date(m.group(1)) if m else None
         if not day:
-            errors.append(f"Sessions/{log_name(p)}.md: the name must start with YYYY-MM-DD")
+            errors.append(f"{name}: the name must start with YYYY-MM-DD")
             continue
-        parsed.append((p, dt.date.fromisoformat(day), p.read_text(encoding="utf8", errors="replace").splitlines()))
-    for p, day, lines in parsed:                      # NEW lines first, so any log can use their codes
-        for n, line in enumerate(lines, 1):
-            r = parse_result(line, systems)
-            if r and r[0] == "NEW":
-                f = r[1]
-                row = dict(id=f"{log_name(p)}-{n}", date=day.isoformat(), d=day, subject=f["subject"], source=f"Tutoring {day}", q="",
+        text = read_text(p)
+        if text is None:
+            errors.append(f"{name} can't be opened, so its answers aren't counted. Is it locked?")
+            continue
+        day, late = when(dt.date.fromisoformat(day))
+        if late:
+            errors.append(f"{name} is dated in the future. Its answers count as today until the file's date is fixed")
+        entries, bad = read_log(text, systems)
+        errors += [f"{name} line {n}: {why}: '{line.strip()[:70]}'" for n, why, line in bad]
+        for e in entries:
+            if "concept" in e["f"]:
+                e["code"] = e["f"]["concept"]
+                e["f"] = dict(e["f"], concept=one_name(e["code"], R.same))
+        parsed.append((p, day, entries))
+        if "| VOID |" in text:
+            emptied.add(p)                               # every answer in it was taken back, so it isn't a mistake
+    for p, day, entries in parsed:                    # NEW and SEEN lines first, so any log can use their codes
+        for e in entries:
+            f = e["f"]
+            if e["kind"] == "NEW":
+                row = dict(id=f"{log_name(p)}-{e['n']}", date=day.isoformat(), d=day, subject=f["subject"], source=f"Tutoring {day}", q="",
                            system=f["system"], concept=f["concept"], picked_to_answer=f["picked_to_answer"], rule=f["rule"],
-                           error=f["error"], error_by="tutor", weight="0.7", w=0.7, conf=f["conf"])
+                           error=f["error"], error_by="tutor", weight="0.7", w=0.7, conf=f["conf"], code=e["code"])
                 row["from"] = "tutor"
                 misses.append(row)
-                known.add(f["concept"])
-    for p, day, lines in parsed:
+            elif e["kind"] == "SEEN":
+                R.seen.setdefault(f["concept"], dict(subject=f["subject"], system=f["system"], rule=f["rule"]))
+            else:
+                continue
+            known.add(f["concept"])
+    for p, day, entries in parsed:
         count = collections.Counter()
-        for n, line in enumerate(lines, 1):
-            r = parse_result(line, systems)
-            if r is None:
-                continue
-            kind, f = r
-            if kind is None:
-                errors.append(f"Sessions/{log_name(p)}.md line {n}: {f}: '{line.strip()[:70]}'")
-                continue
-            count[kind] += 1
+        for e in entries:
+            kind, f = e["kind"], e["f"]
             if kind == "GAP":
+                count[kind] += 1
                 gaps.append(dict(d=day, topic=f["topic"], file=log_name(p)))
-            elif kind != "NEW":
-                if f["concept"] not in known:
-                    errors.append(f"Sessions/{log_name(p)}.md line {n}: '{f['concept']}' isn't a topic yet (use NEW to add it)")
-                else:
-                    results.append(dict(d=day, kind=kind, concept=f["concept"], conf=f["conf"]))
-        if not count:
+                continue
+            if e["note"]:
+                R.notes[f["concept"]].append(e["note"])
+            if kind == "SEEN":
+                kind = f["kind"]
+            count[kind] += 1
+            if kind in ("NEW", "FOLLOW-UP"):             # a follow-up is kept, but only the first answer to a question is scored
+                continue
+            if f["concept"] not in known:
+                errors.append(f"Sessions/{log_name(p)}.md line {e['n']}: '{f['concept']}' isn't a topic yet (use NEW to add it)")
+            else:
+                results.append(dict(d=day, kind=kind, concept=f["concept"], conf=f["conf"]))
+        if not entries and p not in emptied:
             errors.append(f"Sessions/{log_name(p)}.md: no results found in this log")
         sessions.append((p, day, count))
     exams = []
-    if EXAMS.exists():
-        with open(EXAMS, newline="", encoding="utf8") as f:
-            for r in csv.DictReader(f):
-                try:
-                    exams.append(dict(r, d=dt.date.fromisoformat(r["date"].strip()), s=float(r["score"])))
-                except (ValueError, KeyError, TypeError, AttributeError):
-                    errors.append(f"exams.csv: can't read the row for '{r.get('exam', '?')}' (date YYYY-MM-DD, score a number)")
-    return misses, results, sessions, gaps, exams, errors
+    rows, problem, R.exam_columns, R.exams_saved_as = read_csv(EXAMS)
+    if problem:
+        errors.append(problem)
+    for r in rows:
+        try:
+            exams.append(dict(r, d=dt.date.fromisoformat(r["date"].strip()), s=float(r["score"])))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            errors.append(f"exams.csv: can't read the row for '{r.get('exam', '?')}' (date YYYY-MM-DD, score a number)")
+            continue
+        if when(exams[-1]["d"])[1]:
+            errors.append(f"exams.csv: '{r.get('exam', '?')}' is dated {r['date']}, in the future")
+    R.known, R.logs = known, parsed
+    R.misses, R.results, R.sessions, R.gaps, R.exams, R.errors = misses, results, sessions, gaps, exams, errors
+    return R
+
+
+def load(cfg):
+    R = read(cfg)
+    return R.misses, R.results, R.sessions, R.gaps, R.exams, R.errors
 
 
 # ---------------------------------------------------------------- the model
@@ -490,7 +692,9 @@ def weight(cfg, system):
     return (float(s[1]) + float(s[2])) / 2
 
 
-def concepts(cfg, misses, results):
+def concepts(cfg, misses, results, seen=None):
+    """Every topic with its status and score. `seen` holds the topics that have answers but no miss: {code: subject, system, rule}."""
+    seen = seen or {}
     by, res = collections.defaultdict(list), collections.defaultdict(list)
     for r in misses:
         by[r["concept"]].append(r)
@@ -498,10 +702,13 @@ def concepts(cfg, misses, results):
         res[r["concept"]].append(r)
     mean_w = sum(weight(cfg, k) for k in cfg["systems"]) / max(1, len(cfg["systems"]))
     out = []
-    for slug, rows in by.items():
+    for slug in dict.fromkeys([*by, *seen]):
+        rows, first = by.get(slug, []), seen.get(slug, {})
         # Same day: misses first, then the answers in the order they were logged.
         ev = sorted([(r["d"], 0, "MISS", r["from"], r["conf"]) for r in rows] + [(r["d"], 1, r["kind"], "", r["conf"]) for r in res[slug]],
                     key=lambda e: e[:2])
+        if not ev:                                       # its only answer was taken back
+            continue
         streak, last_day, moved, formok, extra, sure_wrong = 0, None, False, False, 0.0, []
         off_day, wait = None, 0                          # the last day it was missed; 1 if it was then answered right that day
         form_missed = {r["d"] for r in rows if r["from"] == "form"}
@@ -532,17 +739,22 @@ def concepts(cfg, misses, results):
                     streak, last_day = streak + 1, day
                     moved = moved and streak < 2
         status = "Didn't transfer" if moved else "Fixed" if formok else ["Open", "Retesting", "Holding"][min(streak, 2)]
-        system = collections.Counter(r["system"] for r in rows).most_common(1)[0][0]
+        if not rows and not extra:                       # answered right and never missed
+            status = "No miss yet"
+        system = collections.Counter(r["system"] for r in rows).most_common(1)[0][0] if rows else first["system"]
         evidence = sum(r["w"] * 0.5 ** (max(0, (today() - r["d"]).days) / HALF_LIFE) for r in rows) + extra
         srcs = {r["source"] for r in rows}
-        base = evidence ** 0.5 * STATUS_MULT[status] * (1.25 if len(srcs) > 1 else 1)   # sqrt: the 6th miss adds less than the 1st
+        base = evidence ** 0.5 * STATUS_MULT.get(status, 0) * (1.25 if len(srcs) > 1 else 1)   # sqrt: the 6th miss adds less than the 1st
         out.append(dict(slug=slug, name=title(slug, cfg), base=base, score=base * weight(cfg, system) / mean_w, system=system, status=status,
                         streak=streak, due=ev[-1][0] + dt.timedelta(days=GAPS[min(streak, 3)] + wait), sources=srcs, sure_wrong=sure_wrong,
-                        rows=sorted(rows, key=lambda r: r["d"], reverse=True), subjects={r["subject"] for r in rows}))
+                        rows=sorted(rows, key=lambda r: r["d"], reverse=True), subjects={r["subject"] for r in rows} or {first["subject"]},
+                        rule=first.get("rule", "")))
     return sorted(out, key=lambda c: -c["score"])
 
 
 def pick(c):
+    if not c["rows"]:                                    # guessed or needed help, but never missed
+        return c["rule"], ""
     r = max(c["rows"], key=lambda r: (r["w"], r["d"]))
     swap = r["picked_to_answer"]
     return r["rule"], "" if swap.startswith("?") else swap
@@ -635,7 +847,7 @@ def set_aside(path):
 
 def write_page(path, text):
     """Write a Weak Spots page. A note of the student's that already has that name is renamed first."""
-    if path.exists() and not made_by_lacuna(path):
+    if path.exists() and not made_by_lacuna(path) and (path.is_dir() or path.stat().st_size):
         set_aside(path)
     path.write_text(text, encoding="utf8")
 
@@ -653,8 +865,8 @@ def write_own(rel, lines):
     """Write the Dashboard or the brief. If the file there isn't Lacuna's, it's the student's, so it is renamed first."""
     path = ROOT / rel
     if path.is_file():
-        try:
-            mine = OWN_PAGES[rel].search(path.read_text(encoding="utf8"))
+        try:                                             # an empty file is one a full disk cut short
+            mine = not path.stat().st_size or OWN_PAGES[rel].search(path.read_text(encoding="utf8"))
         except ValueError:                               # not text Lacuna wrote
             mine = None
         if not mine:
@@ -677,11 +889,36 @@ def note_link(rel, heading=""):
     return f"[[{rel[:-3]}{'#' + h if h else ''}|{stem}{': ' + h if h else ''}]]"
 
 
-def in_your_notes(cs):
-    """{topic code: a line linking the student's own passages on it}. Says so when there's nothing under any name."""
+def cited(note):
+    """The passage a tutor said it used ("Sources/Renal/SIADH.md:14") as (file, heading) if the note is still there,
+    or anywhere else in Sources/ under the same name."""
+    import find
+    m = re.match(r"(.+?\.md)(?::(\d+))?\b", note)
+    if not m:
+        return None
+    docs = find.documents()
+    if "by_name" not in find._cache:
+        names = find._cache["by_name"] = collections.defaultdict(lambda: collections.defaultdict(list))
+        for d in docs:
+            names[Path(d[0]).name][d[0]].append((d[1], d[2]))
+    files = find._cache["by_name"].get(Path(m.group(1)).name, {})
+    rel = m.group(1) if m.group(1) in files else next(iter(files)) if len(files) == 1 else None
+    if rel is None:
+        return None
+    above = [h for line, h in files[rel] if line <= int(m.group(2) or 1)]
+    return rel, above[-1] if above else ""
+
+
+def in_your_notes(cs, notes=None):
+    """{topic code: a line linking the student's own passages on it}: first the ones the tutor used, then the ones that
+    use the topic's name. Says so when there's nothing under any name."""
     import find
     out = {}
     for c in cs:
+        used = list(dict.fromkeys(x for x in map(cited, reversed((notes or {}).get(c["slug"], []))) if x))[:2]
+        if used:
+            out[c["slug"]] = "In your notes: " + " · ".join(note_link(*x) for x in used)
+            continue
         q = c["slug"].replace("-", " ")
         docs, rows = find.holding(find.part_keys(q))   # passages with every word of the topic, under any of its names
         best = []
@@ -696,7 +933,7 @@ def in_your_notes(cs):
                 seen.add(rel)
                 links.append(note_link(rel, heading))
         out[c["slug"]] = (("Closest in your notes: " if best[0][0] else "In your notes: ") + " · ".join(links) if links
-                          else "**Not found in your notes** under this name.")
+                          else "No note found under this name.")
     return out
 
 
@@ -705,7 +942,7 @@ def targets(cs, cfg):
     for c in cs:
         rule, swap = pick(c)
         n = len(c["rows"])
-        o.append(f"| **{link(c, cfg)}** | {cell(rule)} | {cell(swap)} | {n} miss{'es' if n != 1 else ''}, {c['status'].lower()} |")
+        o.append(f"| **{link(c, cfg)}** | {cell(rule)} | {cell(swap)} | {n or 'no'} miss{'es' if n != 1 else ''}, {c['status'].lower()} |")
     return o
 
 
@@ -751,14 +988,18 @@ def empty_dashboard(cfg, attention, gaps, pages=()):
 def build(cfg):
     import organize
     import find
-    misses, results, sessions, gaps, exams, errors = load(cfg)
+    find._cache.clear()                                  # a tool that stays open must see notes changed since the last save
+    R = read(cfg)
+    misses, results, sessions, gaps, exams, errors = R.misses, R.results, R.sessions, R.gaps, R.exams, R.errors
     errors += [f"{rel} can't be read, so search and links leave it out. Is it locked, or a link to a file that's gone?" for rel in find.unreadable()]
-    cs = concepts(cfg, misses, results)
+    every = concepts(cfg, misses, results, R.seen)
+    cs = [c for c in every if c["status"] != "No miss yet"]
+    right = [c for c in every if c["status"] == "No miss yet"]
     ahead, nxt = next_exam(cfg)
     inbox = organize.waiting()
     qp, tp = ROOT / "System/review-queue.md", ROOT / "System/tidy-report.md"
-    queue = [x[2:].strip() for x in qp.read_text(encoding="utf8").splitlines() if x.startswith("- ")] if qp.exists() else []
-    tidy_n = sum(x.startswith("- ") for x in tp.read_text(encoding="utf8").splitlines()) if tp.exists() else 0
+    queue = [x[2:].strip() for x in (read_text(qp) or "").splitlines() if x.startswith("- ")] if qp.exists() else []
+    tidy_n = sum(x.startswith("- ") for x in (read_text(tp) or "").splitlines()) if tp.exists() else 0
     attention = []
     if inbox or queue or errors or tidy_n:
         attention = ["> [!warning] Needs attention"] + [f"> - Waiting in Inbox: {n}" for n in inbox] + [f"> - Filed but not logged yet: {n} (say \"sync\")" for n in queue]
@@ -769,6 +1010,11 @@ def build(cfg):
         attention = attention[:-1] or ["> [!warning] Needs attention"]
         attention += [f"> - {unfiled} note{'s aren' if unfiled != 1 else ' isn'}'t filed yet: say \"organize my vault\"", ""]
 
+    unsettled = [c for c in R.waiting if c in R.known or c in {r["code"] for r in misses}]
+    if unsettled:
+        attention = attention[:-1] or ["> [!warning] Needs attention"]
+        attention += [f"> - {len(unsettled)} new topic{'s' if len(unsettled) != 1 else ''} not compared with your older ones yet, so one weakness may show twice: say \"tidy\"", ""]
+
     write_rules()
     ws = ROOT / "Weak Spots"
     for p in ws.glob("*.md"):
@@ -776,16 +1022,16 @@ def build(cfg):
             p.unlink()
     pages = write_subject_pages(cfg, cs)
 
-    if not cs:
+    if not every:
         write_own("Dashboard.md", empty_dashboard(cfg, attention, gaps, pages))
-        write_brief(cfg, nxt, [], [])
+        write_brief(cfg, nxt, [], [], [])
         return misses, cs, sessions, errors
 
     live = [c for c in cs if c["status"] != "Fixed"]
     due = sorted([c for c in live if c["due"] <= today()], key=lambda c: (c["due"], -c["score"]))
     L = ["---", "cssclasses: [dashboard]", "---", "# Lacuna", "", f"*Updated {nice(today())}. This page rebuilds itself; don't edit it.*", ""]
     L += countdown(ahead) + attention
-    L += ["## Do this next" + (f": {nxt['name']}" if nxt else ""), "", "Your biggest gaps, weighted by how much of the exam they cover.", ""] + targets(live[:8], cfg) + [""]
+    L += ["## Do this next" + (f": {nxt['name']}" if nxt else ""), "", "Your biggest gaps, weighted by how much of the exam they cover.", ""] + (targets(live[:8], cfg) if live else ["No misses logged yet."]) + [""]
     L += ["## Retest cold today", ""]
     L += ([f"- **{link(c, cfg, False)}**: {c['status'].lower()}, {c['streak']} cold in a row" for c in due[:6]]
           or ["Nothing due. Retests come back 3, 10 and 30 days after each cold right answer."]) + [""]
@@ -796,20 +1042,25 @@ def build(cfg):
         L += [f"- **{link(c, cfg, False)}**: sure and wrong {len(c['sure_wrong'])}x, last on {short(max(c['sure_wrong']))}"
               for c in sorted(sure, key=lambda c: -len(c["sure_wrong"]))[:8]] + [""]
 
-    un = untested(cfg, misses, results, cs)
+    if right:
+        L += ["## Right so far", "", "Answered right in tutoring and never missed, newest first. Only a practice exam shows it holds.", "",
+              " · ".join(c["name"] for c in sorted(right, key=lambda c: -c["due"].toordinal())[:12]) + (f" · and {len(right) - 12} more" if len(right) > 12 else ""), ""]
+
+    un = untested(cfg, misses, results, every)
     if un:
         L += ["## Untested", "", "Little or no evidence yet, biggest share of the exam first. No misses here doesn't mean you know it.", "",
               "| System | Share of the exam | Data points |", "|---|---|---|"]
         L += [f"| {name} | {cfg['systems'][k][1]}-{cfg['systems'][k][2]}% | {n} |" for w, k, name, n in un] + [""]
 
-    L += ["## By system", "", "| System | Share of the exam | Misses | Still open | Priority |", "|---|---|---|---|---|"]
     agg = []
     for k, v in cfg["systems"].items():
         g = [c for c in cs if c["system"] == k]
         if g:
             agg.append((sum(c["score"] for c in g), v[0], f"{v[1]}-{v[2]}%", sum(len(c["rows"]) for c in g),
                         sum(c["status"] in ("Open", "Didn't transfer") for c in g), len(g)))
-    top = max(a[0] for a in agg) or 1
+    if agg:
+        L += ["## By system", "", "| System | Share of the exam | Misses | Still open | Priority |", "|---|---|---|---|---|"]
+    top = max([a[0] for a in agg] or [1]) or 1
     for s, name, share, n, op, tot in sorted(agg, reverse=True):
         L.append(f"| [[Weak Spots/{page(name)}\\|{name}]] | {share} | {n} | {op} of {tot} | {'█' * max(1, round(10 * s / top))} |")
     L += ["", "Every miss by block, and your notes: " + subject_links(pages), ""]
@@ -850,13 +1101,13 @@ def build(cfg):
           for p, d, n in sorted(sessions, key=lambda x: x[1], reverse=True)[:5]] or ["None yet. Say \"teach me\" to start one."]
     log = ROOT / "Tutor/Coach Log.md"
     if log.exists():
-        m = re.search(r"^## (.+?)\n(.*?)(?=^## |\Z)", log.read_text(encoding="utf8"), re.S | re.M)
+        m = re.search(r"^## (.+?)\n(.*?)(?=^## |\Z)", read_text(log) or "", re.S | re.M)
         if m:
             L += ["", f"> [!tip] Latest weekly review: {m.group(1).strip()}"] + ["> " + x for x in m.group(2).strip().splitlines()]
     L += ["", "---", "[[Start Here]] · [[Tutor/Plan|Plan]] · [[Tutor/Rules|Rules]] · [[Tutor/Playbook|Playbook]] · [[Tutor/Error Types|Error types]]"]
     write_own("Dashboard.md", L)
 
-    where = in_your_notes(cs)
+    where = in_your_notes(cs, R.notes)
     for k, v in cfg["systems"].items():
         g = [c for c in cs if c["system"] == k]
         if not g:
@@ -864,15 +1115,20 @@ def build(cfg):
         o = [f"# {v[0]}", "", f"*About {v[1]}-{v[2]}% of the exam. Most important first. This page rebuilds itself.*", ""]
         for c in g:
             o += [f"## {c['name']}", "", f"**{c['status']}** · {', '.join(sorted(c['subjects']))} · code `{c['slug']}` · next cold retest {short(c['due'])}", "",
-                  where[c["slug"]], "", f"> {pick(c)[0]}", "", "| You picked → answer | Rule | Why missed | From |", "|---|---|---|---|"]
+                  where[c["slug"]], "", f"> {pick(c)[0]}", ""]
+            if not c["rows"]:
+                o += ["Guessed or needed a hint, but not missed.", ""]
+                continue
+            o += ["| You picked → answer | Rule | Why missed | From |", "|---|---|---|---|"]
             o += [f"| {cell(r['picked_to_answer'])} | {cell(r['rule'])} | {r['error'] or '?'} | {cell(r['source'])}{' Q' + r['q'] if r['q'] else ''} |" for r in c["rows"]] + [""]
         write_page(ws / f"{page(v[0])}.md", "\n".join(o))
-    write_brief(cfg, nxt, live, due)
+    write_brief(cfg, nxt, live, due, right)
     return misses, cs, sessions, errors
 
 
 def misses_note_name(subject):
-    return re.sub(r'[\\/:*?"<>|#^\[\]]+', "-", subject).strip(" -.") + " misses"
+    from organize import shorten
+    return shorten(re.sub(r'[\\/:*?"<>|#^\[\]]+', "-", subject).strip(" -.")) + " misses"
 
 
 def subject_links(pages):
@@ -944,7 +1200,7 @@ def write_subject_pages(cfg, cs):
     return pages
 
 
-def write_brief(cfg, nxt, live, due):
+def write_brief(cfg, nxt, live, due, right=()):
     """Plain-text brief any AI tool can read: what to retest, what to drill, and the codes to log with."""
     b = [f"Lacuna brief, {today().isoformat()}", ""]
     b.append(f"NEXT EXAM: {nxt['name']}, {nxt['date']}, {(dt.date.fromisoformat(nxt['date']) - today()).days} days." if nxt else "NEXT EXAM: no date set (edit System/config.json).")
@@ -954,8 +1210,10 @@ def write_brief(cfg, nxt, live, due):
     for i, c in enumerate(live[:12], 1):
         rule, swap = pick(c)
         b.append(f"{i}. [{c['slug']}] {rule}" + (f" TRAP: {swap.split('→')[0].strip()}." if "→" in swap else ""))
+    if right:
+        b += ["", "RIGHT SO FAR, never missed. Log with these codes too: " + ", ".join(c["slug"] for c in right[:30])]
     if not live:
-        b.append("No data yet. Ask what they want to study, or start with the biggest system on the blueprint.")
+        b.append("No misses yet. Ask what they want to study, or start with the biggest system on the blueprint.")
     b += ["", "SYSTEM CODES for new topics: " + ", ".join(cfg["systems"]),
           "ERROR TYPES: " + ", ".join(ERRORS),
           "ASK HOW SURE THEY WERE after each answer: " + ("yes" if cfg.get("ask_confidence", True) else "no"),
@@ -1033,10 +1291,11 @@ def main(argv):
         print(f"PROBLEM: Lacuna isn't set up yet. Run: {command()} setup")
         return 1
     if argv[:1] == ["check"]:
-        errors = load(cfg)[-1]
+        errors = read(cfg).errors
         print(f"Checked. {len(errors)} problem(s).")
     else:
-        misses, cs, ss, errors = build(cfg)
+        with vault.one_at_a_time():
+            misses, cs, ss, errors = build(cfg)
         _, nxt = next_exam(cfg)
         import organize
         unfiled = len(organize.unfiled_notes())

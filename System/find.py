@@ -127,7 +127,7 @@ def unreadable():
 def layers():
     """{layer: [folder names]} from config.json, or the defaults for a vault set up before layers existed."""
     try:
-        found = json.loads(CONFIG.read_text(encoding="utf8")).get("layers")
+        found = json.loads(CONFIG.read_text(encoding="utf-8-sig")).get("layers")
     except (OSError, ValueError):
         found = None
     if not isinstance(found, dict):

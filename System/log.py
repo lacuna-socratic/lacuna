@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Saves tutoring results the moment they're graded, so a session that just stops is still logged.
+"""Saves result lines typed or pasted as text, for an AI or a student that writes them by hand. A tutor in this folder
+uses System/record.py instead, which keeps more about each answer.
 
   python3 System/log.py psych "WRONG | lithium-toxicity | picked haloperidol | sure" "CORRECT | nms | cold"
 
@@ -8,13 +9,37 @@ become a dash, so OB/GYN is saved in "... OB-GYN.md". Every line is checked firs
 if any line is wrong, nothing is saved and it says why. Line formats are in Sessions/_template.md.
 Then it rebuilds the Dashboard, Weak Spots and brief, so they always include the last answer.
 """
-import datetime as dt, sys
+import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import lacuna, organize  # noqa: E402
+import lacuna, record, tidy, vault  # noqa: E402
 
-TEMPLATE_HEAD = "# Session {date} {subject}\n\nwhere: {where}\n\n"
+
+def check(raw, cfg, R, rules):
+    """One typed line as it will be saved, and the topic it starts, if any. Raises NotSaved with what's wrong."""
+    line = lacuna.clean_line(raw if raw.lstrip().startswith(("-", "*")) else "- " + raw)
+    r = lacuna.parse_result(line, cfg["systems"])
+    if r is None or r[0] is None:
+        raise record.NotSaved(r[1] if r else "not a result line (CORRECT, GUESSED, HINT, WRONG, FORM-OK, SEEN, FOLLOW-UP, NEW or GAP)")
+    kind, f = r
+    if kind == "FIX":
+        raise record.NotSaved("to correct a grade, use System/record.py with action \"fix\"")
+    if kind in ("GAP", "FOLLOW-UP"):
+        return line, None
+    code = lacuna.one_name(f["concept"], R.same)
+    if kind in ("NEW", "SEEN"):
+        rules[code] = (rules.get(code, "") + " " + f["rule"]).strip()
+        return line, code
+    if code not in rules and R.ledger_ok:
+        like = record.closest(code, f["note"], rules, 5)
+        raise record.NotSaved(f"'{code}' isn't a topic yet. Missed it: NEW | subject | system | code | picked → answer | rule | error type. "
+                              "Right the first time: SEEN | subject | system | code | CORRECT | what it tests"
+                              + (f". Or use one that's already there: {', '.join(like)}" if like else ""))
+    if code in R.seen and code not in {m["concept"] for m in R.misses} and kind in ("CORRECT", "GUESSED", "HINT"):
+        s = R.seen[code]                                 # never missed, so it's kept the way older versions of Lacuna skip
+        line = " | ".join(["- SEEN", s["subject"], s["system"], code, kind, s["rule"]] + ([f["conf"]] if f["conf"] else []))
+    return line, None
 
 
 def main(argv):
@@ -26,44 +51,42 @@ def main(argv):
         print(f"NOTHING SAVED: Lacuna isn't set up yet. Run: {lacuna.command()} setup")
         return 1
     subject, lines = argv[0].strip(), [a.strip() for a in argv[1:] if a.strip()]
-    misses, *_ = lacuna.load(cfg)
-    known = {r["concept"] for r in misses}
-    out, problems, twins = [], [], []
-    for raw in lines:
-        line = lacuna.clean_line(raw if raw.lstrip().startswith(("-", "*")) else "- " + raw)
-        r = lacuna.parse_result(line, cfg["systems"])
-        if r is None or r[0] is None:
-            problems.append(f"{raw!r}: {r[1] if r else 'not a result line (CORRECT, GUESSED, HINT, WRONG, FORM-OK, NEW or GAP)'}")
-            continue
-        kind, f = r
-        if kind == "NEW":
-            if f["concept"] not in known:
-                import tidy
-                twins += [(f["concept"], k) for k in known if tidy.topic_key(k) == tidy.topic_key(f["concept"])]
-            known.add(f["concept"])
-        elif kind != "GAP" and f["concept"] not in known:
-            problems.append(f"{raw!r}: '{f['concept']}' isn't a topic yet. Use NEW | subject | system | code | picked → answer | rule | error type")
-            continue
-        out.append(line)
-    if problems:
-        print("NOTHING SAVED. Fix these and run it again:")
-        for p in problems:
-            print("  - " + p)
-        return 1
-    day = lacuna.today().isoformat()
-    path = lacuna.ROOT / "Sessions" / f"{day} {organize.safe_name(' '.join(subject.split()))}.md"
-    path.parent.mkdir(exist_ok=True)
-    if not path.exists():
-        path.write_text(TEMPLATE_HEAD.format(date=day, subject=subject, where="AI tutor"), encoding="utf8")
-    with open(path, "a", encoding="utf8") as f:
-        f.write("\n".join(out) + "\n")
-    print(f"SAVED {len(out)} line(s) to Sessions/{path.name}")
-    for new, old in twins:
-        print(f"NOTE: {new} looks like the topic already logged as {old}. If it's the same, use {old} from now on.")
-    try:
-        lacuna.build(cfg)
-    except Exception as e:                               # the answer is already saved: never report it as lost
-        print(f"NOTE: the answer is saved, but the Dashboard couldn't be rebuilt ({e}). Run: {lacuna.command()}")
+    with vault.one_at_a_time():
+        R = lacuna.read(cfg)
+        rules = record.rules_of(R)
+        old, out, new, problems = set(rules), [], [], []
+        for raw in lines:
+            try:
+                line, code = check(record.flat(raw), cfg, R, rules)
+            except record.NotSaved as e:
+                problems.append(f"{raw!r}: {e}")
+                continue
+            out.append(line)
+            if code and code not in old and code not in new:
+                new.append(code)
+        if problems or not out:
+            print("NOTHING SAVED. Fix these and run it again:")
+            for p in problems or ["there's no result line"]:
+                print("  - " + p)
+            return 1
+        try:
+            path, _ = record.write_log(subject, "\n".join(out) + "\n")
+        except OSError as e:
+            print(f"NOTHING SAVED: the log couldn't be written ({e.strerror or e}). Is the disk full, or the file open in another program?")
+            return 1
+        print(f"SAVED {len(out)} line(s) to Sessions/{path.name}")
+        try:
+            for code in new:
+                twin = next((k for k in old if tidy.topic_key(k) and tidy.topic_key(k) == tidy.topic_key(code)), None)
+                if twin:
+                    print(f"NOTE: {code} looks like the topic already logged as {twin}. If it's the same, use {twin} from now on.")
+                ask = record.ask_about(code, R, rules)
+                if ask:
+                    print(f"SAME OR DIFFERENT? {code} is new. Closest topics: " + "; ".join(f"{c['topic']} ({c['tests']})" for c in ask["closest"]))
+                    print(f"  Settle it: {lacuna.command('record')} with {{\"action\": \"topic\", \"new\": \"{code}\", \"same_as\": \"<code>\" or null}}")
+            lacuna.build(cfg)
+        except Exception as e:                           # the answer is already saved: never report it as lost
+            print(f"NOTE: the answer is saved, but the Dashboard couldn't be rebuilt ({e}). Run: {lacuna.command()}")
     return 0
 
 

@@ -10,8 +10,16 @@ The plugin is the folder that carries .claude-plugin/plugin.json. The release ZI
 folder out (see .gitattributes), so a vault made from the ZIP always uses its own folder.
 LACUNA_VAULT, if set, names the vault outright. Nothing here stores the vault's path.
 """
+import contextlib
 import os
+import sys
+import time
 from pathlib import Path
+
+# Every script prints UTF-8. Windows otherwise uses an older encoding that stops at symbols like "≤".
+for _stream in (sys.stdin, sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure") and (_stream.encoding or "").lower().replace("-", "") != "utf8":
+        _stream.reconfigure(encoding="utf-8", errors="replace")
 
 CODE = Path(__file__).resolve().parent          # the System/ folder these scripts are in
 HOME = CODE.parent                              # the vault (ZIP) or the plugin
@@ -53,6 +61,40 @@ def find_root():
 
 
 ROOT = find_root()
+
+
+@contextlib.contextmanager
+def one_at_a_time(wait=30):
+    """Saves and rebuilds take turns, so two chats saving at once can't leave the Dashboard behind. Uses the settings
+    file as the lock, so it adds no file; the computer lets go of it by itself if a script is stopped. If the folder
+    can't be locked (some cloud and network folders), it carries on without."""
+    try:
+        f = open(ROOT / "System" / "config.json", "rb+")
+    except OSError:
+        yield
+        return
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(1 << 30)                              # past the end of the file, so reading it still works
+            grab = lambda: msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)     # noqa: E731
+        else:
+            import fcntl
+            grab = lambda: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)      # noqa: E731
+        until = time.monotonic() + wait
+        while True:
+            try:
+                grab()
+                break
+            except (BlockingIOError, PermissionError):   # someone else is saving
+                if time.monotonic() > until:
+                    break
+                time.sleep(0.02)
+            except OSError:
+                break
+        yield
+    finally:
+        f.close()
 
 
 def command(tool="lacuna"):

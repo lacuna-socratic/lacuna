@@ -20,7 +20,7 @@ What it promises:
 - A note stays put, and is listed, when moving it would break a link written with its folder path.
 - Every move is written to System/organize-log.csv before it happens, so undo works even if it was interrupted.
 """
-import csv, datetime as dt, json, os, re, shutil, subprocess, sys
+import csv, datetime as dt, hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -85,7 +85,7 @@ STUDY_FILES = {".md", ".txt", ".csv", ".tsv", ".html", ".htm", ".docx", ".pdf"}
 
 def config():
     try:
-        cfg = json.loads((ROOT / "System/config.json").read_text(encoding="utf8"))
+        cfg = json.loads((ROOT / "System/config.json").read_text(encoding="utf-8-sig"))
         return cfg if isinstance(cfg, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -93,7 +93,16 @@ def config():
 
 def safe_name(name):
     """A subject or topic as a folder or page name that every computer and Obsidian accept."""
-    return re.sub(r'[\\/:*?"<>|#^\[\]]+', "-", str(name)).strip(" -.") or "Unnamed"
+    return shorten(re.sub(r'[\\/:*?"<>|#^\[\]]+', "-", str(name)).strip(" -.")) or "Unnamed"
+
+
+def shorten(name, limit=180):
+    """A file name can hold about 255 bytes. A longer one is cut, with a few letters worked out from the whole name so
+    that two long names stay apart."""
+    raw = name.encode("utf8")
+    if len(raw) <= limit:
+        return name
+    return raw[:limit - 8].decode("utf8", "ignore").rstrip(" -.") + "-" + hashlib.sha256(raw).hexdigest()[:6]
 
 
 def subjects(cfg=None):
@@ -554,7 +563,9 @@ def rebuild():
     find._cache.clear()                                  # notes have moved since they were read
     cfg = lacuna.load_cfg()
     if cfg is not None:
-        for e in lacuna.build(cfg)[-1]:
+        with vault.one_at_a_time():
+            errors = lacuna.build(cfg)[-1]
+        for e in errors:
             print("PROBLEM:", e)
         print("Rebuilt the Dashboard and every link.")
 

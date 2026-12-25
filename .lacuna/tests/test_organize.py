@@ -322,7 +322,7 @@ class Links(LawVault):
         self.v.run("lacuna.py")
         page = self.v.read("Weak Spots/Torts.md")
         self.assertIn("In your notes: [[Sources/Torts/Outlines/Negligence#Duty of care|Negligence: Duty of care]]", page)
-        self.assertIn("**Not found in your notes** under this name.", page)
+        self.assertIn("No note found under this name.", page)
         self.assertIn("(Sources/Torts/Outlines/Odd%20%231%20%5Bdraft%5D.md)", page)
         subject = self.v.read("Weak Spots/Torts misses.md")
         for name in ("Negligence", "Big Book", "Odd%20"):
