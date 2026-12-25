@@ -61,6 +61,22 @@ class FirstAnswerTest(unittest.TestCase):
         self.assertIn("DKA fluids", v.read("Weak Spots/Endocrine.md"))
 
 
+class ScoreOnlyTest(unittest.TestCase):
+    def test_a_score_with_no_misses_shows(self):
+        """The Dashboard used to say "No data yet" when the only thing logged was a practice exam score."""
+        v = Vault()
+        self.addCleanup(v.close)
+        v.run("lacuna.py", "setup", "--defaults")
+        self.assertIn("No data yet", v.read("Dashboard.md"))
+        r = subprocess.run([sys.executable, "System/record.py"], cwd=v.dir, env=dict(os.environ, LACUNA_TODAY=TODAY), capture_output=True, text=True, encoding="utf8",
+                           input=json.dumps(dict(action="exam", subject="psych", exam="Form 3", date=TODAY, kind="form", score=88, timed=True, looked_up=False)))
+        self.assertTrue(json.loads(r.stdout)["saved"], r.stdout + r.stderr)
+        page = v.read("Dashboard.md")
+        self.assertNotIn("No data yet", page)
+        self.assertIn("| Form 3 | form | 88 |", page)
+        self.assertIn("No misses logged yet.", page)
+
+
 class AnswerTest(RecordCase):
     def test_a_right_answer_on_a_topic_never_missed_is_kept(self):
         r = self.answer("dka-fluids", "CORRECT", system="endocrine", rule="DKA: saline before insulin", **DONE)

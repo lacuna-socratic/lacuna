@@ -1100,7 +1100,7 @@ def build(cfg):
             p.unlink()
     pages = write_subject_pages(cfg, cs)
 
-    if not every:
+    if not every and not exams:
         write_own("Dashboard.md", empty_dashboard(cfg, attention, gaps, pages))
         write_brief(cfg, nxt, [], [], [])
         return misses, cs, sessions, errors

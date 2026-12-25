@@ -181,7 +181,7 @@ The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its 
 
 For each upgrade, answer these before merging:
 
-1. Do the tests still pass (248 at v0.7.0), and does the sample vault give the same table? If not, was the change intended?
+1. Do the tests still pass (249 at v0.7.0), and does the sample vault give the same table? If not, was the change intended?
 2. Does a vault made with v0.7.0 open and keep its full history?
 3. Which rules above moved from code to instruction, or the other way?
 4. Does it add an install, an account, a network call or a paid plan?

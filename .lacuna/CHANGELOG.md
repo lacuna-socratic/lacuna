@@ -2,7 +2,7 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
-## [0.7.0] - unreleased
+## [0.7.0] - 2026-12-25
 
 **Some topics may move a little.** Follow-up questions no longer lower a topic, so new sessions score differently from old ones. Answers you already saved keep the score they had. No answer, miss or note is changed or lost.
 
@@ -34,6 +34,7 @@ All notable changes to Lacuna. Versions follow [semantic versioning](https://sem
 - With "C" and "C#" as two subjects, misses for C# no longer show on C's page.
 - "Update Lacuna" no longer says you changed a file you never touched.
 - A very long subject name no longer stops a save.
+- A practice exam score shows on the Dashboard even before you've logged a miss.
 - If the disk fills up partway through a save, the file goes back to how it was and you're told the answer wasn't saved.
 
 ## [0.6.2] - 2026-12-24
