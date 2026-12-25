@@ -398,7 +398,7 @@ class SafetyTest(RecordCase):
         env = dict(os.environ, LACUNA_TODAY=TODAY)
         ps = []
         for i in range(8):
-            p = subprocess.Popen([sys.executable, "System/record.py"], cwd=self.v.dir, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            p = subprocess.Popen([sys.executable, "System/record.py"], cwd=self.v.dir, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf8")
             p.stdin.write(json.dumps(dict(subject="im", topic="hcm-preload", result="WRONG", question=f"q{i}", answer="a")))
             ps.append(p)
         for p in ps:
@@ -418,7 +418,7 @@ class SafetyTest(RecordCase):
                 "print(json.dumps(record.save(json.loads(sys.argv[2]))))\n")
         for limit, entry in ((len(log.encode()) + 20, dict(subject="im", topic="hcm-preload", result="WRONG", answer="y" * 300)),
                              (len(ledger.encode()) + 100, EXAM)):
-            r = subprocess.run([sys.executable, "-c", code, str(limit), json.dumps(entry)], cwd=self.v.dir, capture_output=True, text=True,
+            r = subprocess.run([sys.executable, "-c", code, str(limit), json.dumps(entry)], cwd=self.v.dir, capture_output=True, text=True, encoding="utf8",
                                env=dict(os.environ, LACUNA_TODAY=TODAY))
             got = json.loads(r.stdout)
             self.assertFalse(got["saved"], got)
@@ -433,7 +433,7 @@ class SafetyTest(RecordCase):
         code = ("import sys, json; sys.path.insert(0, 'System'); import resource, signal, record\n"
                 "signal.signal(signal.SIGXFSZ, signal.SIG_IGN); resource.setrlimit(resource.RLIMIT_FSIZE, (6000, 6000))\n"
                 "print(json.dumps(record.save(json.loads(sys.argv[1]))))\n")
-        r = subprocess.run([sys.executable, "-c", code, json.dumps(EXAM)], cwd=self.v.dir, capture_output=True, text=True, env=dict(os.environ, LACUNA_TODAY=TODAY))
+        r = subprocess.run([sys.executable, "-c", code, json.dumps(EXAM)], cwd=self.v.dir, capture_output=True, text=True, encoding="utf8", env=dict(os.environ, LACUNA_TODAY=TODAY))
         self.assertFalse(json.loads(r.stdout)["saved"], r.stdout)
         self.assertEqual((self.v.read("System/misses.csv"), self.v.read("System/exams.csv")), before)
 
@@ -556,7 +556,7 @@ class SafetyTest(RecordCase):
                 "lacuna.dt.datetime = D; print(lacuna.today())")
         env = {k: v for k, v in os.environ.items() if k != "LACUNA_TODAY"}
         for h, day in ((3, "2026-12-31"), (4, "2027-01-01")):
-            r = subprocess.run([sys.executable, "-c", code.format(h=h)], cwd=self.v.dir, env=env, capture_output=True, text=True)
+            r = subprocess.run([sys.executable, "-c", code.format(h=h)], cwd=self.v.dir, env=env, capture_output=True, text=True, encoding="utf8")
             self.assertEqual(r.stdout.strip(), day, r.stderr)
 
     def test_prints_utf8_when_the_computer_does_not(self):

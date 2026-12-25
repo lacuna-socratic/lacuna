@@ -140,7 +140,7 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 | Session lines are added, never rewritten: corrections and joins are new lines | Code and tests |
 | A practice exam is saved whole or not at all, never twice, with its weight set from how it was taken | Code and tests |
 | A new topic is compared with the closest ones | Code asks until it's settled, and the Dashboard shows it; the choice is the AI's |
-| Two saves at once take turns | Code and tests on Mac and Linux; the Windows lock is untested |
+| Two saves at once take turns | Code and tests, on Linux, Mac and Windows |
 | No script sends notes or answers anywhere | Code: only `update.py` uses the network, to download and to read the latest version's number |
 | The vault can be moved or renamed | Test: no full path is ever saved |
 | No copyrighted study text or patient details in the repo | Automatic content check on every change |
@@ -156,7 +156,7 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 1. **Edits inside a generated page are lost.** A rebuild keeps any file in `Weak Spots/` that Lacuna didn't make, but text typed into one of Lacuna's own pages is replaced.
 2. **"Didn't transfer" doesn't check for tutoring.** A topic answered right on one practice exam and missed on the next gets this status even if it was never tutored.
 3. **Saving rebuilds everything.** `record.py` runs the full rebuild after each save. In test vaults that took about 0.2 seconds with 50 notes, 0.5 with 300 and 2 with 1,500.
-4. **The hooks call `python3`.** Windows computers often don't have that name, so the hooks may fail there. Untested.
+4. **The hooks' commands look odd.** Python has a different name on many Windows computers, and Claude Code runs hooks in Git Bash or PowerShell there. One line has to work in all of them: `sh` runs the first half and PowerShell the second. Tested by running the commands on Windows, not inside the Claude app.
 5. **Search matches words, not meaning.** It knows abbreviations the notes spell out and the student's own synonym list.
 6. **File types.** PDFs need `pdftotext` or `pypdf`. Pictures, scans, recordings and older `.doc`, `.ppt` and `.xls` files aren't read; the student is told what to do instead. Pictures and charts inside a file don't carry over.
 7. **An older version sees less.** v0.6.2 can open a v0.7.0 vault, but it skips right answers on never-missed topics, follow-ups, corrections and joins, and says "no results found" for a log that holds only those.
@@ -181,7 +181,7 @@ The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its 
 
 For each upgrade, answer these before merging:
 
-1. Do the tests still pass (247 at v0.7.0), and does the sample vault give the same table? If not, was the change intended?
+1. Do the tests still pass (248 at v0.7.0), and does the sample vault give the same table? If not, was the change intended?
 2. Does a vault made with v0.7.0 open and keep its full history?
 3. Which rules above moved from code to instruction, or the other way?
 4. Does it add an install, an account, a network call or a paid plan?

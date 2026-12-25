@@ -29,7 +29,7 @@ TOOLS = ("find", "log", "ingest", "clean", "tidy", "migrate", "update", "guard",
 
 def tracked(into, leave_out=()):
     out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=REPO,
-                         capture_output=True, text=True, check=True).stdout.split("\0")
+                         capture_output=True, text=True, encoding="utf8", check=True).stdout.split("\0")
     for rel in out:
         if rel and not rel.startswith(leave_out) and (REPO / rel).is_file():
             (into / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -46,7 +46,7 @@ def files(root):
 
 
 def release_tags():
-    out = subprocess.run(["git", "tag", "--list", "v*"], cwd=REPO, capture_output=True, text=True).stdout.split()
+    out = subprocess.run(["git", "tag", "--list", "v*"], cwd=REPO, capture_output=True, text=True, encoding="utf8").stdout.split()
     return sorted(out, key=lambda t: tuple(int(x) for x in t[1:].split(".")))
 
 
@@ -67,7 +67,7 @@ class Plugin(unittest.TestCase):
         env["LACUNA_TODAY"] = TODAY
         tool, rest = (args[0], args[1:]) if args and args[0] in TOOLS else ("lacuna", args)
         return subprocess.run([sys.executable, str(self.plugin / "System" / f"{tool}.py"), *rest], cwd=cwd, env=env,
-                              input=stdin, capture_output=True, text=True)
+                              input=stdin, capture_output=True, text=True, encoding="utf8")
 
     def folder(self, name):
         d = self.tmp / name
@@ -226,7 +226,7 @@ class Plugin(unittest.TestCase):
     # ------------------------------------------------------------ /lacuna migrate
 
     def set_up_zip_vault(self, vault):
-        r = subprocess.run([sys.executable, "System/lacuna.py", "setup", "--defaults"], cwd=vault, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "System/lacuna.py", "setup", "--defaults"], cwd=vault, capture_output=True, text=True, encoding="utf8")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         for rel, text in STUDENT.items():
             (vault / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -331,9 +331,9 @@ class Plugin(unittest.TestCase):
             return {"sh": ["/bin/sh", "-c"]}
         found = {"PowerShell": ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]}
         git = shutil.which("git")
-        bash = Path(git).resolve().parents[1] / "bin/bash.exe" if git else None
-        if bash and bash.exists():
-            found["Git Bash"] = [str(bash), "-c"]
+        for up in Path(git).resolve().parents if git else ():       # git.exe can sit in Git/cmd or deeper
+            if (up / "bin/bash.exe").exists():
+                found["Git Bash"] = [str(up / "bin/bash.exe"), "-c"]
         return found
 
     def test_hooks_find_python_under_any_name(self):

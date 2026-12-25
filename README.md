@@ -79,7 +79,7 @@ The top level of this repo **is** the vault, so the folder you download Lacuna i
 
 You can move or rename your vault folder any time. Nothing stores where it lives.
 
-When Claude opens the folder, a small hook in `.claude/settings.json` runs `python3 System/lacuna.py hello` to print a one-line status. About once a week it also checks for a new version (see [Privacy](#privacy)).
+When Claude opens the folder, a small hook in `.claude/settings.json` runs `System/lacuna.py hello` to print a one-line status. About once a week it also checks for a new version (see [Privacy](#privacy)).
 
 The website lives in its own repo, [lacuna-socratic/lacuna-site](https://github.com/lacuna-socratic/lacuna-site).
 

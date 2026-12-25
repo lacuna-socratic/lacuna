@@ -281,7 +281,7 @@ class Moves(LawVault):
     def test_git_vault(self):
         (self.v.dir / ".gitignore").unlink() if (self.v.dir / ".gitignore").exists() else None
         self.put("Sources/General/Torts outline.md", "# T\n")
-        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=self.v.dir, capture_output=True, text=True)
+        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=self.v.dir, capture_output=True, text=True, encoding="utf8")
         git("init", "-q"); git("add", "-A"); git("commit", "-qm", "x")
         self.organize("apply", "--yes")
         self.assertIn("R  ", git("status", "--porcelain").stdout)

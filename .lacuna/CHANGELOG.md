@@ -24,7 +24,8 @@ All notable changes to Lacuna. Versions follow [semantic versioning](https://sem
 ### Fixed
 - **`misses.csv` saved by Excel no longer stops saving.** An older text format, Excel's hidden mark and semicolons between columns are all read, and the Dashboard says how to fix the file.
 - Two chats saving at the same moment take turns, so the Dashboard always has both answers.
-- Symbols like ≤ no longer stop search on Windows (tested by imitating Windows, not on a Windows computer).
+- Symbols like ≤ no longer stop search on Windows.
+- On Windows, the start-up message and the save reminder now run when Python isn't called `python3`, with or without Git installed.
 - A date in the future is reported and counts as today, so a mistyped year can't hide a retest.
 - Text and CSV files saved in an older Windows or Excel format keep their symbols when they're imported.
 - Word files with tracked changes show the final text. Words the author had deleted used to come back.

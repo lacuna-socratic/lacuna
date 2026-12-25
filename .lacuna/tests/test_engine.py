@@ -53,7 +53,7 @@ class Vault:
     def run(self, script, *args, stdin=""):
         env = dict(os.environ, LACUNA_TODAY=TODAY)
         return subprocess.run([sys.executable, f"System/{script}", *args], cwd=self.dir, env=env,
-                              input=stdin, capture_output=True, text=True)
+                              input=stdin, capture_output=True, text=True, encoding="utf8")
 
     def read(self, rel):
         return (self.dir / rel).read_text(encoding="utf8")
