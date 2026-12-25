@@ -168,7 +168,7 @@ class LayoutTest(unittest.TestCase):
 
     def test_hook_uses_no_full_path(self):
         hook = (REPO / ".claude/settings.json").read_text(encoding="utf8")
-        self.assertIn("$CLAUDE_PROJECT_DIR", hook)
+        self.assertIn("${CLAUDE_PROJECT_DIR}", hook)
         self.assertNotIn("/Users/", hook)
 
     def test_student_files_stay_out_of_git(self):
