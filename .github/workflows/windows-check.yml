@@ -1,0 +1,55 @@
+name: windows-check
+
+# TEST BRANCH ONLY. Runs everything on Windows and Mac machines. Never merged, tagged or released.
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, python: "3.9" }
+          - { os: windows-latest, python: "3.x" }
+          - { os: macos-latest, python: "3.x" }
+          - { os: macos-latest, python: "system" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.python != 'system'
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Pick Python
+        run: |
+          if [ "${{ matrix.python }}" = system ]; then echo "PY=/usr/bin/python3" >> "$GITHUB_ENV"; else echo "PY=python" >> "$GITHUB_ENV"; fi
+      - name: What this machine has
+        run: $PY --version; $PY -X utf8 .github/windows-check/pyname.py .
+      - name: Engine tests
+        if: always()
+        run: $PY -m unittest discover -s .lacuna/tests
+      - name: Study
+        if: always()
+        run: |
+          code=0
+          D="$PWD/.github/windows-check"; mkdir -p ../fm
+          (cd ../fm; $PY -X utf8 -m venv v; v/Scripts/python -m pip -q install python-pptx python-docx openpyxl || v/bin/python -m pip -q install python-pptx python-docx openpyxl; (v/Scripts/python -X utf8 "$D/mk.py" || v/bin/python -X utf8 "$D/mk.py"))
+          for part in setup notes saving scoring updating; do $PY -X utf8 .github/windows-check/study.py . $part ../fm || code=1; done
+          exit $code
+      - name: Random saves
+        if: always()
+        run: for s in 201 202; do $PY -X utf8 .github/windows-check/fuzz.py $s . || exit 1; done
+      - name: Speed
+        if: always()
+        run: for n in 50 300; do $PY -X utf8 .github/windows-check/speed.py $n .; done
