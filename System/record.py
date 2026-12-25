@@ -63,6 +63,16 @@ def code_of(x):
     return re.sub(r"-{2,}", "-", re.sub(r"[\s_/]+", "-", flat(x).strip("[]").lower())).strip("-")
 
 
+def number_of(q):
+    """A question's number, however it was written: 4, "Q4", "4.0" and "Question 4" are one, and "B2 Q4" is another."""
+    parts = re.findall(r"\d+|[^\W\d_]+", re.sub(r"(?<=\d)\.0+$", "", flat(q).lower()))
+    return "-".join({"block": "b"}.get(x, x) for x in parts if x not in ("q", "question", "no"))
+
+
+def unknown(a, known):
+    return [flat(k) for k in a if k not in known.split()]
+
+
 def yes(x):
     return x is True or flat(x).lower() in ("true", "yes", "1")
 
@@ -275,6 +285,9 @@ def result_line(cfg, R, a, topic, result):
 def answer(cfg, R, a):
     """Save one graded answer. Every one gets a line, right or wrong, on a topic that's there or new."""
     result = flat(a.get("result")).upper()
+    for k in ("followup", "follow-up", "followUp"):
+        if k in a:
+            a = dict(a, follow_up=a[k])
     if result == "GAP":
         return gap(cfg, R, a)
     follow = yes(a.get("follow_up")) or result == "FOLLOW-UP"
@@ -317,6 +330,9 @@ def answer(cfg, R, a):
         out["note"] = f"{typed} was joined to {topic}, so it's saved there"
     if missing:
         out["missing"] = missing
+    odd = unknown(a, "action subject topic result question answer why note graded_by sure system picked rule reason detail follow_up followup follow-up followUp")
+    if odd:
+        out["ignored"] = f"unknown field(s): {', '.join(odd)}"
     if warn:
         out["check"] = warn
     if new:
@@ -407,8 +423,21 @@ def fix(cfg, R, a):
             asked["sure"] = a.get("sure") or old.get("conf")
             asked["detail"] = a.get("detail") or ""
             line = result_line(cfg, rest, asked, own, result)[2:]
+    later = ""
+    if e["kind"] == "NEW" and not line.startswith(("NEW", "VOID", "WRONG")) and own not in {r["concept"] for r in rest.misses}:
+        # That answer held the topic's first miss. If a later one was wrong, it becomes the first miss.
+        day_, p_, x_ = min(((d, p, x) for d, p, x in ((day, p, x) for p, day, es in R.logs for x in es)
+                            if x["kind"] == "WRONG" and x.get("code") == own), key=lambda y: (y[0], str(y[1]), y[2]["n"]), default=(None, None, None))
+        if x_:
+            what = re.sub(r"^picked ", "", bar(x_["f"].get("note"))) or "?"
+            miss = " | ".join(x for x in ("NEW", old["subject"], old["system"], own, what, bar(old["rule"]), old["error"], x_["f"].get("conf")) if x)
+            later = (p_, f"- FIX | {x_['n']} | {miss}\n")
     text = f"- FIX | {e['n']} | {line}\n" + (f"  Why: {flat(a.get('why'))}\n" if flat(a.get("why")) else "")
     before = lines_in(lacuna.read_text(path) or "")
+    if later and later[0] == path:
+        text += later[1]
+    elif later:
+        append(*later)
     append(path, text)
     return dict(saved=True, id=f"{lacuna.log_name(path)}:{e['n']}", topic=code, note=f"corrected on line {before + 1}; the first line stays")
 
@@ -432,8 +461,9 @@ def write_rows(path, fields, rows, columns, saved_as):
     if not columns:
         columns = fields
         append(path, ",".join(fields) + "\r\n")
-    elif saved_as[0] not in ("utf8", "utf-8-sig") or saved_as[1] != ",":
+    elif saved_as[0] not in ("utf8", "utf-8-sig") or saved_as[1] != "," or lacuna.turned(lacuna.read_csv(path)[0]):
         old, _, _, _ = lacuna.read_csv(path)
+        lacuna.slash_dates(old)                          # written back as YYYY-MM-DD, so they can't become unclear later
         copy = lacuna.ROOT / "Archive" / path.name
         n = 1
         while copy.exists():
@@ -473,10 +503,14 @@ def exam(cfg, R, a):
                 raise ValueError
         except ValueError:
             problems.append(f"score '{score}' must be a plain number. 18 of 25 is 72")
-    known = "action subject exam source date kind score timed looked_up conditions habit misses right".split()
-    problems += [f"unknown field '{flat(k)}' (use {', '.join(known)})" for k in a if k not in known]
-    if R.unclear:
-        problems.append(f"misses.csv has dates that could be read two ways, such as '{R.unclear[0]}'. Ask the student which it is and write them as YYYY-MM-DD first")
+    known = "action subject exam source date kind score timed looked_up conditions habit misses right"
+    problems += [f"unknown field '{k}' (use {', '.join(known.split())})" for k in unknown(a, known)]
+    misses = [dict({k: v for k, v in m.items() if k != "picked_to_answer"}, picked=m.get("picked") or m.get("picked_to_answer")) for m in misses]
+    known = "q system topic picked rule reason reason_by"
+    problems += [f"miss {i}: unknown field '{k}' (use {', '.join(known.split())})" for i, m in enumerate(misses, 1) for k in unknown(m, known)]
+    for file, dates in (("misses.csv", R.unclear), ("exams.csv", R.exams_unclear)):
+        if dates:
+            problems.append(f"{file} has dates that could be read two ways, such as '{dates[0]}'. Ask the student which it is and write them as YYYY-MM-DD first")
     if R.saved_as is None or R.exams_saved_as is None:
         problems.append("misses.csv or exams.csv can't be opened. Close it in any other program, then try again")
     for file, fields, there in (("misses.csv", lacuna.MISS_FIELDS, R.columns), ("exams.csv", lacuna.EXAM_FIELDS, R.exam_columns)):
@@ -489,9 +523,13 @@ def exam(cfg, R, a):
     weight = WEIGHTS["real" if kind == "real" else "timed" if timed and not looked else "untimed"]
     ids = {r["id"] for r in R.misses}
     there = [r for r in R.misses if r["source"].lower() == name.lower() and r["d"].isoformat() == day]
-    numbered = {r["q"]: r["concept"] for r in there if r["q"]}
-    done = {(r["q"], r["concept"]) if r["q"] else (r["concept"], r["rule"].lower()) for r in there}
-    sent = {}
+    numbered, sent = {number_of(r["q"]): r["concept"] for r in there if r["q"]}, {}
+
+    def kept_before(n, code, rule):
+        """Saved already? The same number and topic, or the same topic and rule under a number that only differs by its block."""
+        return any(r["concept"] == code and (n and n == number_of(r["q"]) or r["rule"].strip().lower() == rule.lower()
+                   and (not n or not r["q"] or re.findall(r"\d+", n)[-1:] == re.findall(r"\d+", r["q"])[-1:])) for r in there)
+
     slug = re.sub(r"[\W_]+", "-", name.lower()).strip("-") or "exam"
     rows, new, twice, rules = [], [], 0, rules_of(R)
     for i, m in enumerate(misses, 1):
@@ -508,12 +546,13 @@ def exam(cfg, R, a):
             problems.append(f"{where}: rule is missing: one line in your own words, never the question's text")
         if len(rule) > QUESTION_LIMIT:
             problems.append(f"{where}: rule is too long. One line in your own words, never the question's text")
-        this = (q, code) if q else (code, rule.lower())
-        if this in done or sent.get(this) == rule:       # saved before, or the same miss listed twice
+        n = number_of(q)
+        this = (n, code) if n else (code, rule.lower())
+        if kept_before(n, code, rule) or sent.get(this) == rule:       # saved before, or the same miss listed twice
             twice += 1
             continue
-        if q and (q in numbered or any(k[0] == q for k in sent)):
-            problems.append(f"{where}: this exam already has a miss with that number ({numbered.get(q) or next(k[1] for k in sent if k[0] == q)}). "
+        if n and (n in numbered or any(k[0] == n for k in sent)):
+            problems.append(f"{where}: this exam already has a miss with that number ({numbered.get(n) or next(k[1] for k in sent if k[0] == n)}). "
                             "If the exam numbers each block from 1, send the block too, like \"B2 Q4\". If it's the same question, leave this one out")
             continue
         sent[this] = rule

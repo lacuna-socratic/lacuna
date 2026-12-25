@@ -254,6 +254,14 @@ class FixTest(RecordCase):
         self.save({"action": "fix", "topic": "carotid-sinus", "result": "WRONG", "picked": "a → b", "reason": "misread"})
         self.assertEqual(self.status("carotid-sinus"), ("Open", 0, 1))
 
+    def test_correcting_the_first_miss_when_a_later_one_was_wrong_too(self):
+        first = self.answer("carotid-sinus", "WRONG", **NEW)
+        self.answer("carotid-sinus", "WRONG", today="2026-12-14", picked="admit → reassure")
+        self.save({"action": "fix", "topic": "carotid-sinus", "result": "CORRECT", "id": first["id"]}, today="2026-12-14")
+        self.assertEqual(self.status("carotid-sinus")[2], 1)            # the second one is now its first miss
+        self.assertIn("admit → reassure", self.v.read("Weak Spots/Cardiovascular.md"))
+        self.assertNotIn("PROBLEM", self.v.run("lacuna.py").stdout)
+
     def test_taking_an_answer_back(self):
         first = self.answer("carotid-sinus", "WRONG", **NEW)
         self.answer("carotid-sinus", "HINT", today="2026-12-14")
@@ -439,6 +447,22 @@ class SafetyTest(RecordCase):
         self.assertEqual(self.save(dict(EXAM, misses=[dict(a, rule="Worded another way"), dict(b, q="B2 Q4")]))["misses"], 1)
         self.assertFalse(self.save(dict(EXAM, mises=[]))["saved"])       # a misspelled field never passes as an exam with no misses
 
+    def test_one_question_number_written_two_ways(self):
+        import sys as s
+        s.path.insert(0, str(self.v.dir / "System"))
+        import record
+        self.assertEqual({record.number_of(x) for x in (4, "4", "Q4", "4.0", "Question 4", "Q. 4", "#4")}, {"4"})
+        self.assertEqual(len({record.number_of(x) for x in ("B2 Q4", "Block 2 Q4", "b2-q4")}), 1)
+        self.assertEqual(len({record.number_of(x) for x in ("B1 Q14", "B11 Q4", "B1 Q4", "4", "4a")}), 5)
+        a, b = ({"topic": f"new-{k}", "system": k, "picked_to_answer": "a → b", "rule": f"Rule {k}", "reason": "misread"} for k in ("cardio", "neuro"))
+        self.assertEqual(self.save(dict(EXAM, misses=[dict(a, q=4)]))["misses"], 1)
+        self.assertIn("a → b", self.v.read("System/misses.csv").splitlines()[-1])
+        for q in ("Q4", "4.0", None, "B1 Q4"):
+            self.assertEqual(self.save(dict(EXAM, misses=[dict(a, q=q)]))["misses"], 0)
+        self.assertEqual(self.save(dict(EXAM, misses=[dict(a, q="B1 Q4"), dict(b, q="B2 Q4")]))["misses"], 1)
+        r = self.save(dict(EXAM, misses=[dict(b, q=9, error="misread")]))
+        self.assertIn("unknown field 'error'", r["problems"][0])
+
     def test_dates_excel_turned_round(self):
         p = self.v.dir / "System/misses.csv"
         text = p.read_text(encoding="utf8")
@@ -448,6 +472,15 @@ class SafetyTest(RecordCase):
         p.write_text(text.splitlines()[0] + "\nx1,3/2/2026,im,Form 1,4,cardio,hcm-preload,a → b,Rule,misread,student,1.0\n", encoding="utf8")
         self.assertIn("read two ways", self.v.run("lacuna.py").stdout)
         self.assertIn("3/2/2026", self.save(EXAM)["problems"][0])
+        p.write_text(text.splitlines()[0] + "\nx1,3/2/2027,im,Form 1,4,cardio,hcm-preload,a → b,Rule,misread,student,1.0\nx2,11/20/2026,im,Form 1,5,cardio,hcm-preload,a → b,Rule,misread,student,1.0\n", encoding="utf8")
+        self.assertNotIn("x2", self.v.run("lacuna.py").stdout)           # a mistyped year doesn't make the good dates unclear
+        p.write_text(re.sub(r"2026-(\d\d)-(\d\d)", lambda m: f"{int(m[1])}/{int(m[2])}/2026", text), encoding="utf8")
+        self.assertTrue(self.save(EXAM)["saved"])
+        self.assertEqual(self.v.read("System/misses.csv").splitlines()[:len(text.splitlines())], text.splitlines())    # put back for good
+        e = self.v.dir / "System/exams.csv"
+        e.write_text("date,subject,exam,kind,score,conditions\n3/2/2026,im,Form 9,form,70,timed\n", encoding="utf8")
+        self.assertIn("exams.csv has dates", self.save(dict(EXAM, exam="Form 9", score=75))["problems"][0])
+        self.assertIn("read two ways", self.v.run("lacuna.py").stdout)
 
     def test_an_exam_habit_is_kept_with_nothing_right(self):
         entry = dict(EXAM, right=[])
@@ -455,6 +488,26 @@ class SafetyTest(RecordCase):
         self.save(entry)
         self.assertEqual(self.v.read("Sessions/2026-12-12 psych form.md").count("Habit to change next time: Slow down"), 1)
         self.assertNotIn("PROBLEM", self.v.run("lacuna.py").stdout)
+
+    def test_settings_edited_by_hand(self):
+        p = self.v.dir / "System/config.json"
+        cfg = json.loads(p.read_text(encoding="utf8"))
+        for change, said in ((dict(exams=[dict(name="Step 2", date="2027-3-15")]), ""), (dict(exams=[dict(name="Step 2", date="March 15")]), "'March 15'"),
+                             (dict(exams=None), ""), (dict(names=None, acronyms=None, subjects=None), "")):
+            p.write_text(json.dumps(dict(cfg, **change)), encoding="utf8")
+            r = self.v.run("lacuna.py")
+            self.assertEqual(r.stderr, "", change)
+            self.assertIn(said, r.stdout)
+            self.assertEqual(r.stdout.count("PROBLEM"), 1 if said else 0)
+            self.assertTrue(self.answer("hcm-preload", "CORRECT", question=str(change))["saved"])
+
+    def test_running_setup_again_keeps_names_and_folders(self):
+        p = self.v.dir / "System/config.json"
+        cfg = json.loads(p.read_text(encoding="utf8"))
+        cfg["names"], cfg["layers"]["own"] = {"hcm-preload": "HCM and preload"}, cfg["layers"]["own"] + ["class notes"]
+        p.write_text(json.dumps(cfg), encoding="utf8")
+        self.v.run("lacuna.py", "setup", "--defaults")
+        self.assertEqual(json.loads(p.read_text(encoding="utf8")), cfg)
 
     def test_running_setup_again_keeps_the_update_check_off(self):
         p = self.v.dir / "System/config.json"
@@ -476,6 +529,7 @@ class SafetyTest(RecordCase):
         self.assertIn("Foo bar", self.v.read("Dashboard.md"))
         self.v.run("log.py", "im", "SEEN | im | cardio | bar-foo | CORRECT | another rule")
         self.assertIn("first miss needs the whole line", self.v.run("log.py", "im", "WRONG | bar-foo | picked x").stdout)
+        self.assertIn("first miss needs the whole line", self.v.run("log.py", "im", "SEEN | im | cardio | baz-foo | CORRECT | a rule", "WRONG | baz-foo | picked x").stdout)
 
     def test_a_pair_kept_apart_is_not_raised_again(self):
         self.answer("mi-workup", "WRONG", **NEW)

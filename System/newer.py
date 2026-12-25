@@ -48,7 +48,7 @@ def newer():
 
 
 def allowed(cfg):
-    return (isinstance(cfg, dict) and cfg.get("check_for_updates", True) is not False
+    return (isinstance(cfg, dict) and str(cfg.get("check_for_updates", True)).strip().lower() not in ("false", "no", "off", "0", "none", "")
             and not os.environ.get("LACUNA_TODAY") and not (ROOT / ".lacuna/dev-mode").exists())
 
 

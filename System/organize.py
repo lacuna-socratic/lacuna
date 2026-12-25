@@ -109,7 +109,7 @@ def subjects(cfg=None):
     """The folders notes can go in: the student's subjects, or their exam's topics. "General" isn't one: it only
     ever meant "unsure", and vaults from before v0.6.0 have it listed."""
     cfg = config() if cfg is None else cfg
-    out = [s for s in cfg.get("subjects", []) if isinstance(s, str) and s.strip() and s.strip().lower() != "general"]
+    out = [s for s in cfg.get("subjects") or [] if isinstance(s, str) and s.strip() and s.strip().lower() != "general"]
     if not out:
         systems = cfg.get("systems") or {}
         out = [v[0] for v in systems.values() if v and str(v[0]).strip()]

@@ -208,7 +208,7 @@ def build_config(a):
         "sources_owned": a.get("sources", []),
         "ai_tool": a.get("ai_tool", "claude-code"),
         "ask_confidence": bool(a.get("ask_confidence", True)),
-        "check_for_updates": bool(a.get("check_for_updates", True)),
+        "check_for_updates": a.get("check_for_updates", True),
         "layers": layers_for(a.get("layers")),
         "layers_note": "Search shows your own notes first. Each list holds folder names inside Sources/: 'own' first, 'middle' next, 'reference' last. A folder whose name, or a word in it, isn't on any list counts as 'middle'. Every note is still searched; this only changes the order.",
         "names": {},
@@ -320,11 +320,17 @@ def setup(argv):
             except EOFError:
                 return 0
         a = interactive_answers()
-    try:                                                 # running setup again keeps a student's "no"
-        a.setdefault("check_for_updates", (load_cfg_quietly() or {}).get("check_for_updates", True))
+    try:                                                 # running setup again keeps what its questions don't ask about
+        was = load_cfg_quietly() or {}
     except BadSettings:
-        pass
+        was = {}
+    a.setdefault("check_for_updates", was.get("check_for_updates", True))
     cfg = build_config(a)
+    for k in ("names", "acronyms"):
+        cfg[k] = was.get(k) or cfg[k]
+    for k, names in (was["layers"] if isinstance(was.get("layers"), dict) else {}).items():
+        if k in cfg["layers"] and isinstance(names, list):
+            cfg["layers"][k] += [n for n in names if n not in cfg["layers"][k]]
     CONFIG.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf8")
     for path, fields in ((MISSES, MISS_FIELDS), (EXAMS, EXAM_FIELDS)):
         if not path.exists():
@@ -370,6 +376,20 @@ def load_cfg_quietly():
     if not fine:
         raise BadSettings("System/config.json has lost its list of systems. Put back an older copy, or ask your AI to rename it and set Lacuna up again. "
                           "Your notes, misses and scores aren't touched")
+    # What a hand edit can leave behind. A date that makes no sense is reported by read(), and the rest carries on.
+    for k, empty in (("names", {}), ("acronyms", []), ("subjects", []), ("exams", [])):
+        if not isinstance(cfg.get(k, empty), type(empty)):
+            cfg[k] = empty
+    cfg["exams"] = [e for e in cfg.get("exams", []) if isinstance(e, dict)]
+    cfg["bad_dates"] = []
+    for e in cfg["exams"]:
+        e.setdefault("name", "Exam")
+        if e.get("date"):
+            m = re.fullmatch(r"\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*", str(e["date"]))
+            good = parse_date("{}-{:0>2}-{:0>2}".format(*m.groups())) if m else None
+            if not good:
+                cfg["bad_dates"].append(f"System/config.json: the date of {e['name']}, '{e['date']}', isn't a date. Write it as YYYY-MM-DD")
+            e["date"] = good
     return cfg
 
 
@@ -490,12 +510,20 @@ def read_csv(path):
     return rows, problem, reader.fieldnames, (how, mark)
 
 
+SLASHED = re.compile(r"\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*")
+
+
+def turned(rows):
+    """Whether any row has a date the way Excel writes it."""
+    return any(SLASHED.fullmatch(r.get("date") or "") for r in rows)
+
+
 def slash_dates(rows):
     """Excel can turn 2026-11-01 into 11/1/2026 or 1/11/2026. Puts such dates back when the column shows which way round
     they are: a 13th month or a date in the future rules one out. Returns the ones that could still be either."""
     found = {}
     for r in rows:
-        m = re.fullmatch(r"\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*", r.get("date") or "")
+        m = SLASHED.fullmatch(r.get("date") or "")
         if m:
             found[r["date"]] = int(m.group(1)), int(m.group(2)), int(m.group(3)) + (2000 if len(m.group(3)) == 2 else 0)
     ways = []
@@ -504,8 +532,9 @@ def slash_dates(rows):
             ways.append({text: dt.date(x[2], x[month], x[d]) for text, x in found.items()})
         except ValueError:
             pass
-    if len(ways) == 2 and ways[0] != ways[1]:
-        ways = [w for w in ways if max(w.values()) <= today() + dt.timedelta(days=1)]
+    if len(ways) == 2 and ways[0] != ways[1]:            # a mistyped year is in the future both ways, so it says nothing
+        late = today() + dt.timedelta(days=1)
+        ways = [w for w, other in (ways, ways[::-1]) if all(w[k] <= late or other[k] > late for k in w)]
     if not found or not ways or (len(ways) == 2 and ways[0] != ways[1]):
         return list(found)
     for r in rows:
@@ -605,6 +634,7 @@ def read(cfg):
     errors, results, sessions, gaps = [], [], [], []
     if problem:
         errors.append(problem)
+    errors += cfg.get("bad_dates", [])
     systems = cfg["systems"]
     misses, problem, R.columns, R.saved_as = read_csv(MISSES)
     R.ledger_ok, R.unclear = R.saved_as is not None, slash_dates(misses)
@@ -701,14 +731,15 @@ def read(cfg):
         sessions.append((p, day, count))
     exams = []
     rows, problem, R.exam_columns, R.exams_saved_as = read_csv(EXAMS)
-    slash_dates(rows)
+    R.exams_unclear = slash_dates(rows)
     if problem:
         errors.append(problem)
     for r in rows:
         try:
             exams.append(dict(r, d=dt.date.fromisoformat(r["date"].strip()), s=float(r["score"])))
         except (ValueError, KeyError, TypeError, AttributeError):
-            errors.append(f"exams.csv: can't read the row for '{r.get('exam', '?')}' (date YYYY-MM-DD, score a number)")
+            errors.append(f"exams.csv: '{r.get('exam', '?')}' has the date '{r['date']}', which could be read two ways. Write it as YYYY-MM-DD" if r.get("date") in R.exams_unclear
+                          else f"exams.csv: can't read the row for '{r.get('exam', '?')}' (date YYYY-MM-DD, score a number)")
             continue
         if when(exams[-1]["d"])[1]:
             errors.append(f"exams.csv: '{r.get('exam', '?')}' is dated {r['date']}, in the future")
@@ -792,7 +823,7 @@ def concepts(cfg, misses, results, seen=None):
         out.append(dict(slug=slug, name=title(slug, cfg), base=base, score=base * weight(cfg, system) / mean_w, system=system, status=status,
                         streak=streak, due=ev[-1][0] + dt.timedelta(days=GAPS[min(streak, 3)] + wait), sources=srcs, sure_wrong=sure_wrong,
                         rows=sorted(rows, key=lambda r: r["d"], reverse=True), subjects={r["subject"] for r in rows} or {first["subject"]},
-                        rule=first.get("rule", "")))
+                        rule=first.get("rule", ""), wrong=any(k == "WRONG" for _, _, k, _, _ in ev)))
     return sorted(out, key=lambda c: -c["score"])
 
 
@@ -1164,7 +1195,7 @@ def build(cfg):
             o += [f"## {c['name']}", "", f"**{c['status']}** · {', '.join(sorted(c['subjects']))} · code `{c['slug']}` · next cold retest {short(c['due'])}", "",
                   where[c["slug"]], "", f"> {pick(c)[0]}", ""]
             if not c["rows"]:
-                o += ["Guessed or needed a hint, but not missed.", ""]
+                o += ["Missed in tutoring. What you picked wasn't kept." if c["wrong"] else "Guessed or needed a hint, but not missed.", ""]
                 continue
             o += ["| You picked → answer | Rule | Why missed | From |", "|---|---|---|---|"]
             o += [f"| {cell(r['picked_to_answer'])} | {cell(r['rule'])} | {r['error'] or '?'} | {cell(r['source'])}{' Q' + r['q'] if r['q'] else ''} |" for r in c["rows"]] + [""]

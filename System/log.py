@@ -16,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lacuna, record, tidy, vault  # noqa: E402
 
 
-def check(raw, cfg, R, rules, missed):
-    """One typed line as it will be saved, and the topic it starts with its system, if any. `missed`: topics with a NEW line just before. Raises NotSaved with what's wrong."""
+def check(raw, cfg, R, rules, missed, started):
+    """One typed line as it will be saved, and the topic it starts with its system, if any. `missed`: topics with a NEW line just before, `started`: those with a NEW or SEEN line. Raises NotSaved with what's wrong."""
     line = lacuna.clean_line(raw if raw.lstrip().startswith(("-", "*")) else "- " + raw)
     r = lacuna.parse_result(line, cfg["systems"])
     if r is None or r[0] is None:
@@ -36,6 +36,9 @@ def check(raw, cfg, R, rules, missed):
         raise record.NotSaved(f"'{code}' isn't a topic yet. Missed it: NEW | subject | system | code | picked → answer | rule | error type. "
                               "Right the first time: SEEN | subject | system | code | CORRECT | what it tests"
                               + (f". Or use one that's already there: {', '.join(like)}" if like else ""))
+    if kind == "WRONG" and code in started and code not in missed:
+        raise record.NotSaved(f"'{code}' hasn't been missed before, so its first miss needs the whole line: "
+                              f"NEW | subject | system | {code} | picked → answer | rule | error type")
     if kind != "FORM-OK" and code in R.seen and code not in {m["concept"] for m in R.misses} and code not in missed:
         s = R.seen[code]
         if kind == "WRONG":
@@ -61,7 +64,7 @@ def main(argv):
         old, out, new, problems, missed = set(rules), [], {}, [], set()
         for raw in lines:
             try:
-                line, code, system = check(record.flat(raw), cfg, R, rules, missed)
+                line, code, system = check(record.flat(raw), cfg, R, rules, missed, new)
             except record.NotSaved as e:
                 problems.append(f"{raw!r}: {e}")
                 continue

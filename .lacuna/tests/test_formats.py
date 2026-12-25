@@ -96,6 +96,10 @@ class FormatsTest(unittest.TestCase):
                 "<w:t> cough</w:t></w:r></w:p></w:body></w:document>")
         self.assertEqual(formats.from_docx(self.zipped("a.docx", **{"word/document.xml": text})).strip(), "Sodium 135-145, ACE inhibitor \u2192 cough")
 
+    def test_word_signs_from_the_symbol_font(self):
+        said = "".join(f'<w:sym w:font="{f}" w:char="{c}"/>' for f, c in (("Symbol", "F0B9"), ("Symbol", "F0DF"), ("Symbol", "F0B3"), ("Wingdings", "F0DF"), ("Webdings", "F041")))
+        self.assertEqual(formats.from_docx(self.zipped("a.docx", **{"word/document.xml": f"<w:document><w:p>{said}</w:p></w:document>"})).strip(), "\u2260\u21d3\u2265\u2190[symbol]")
+
     def test_a_long_table_with_an_empty_last_column_is_quick(self):
         start = time.monotonic()
         text = formats.from_table(self.plain("cards.tsv", "front\tback\t\n" * 30000))

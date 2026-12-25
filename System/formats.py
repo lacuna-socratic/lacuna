@@ -156,8 +156,21 @@ def r_id(e):
 # ---------------------------------------------------------------- documents
 
 # Arrows and signs Word inserts from its Symbol and Wingdings fonts, which have no plain-text form of their own.
-SYMBOLS = {"E0": "\u2192", "DF": "\u2190", "E1": "\u2191", "E2": "\u2193", "AE": "\u2192", "AD": "\u2191", "AF": "\u2193", "AC": "\u2190",
-           "B3": "\u2265", "A3": "\u2264", "B1": "\u00b1", "61": "\u03b1", "62": "\u03b2", "67": "\u03b3", "6D": "\u03bc", "44": "\u0394", "B0": "\u00b0"}
+SYMBOL_FONT = dict(zip("A3 A5 AB AC AD AE AF B0 B1 B3 B4 B9 BB D7 DB DC DD DE DF 44 53 57 61 62 63 64 65 67 6C 6D 70 73 74 77".split(),
+                       "\u2264\u221e\u2194\u2190\u2191\u2192\u2193\u00b0\u00b1\u2265\u00d7\u2260\u2248\u22c5\u21d4\u21d0\u21d1\u21d2\u21d3"
+                       "\u0394\u03a3\u03a9\u03b1\u03b2\u03c7\u03b4\u03b5\u03b3\u03bb\u03bc\u03c0\u03c3\u03c4\u03c9"))
+WINGDINGS = dict(zip("DF E0 E1 E2 E8 EF F0 F1 F2 FB FC A7 6C".split(), "\u2190\u2192\u2191\u2193\u2192\u21d0\u21d2\u21d1\u21d3\u2717\u2713\u2022\u2022"))
+
+
+def symbol(m):
+    """One <w:sym>, as the sign it shows. One this doesn't know is marked, so "K \u2260 5" can't quietly become "K 5"."""
+    char = re.search(r"w:char=[\"']([0-9A-Fa-f]{4})", m.group(0))
+    font = re.search(r"w:font=[\"']([^\"']*)", m.group(0))
+    code = char.group(1).upper() if char else "F0"
+    if code[:2] not in ("F0", "00"):
+        return chr(int(code, 16))
+    table = WINGDINGS if font and "wingdings" in font.group(1).lower() else SYMBOL_FONT if font and "symbol" in font.group(1).lower() else {}
+    return table.get(code[2:], "[symbol]")
 
 
 def from_docx(path):
@@ -167,7 +180,7 @@ def from_docx(path):
     xml = re.sub(r"<(w:delText|w:instrText|w:delInstrText|w:moveFrom|mc:Fallback)(?: [^>]*)?(?<!/)>.*?</\1>", "", xml, flags=re.S)
     xml = re.sub(r"<w:tab/>|<w:tab [^>]*/>", " ", re.sub(r"<w:tabs>.*?</w:tabs>", "", xml, flags=re.S))
     xml = re.sub(r"<w:noBreakHyphen ?/>", "-", xml)
-    xml = re.sub(r"<w:sym [^>]*?w:char=\"([0-9A-Fa-f]{4})\"[^>]*>", lambda m: SYMBOLS.get(m.group(1).upper()[-2:] if m.group(1)[0] in "Ff" else "", " "), xml)
+    xml = re.sub(r"<w:sym [^>]*>", symbol, xml)
     xml = re.sub(r"</w:p>|<w:br/>|<w:br [^>]*/>", "\n", xml)
     return html.unescape(re.sub(r"<[^>]+>", "", xml))
 
