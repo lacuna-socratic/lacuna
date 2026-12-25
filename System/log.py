@@ -16,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lacuna, record, tidy, vault  # noqa: E402
 
 
-def check(raw, cfg, R, rules):
-    """One typed line as it will be saved, and the topic it starts, if any. Raises NotSaved with what's wrong."""
+def check(raw, cfg, R, rules, missed):
+    """One typed line as it will be saved, and the topic it starts with its system, if any. `missed`: topics with a NEW line just before. Raises NotSaved with what's wrong."""
     line = lacuna.clean_line(raw if raw.lstrip().startswith(("-", "*")) else "- " + raw)
     r = lacuna.parse_result(line, cfg["systems"])
     if r is None or r[0] is None:
@@ -26,20 +26,24 @@ def check(raw, cfg, R, rules):
     if kind == "FIX":
         raise record.NotSaved("to correct a grade, use System/record.py with action \"fix\"")
     if kind in ("GAP", "FOLLOW-UP"):
-        return line, None
+        return line, None, None
     code = lacuna.one_name(f["concept"], R.same)
     if kind in ("NEW", "SEEN"):
         rules[code] = (rules.get(code, "") + " " + f["rule"]).strip()
-        return line, code
+        return line, code, f["system"]
     if code not in rules and R.ledger_ok:
         like = record.closest(code, f["note"], rules, 5)
         raise record.NotSaved(f"'{code}' isn't a topic yet. Missed it: NEW | subject | system | code | picked → answer | rule | error type. "
                               "Right the first time: SEEN | subject | system | code | CORRECT | what it tests"
                               + (f". Or use one that's already there: {', '.join(like)}" if like else ""))
-    if code in R.seen and code not in {m["concept"] for m in R.misses} and kind in ("CORRECT", "GUESSED", "HINT"):
-        s = R.seen[code]                                 # never missed, so it's kept the way older versions of Lacuna skip
+    if kind != "FORM-OK" and code in R.seen and code not in {m["concept"] for m in R.misses} and code not in missed:
+        s = R.seen[code]
+        if kind == "WRONG":
+            raise record.NotSaved(f"'{code}' hasn't been missed before, so its first miss needs the whole line: "
+                                  f"NEW | {s['subject']} | {s['system']} | {code} | picked → answer | {s['rule']} | error type")
+        # Never missed, so it's kept as a line that older versions of Lacuna skip.
         line = " | ".join(["- SEEN", s["subject"], s["system"], code, kind, s["rule"]] + ([f["conf"]] if f["conf"] else []))
-    return line, None
+    return line, None, None
 
 
 def main(argv):
@@ -54,16 +58,18 @@ def main(argv):
     with vault.one_at_a_time():
         R = lacuna.read(cfg)
         rules = record.rules_of(R)
-        old, out, new, problems = set(rules), [], [], []
+        old, out, new, problems, missed = set(rules), [], {}, [], set()
         for raw in lines:
             try:
-                line, code = check(record.flat(raw), cfg, R, rules)
+                line, code, system = check(record.flat(raw), cfg, R, rules, missed)
             except record.NotSaved as e:
                 problems.append(f"{raw!r}: {e}")
                 continue
             out.append(line)
-            if code and code not in old and code not in new:
-                new.append(code)
+            if code and lacuna.parse_result(line, cfg["systems"])[0] == "NEW":
+                missed.add(code)
+            if code and code not in old:
+                new.setdefault(code, system)
         if problems or not out:
             print("NOTHING SAVED. Fix these and run it again:")
             for p in problems or ["there's no result line"]:
@@ -76,11 +82,10 @@ def main(argv):
             return 1
         print(f"SAVED {len(out)} line(s) to Sessions/{path.name}")
         try:
-            for code in new:
+            for code, system in new.items():
                 twin = next((k for k in old if tidy.topic_key(k) and tidy.topic_key(k) == tidy.topic_key(code)), None)
                 if twin:
                     print(f"NOTE: {code} looks like the topic already logged as {twin}. If it's the same, use {twin} from now on.")
-                system = next(x.split(" | ")[2] for x in out if x.startswith(("- NEW", "- SEEN")) and f" | {code} |" in x)
                 ask = record.ask_about(code, R, rules, system)
                 if ask:
                     print(f"SAME OR DIFFERENT? {code} is new. Closest topics: " + "; ".join(f"{c['topic']} ({c['tests']})" for c in ask["closest"]))

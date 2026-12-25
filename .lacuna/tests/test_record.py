@@ -2,6 +2,7 @@
 import csv
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -428,12 +429,60 @@ class SafetyTest(RecordCase):
         self.assertFalse(json.loads(r.stdout)["saved"], r.stdout)
         self.assertEqual((self.v.read("System/misses.csv"), self.v.read("System/exams.csv")), before)
 
+    def test_two_misses_with_one_number(self):
+        a, b = ({"q": 4, "topic": f"new-{k}", "system": k, "picked": "a → b", "rule": f"Rule {k}", "reason": "misread"} for k in ("cardio", "neuro"))
+        r = self.save(dict(EXAM, misses=[a, b]))
+        self.assertFalse(r["saved"])
+        self.assertIn("block", r["problems"][0])
+        self.assertTrue(self.save(dict(EXAM, misses=[a, a]))["saved"])
+        self.assertFalse(self.save(dict(EXAM, misses=[b]))["saved"])
+        self.assertEqual(self.save(dict(EXAM, misses=[dict(a, rule="Worded another way"), dict(b, q="B2 Q4")]))["misses"], 1)
+        self.assertFalse(self.save(dict(EXAM, mises=[]))["saved"])       # a misspelled field never passes as an exam with no misses
+
+    def test_dates_excel_turned_round(self):
+        p = self.v.dir / "System/misses.csv"
+        text = p.read_text(encoding="utf8")
+        clean = self.v.run("lacuna.py").stdout, self.status("hcm-preload")
+        p.write_text(re.sub(r"2026-(\d\d)-(\d\d)", lambda m: f"{int(m[1])}/{int(m[2])}/2026", text), encoding="utf8")
+        self.assertEqual((self.v.run("lacuna.py").stdout, self.status("hcm-preload")), clean)
+        p.write_text(text.splitlines()[0] + "\nx1,3/2/2026,im,Form 1,4,cardio,hcm-preload,a → b,Rule,misread,student,1.0\n", encoding="utf8")
+        self.assertIn("read two ways", self.v.run("lacuna.py").stdout)
+        self.assertIn("3/2/2026", self.save(EXAM)["problems"][0])
+
     def test_an_exam_habit_is_kept_with_nothing_right(self):
         entry = dict(EXAM, right=[])
         self.assertTrue(self.save(entry)["saved"])
         self.save(entry)
         self.assertEqual(self.v.read("Sessions/2026-12-12 psych form.md").count("Habit to change next time: Slow down"), 1)
         self.assertNotIn("PROBLEM", self.v.run("lacuna.py").stdout)
+
+    def test_running_setup_again_keeps_the_update_check_off(self):
+        p = self.v.dir / "System/config.json"
+        p.write_text(json.dumps(dict(json.loads(p.read_text(encoding="utf8")), check_for_updates=False)), encoding="utf8")
+        self.v.run("lacuna.py", "setup", "--defaults")
+        self.assertIs(json.loads(p.read_text(encoding="utf8"))["check_for_updates"], False)
+
+    def test_a_correction_never_guesses_between_two_logs(self):
+        self.answer("hcm-preload", "CORRECT")
+        other = self.save({"subject": "obgyn", "topic": "hcm-preload", "result": "CORRECT"})
+        r = self.save({"action": "fix", "topic": "hcm-preload", "result": "HINT"})
+        self.assertFalse(r["saved"])
+        self.assertIn(other["id"], r["problems"][0])
+        self.assertTrue(self.save({"action": "fix", "topic": "hcm-preload", "result": "HINT", "id": other["id"]})["saved"])
+
+    def test_typed_lines_without_spaces(self):
+        r = self.v.run("log.py", "im", "NEW|im|cardio|foo-bar|a → b|rule here|knowledge", "WRONG|foo-bar|again")
+        self.assertIn("SAME OR DIFFERENT? foo-bar", r.stdout)
+        self.assertIn("Foo bar", self.v.read("Dashboard.md"))
+        self.v.run("log.py", "im", "SEEN | im | cardio | bar-foo | CORRECT | another rule")
+        self.assertIn("first miss needs the whole line", self.v.run("log.py", "im", "WRONG | bar-foo | picked x").stdout)
+
+    def test_a_pair_kept_apart_is_not_raised_again(self):
+        self.answer("mi-workup", "WRONG", **NEW)
+        self.answer("workup-mi", "WRONG", **NEW)
+        self.assertIn("workup-mi", self.v.run("tidy.py", "check").stdout)
+        self.save({"action": "topic", "new": "workup-mi", "same_as": None, "different_from": "mi-workup"})
+        self.assertNotIn("workup-mi", self.v.run("tidy.py", "check").stdout)
 
     def test_an_empty_dashboard_is_lacunas(self):
         (self.v.dir / "Dashboard.md").write_text("")

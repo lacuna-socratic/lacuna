@@ -164,6 +164,14 @@ class UpdateFromEveryRelease(unittest.TestCase):
                 self.assertIn("up to date", r.stdout, r.stdout + r.stderr)
                 self.assertEqual(len(lacuna_backups(vault)), 1)
 
+    def test_updating_when_the_screen_uses_an_older_encoding(self):
+        """As on Windows, where a symbol like "≤" in the release notes would otherwise stop the update partway."""
+        vault = self.old_vault(TAGS[-1])
+        r = subprocess.run([sys.executable, str(self.release / "System/update.py"), "--vault", str(vault)], cwd=self.tmp, capture_output=True,
+                           env=dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0"))
+        self.assertEqual((r.returncode, r.stderr), (0, b""))
+        self.assertIn("Rebuilt the Dashboard: Built", r.stdout.decode("utf8"))
+
     def test_check_changes_nothing(self):
         if not TAGS:
             self.skipTest("no release tags in this checkout")

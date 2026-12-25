@@ -320,6 +320,10 @@ def setup(argv):
             except EOFError:
                 return 0
         a = interactive_answers()
+    try:                                                 # running setup again keeps a student's "no"
+        a.setdefault("check_for_updates", (load_cfg_quietly() or {}).get("check_for_updates", True))
+    except BadSettings:
+        pass
     cfg = build_config(a)
     CONFIG.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf8")
     for path, fields in ((MISSES, MISS_FIELDS), (EXAMS, EXAM_FIELDS)):
@@ -486,6 +490,30 @@ def read_csv(path):
     return rows, problem, reader.fieldnames, (how, mark)
 
 
+def slash_dates(rows):
+    """Excel can turn 2026-11-01 into 11/1/2026 or 1/11/2026. Puts such dates back when the column shows which way round
+    they are: a 13th month or a date in the future rules one out. Returns the ones that could still be either."""
+    found = {}
+    for r in rows:
+        m = re.fullmatch(r"\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*", r.get("date") or "")
+        if m:
+            found[r["date"]] = int(m.group(1)), int(m.group(2)), int(m.group(3)) + (2000 if len(m.group(3)) == 2 else 0)
+    ways = []
+    for month, d in ((0, 1), (1, 0)):
+        try:
+            ways.append({text: dt.date(x[2], x[month], x[d]) for text, x in found.items()})
+        except ValueError:
+            pass
+    if len(ways) == 2 and ways[0] != ways[1]:
+        ways = [w for w in ways if max(w.values()) <= today() + dt.timedelta(days=1)]
+    if not found or not ways or (len(ways) == 2 and ways[0] != ways[1]):
+        return list(found)
+    for r in rows:
+        if r.get("date") in ways[0]:
+            r["date"] = ways[0][r["date"]].isoformat()
+    return []
+
+
 def when(day):
     """A date to score by, and whether it's in the future: a mistyped year. That counts as today, so it can't hide a
     retest for years. One day ahead is fine: late at night the study day is still yesterday."""
@@ -516,7 +544,7 @@ def topic_choices():
             same[code] = rest
         elif what == "DIFFERENT":
             same.pop(code, None)
-            different.add(frozenset((code, rest)))
+            different.update(frozenset((code, old.strip())) for old in rest.split(","))
     return same, different, waiting, "" if text is not None else f"{TOPICS} can't be opened, so topics you joined show separately"
 
 
@@ -579,7 +607,7 @@ def read(cfg):
         errors.append(problem)
     systems = cfg["systems"]
     misses, problem, R.columns, R.saved_as = read_csv(MISSES)
-    R.ledger_ok = R.saved_as is not None
+    R.ledger_ok, R.unclear = R.saved_as is not None, slash_dates(misses)
     misses = [r for r in misses if any(isinstance(v, str) and v.strip() for v in r.values())]   # Excel leaves blank rows
     if problem:
         errors.append(problem)
@@ -602,7 +630,8 @@ def read(cfg):
             if late:
                 errors.append(f"misses.csv: {r['id']} is dated {r['date']}, in the future. It counts as today until the date is fixed")
         except ValueError:
-            errors.append(f"misses.csv: {r['id']} has a bad date or weight")
+            errors.append(f"misses.csv: {r['id']} has " + (f"the date '{r['date']}', which could be read two ways. Write it as YYYY-MM-DD"
+                                                           if r["date"] in R.unclear else "a bad date or weight"))
             r["d"], r["w"] = today(), 0.0
         r["conf"], r["from"], r["code"] = "", "form", r["concept"]
         r["concept"] = one_name(r["concept"], R.same)
@@ -672,6 +701,7 @@ def read(cfg):
         sessions.append((p, day, count))
     exams = []
     rows, problem, R.exam_columns, R.exams_saved_as = read_csv(EXAMS)
+    slash_dates(rows)
     if problem:
         errors.append(problem)
     for r in rows:

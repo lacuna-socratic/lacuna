@@ -91,6 +91,20 @@ class FormatsTest(unittest.TestCase):
                 "<w:t>Box</w:t></mc:Choice><mc:Fallback><w:t>Box</w:t></mc:Fallback></mc:AlternateContent></w:p></w:body></w:document>")
         self.assertEqual(formats.from_docx(self.zipped("a.docx", **{"word/document.xml": text})).strip(), "Give potassium first, see DKA\nBox")
 
+    def test_word_hyphens_and_arrows(self):
+        text = ("<w:document><w:body><w:p><w:r><w:t>Sodium 135</w:t><w:noBreakHyphen/><w:t>145, ACE inhibitor </w:t><w:sym w:font='Wingdings' w:char=\"F0E0\"/>"
+                "<w:t> cough</w:t></w:r></w:p></w:body></w:document>")
+        self.assertEqual(formats.from_docx(self.zipped("a.docx", **{"word/document.xml": text})).strip(), "Sodium 135-145, ACE inhibitor \u2192 cough")
+
+    def test_a_long_table_with_an_empty_last_column_is_quick(self):
+        start = time.monotonic()
+        text = formats.from_table(self.plain("cards.tsv", "front\tback\t\n" * 30000))
+        self.assertTrue(text.startswith("| front | back |\n"))
+        self.assertLess(time.monotonic() - start, 5)
+
+    def test_transcript_signs_are_kept(self):
+        self.assertEqual(formats.from_captions(self.plain("b.srt", "1\n00:00:01,000 --> 00:00:02,000\n<i>K</i> <3 or Na >150\n")), "K <3 or Na >150")
+
     def test_powerpoint_text_kept_twice_shows_once(self):
         mc = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
         both = f"<mc:AlternateContent {mc}><mc:Choice Requires='a14'>{shape('', (0, 'Anion gap'))}</mc:Choice><mc:Fallback>{shape('', (0, 'Anion gap'))}</mc:Fallback></mc:AlternateContent>"

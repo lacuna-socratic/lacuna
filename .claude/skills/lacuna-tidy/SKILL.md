@@ -11,7 +11,7 @@ Run `python3 System/tidy.py check`, then settle each item. Don't read whole note
 Keep the one that's filed best (in its subject's folder, with the plainer name). Move the others to `Archive/`, making the folder if needed.
 
 ## Maybe one topic under two codes
-Ask the student whether they're the same topic. Then save their answer, with the newer code first: `same_as` is the older code, or `null` if they're different.
+Ask the student whether they're the same topic. Then save their answer, with the newer code first: `same_as` is the older code. If they're different, send `"same_as": null, "different_from": "mi-workup"` instead, and the pair isn't raised again.
 
 ```
 python3 System/record.py <<'JSON'

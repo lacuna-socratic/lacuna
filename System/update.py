@@ -34,6 +34,10 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+for _stream in (sys.stdout, sys.stderr):              # Windows otherwise stops at a symbol like "≤". Alone here: this file also runs without the others
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 VERSION = "0.7.0"
 URL = "https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip"
 LATEST = "https://github.com/lacuna-socratic/lacuna/releases/latest"      # sends you on to an address that ends in the version
@@ -237,7 +241,7 @@ def run_update(src, vault, check):
     if news:
         print("\nWhat's new:\n" + "\n".join(news))
     if not check and changes(p) and (vault / "System/config.json").exists():
-        r = subprocess.run([sys.executable, "System/lacuna.py"], cwd=vault, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "System/lacuna.py"], cwd=vault, capture_output=True, text=True, encoding="utf8", errors="replace")
         print("\nRebuilt the Dashboard: " + (r.stdout.strip() or r.stderr.strip()))
     return 0
 

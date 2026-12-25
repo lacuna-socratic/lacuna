@@ -34,7 +34,7 @@ When the student attaches a file in the chat (notes, a practice exam export, a h
 - **Nothing found:** only when every name misses, say "that's not in your notes", and only then teach from standard knowledge, marked as such. Save the gap with every name on the line `find.py` prints: `GAP | DKA | diabetic ketoacidosis`.
 - **"What should I study?"** Read `System/brief.md`.
 - Before tutoring, a sync or a review, run `python3 System/lacuna.py`. If it prints PROBLEM, fix that first.
-- Save every graded answer the moment it's graded, with `python3 System/record.py`. The `lacuna-tutor` skill shows how; `python3 System/record.py -h` lists every field. It checks the answer, keeps it, and updates the Dashboard. It's also how practice exams, corrected grades and joined topics are saved. Never write `Sessions/`, `misses.csv` or `exams.csv` by hand.
+- Save every graded answer the moment it's graded, with `python3 System/record.py`. The `lacuna-tutor` skill shows how; `python3 System/record.py -h` lists every field. It checks the answer, keeps it, and updates the Dashboard. It's also how practice exams, corrected grades and joined topics are saved. Never write `Sessions/`, `misses.csv` or `exams.csv` by hand, except to correct a wrong exam row once the student confirms it.
 
 ## Which skill to use
 | They say | Use |

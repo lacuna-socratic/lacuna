@@ -101,7 +101,7 @@ End with four short lines:
 If the folder already had their notes in it, setup prints how many aren't filed yet: offer to organize them (`lacuna-organize`) as the next step.
 
 ## Changing a setting later
-Edit `System/config.json` directly for small changes (an exam date, a goal, `ask_confidence`, a folder name under `layers`), keeping its JSON valid, then run `python3 System/lacuna.py` and fix any PROBLEM. Changing exams or subjects is easier through the questions again: setup overwrites the config but never touches `misses.csv`, `exams.csv`, `Sources/` or `Sessions/`.
+Edit `System/config.json` directly for small changes (an exam date, a goal, `ask_confidence`, `check_for_updates` for the weekly new-version check, a folder name under `layers`), keeping its JSON valid, then run `python3 System/lacuna.py` and fix any PROBLEM. Changing exams or subjects is easier through the questions again: setup overwrites the config but never touches `misses.csv`, `exams.csv`, `Sources/` or `Sessions/`.
 
 Don't rename or remove a system key that `System/misses.csv` already uses; the engine will report every row that uses it.
 

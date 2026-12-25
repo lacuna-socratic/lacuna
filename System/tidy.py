@@ -54,10 +54,10 @@ def twin_codes():
     cfg = lacuna.load_cfg()
     if cfg is None:
         return []
-    first, out = {}, []
-    for code in dict.fromkeys(r["concept"] for r in lacuna.load(cfg)[0]):
+    first, out, R = {}, [], lacuna.read(cfg)
+    for code in dict.fromkeys(r["concept"] for r in R.misses):
         k = topic_key(code)
-        if k and k in first:
+        if k and k in first and frozenset((code, first[k])) not in R.different:
             out.append((first[k], code))
         first.setdefault(k, code)
     return out

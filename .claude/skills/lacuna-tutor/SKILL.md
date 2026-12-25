@@ -57,8 +57,9 @@ JSON
 | Right, but they said they guessed, or hedged between two | `GUESSED` |
 | Right letter but wrong reason, partly right, or needed a prompt | `HINT` |
 | Wrong | `WRONG`, at once, even while you keep probing. Add `picked` |
-| Not in their notes under any name | `GAP`, with `topic` as `"MI \| myocardial infarction \| heart attack"` |
+| Not in their notes under any name | `GAP` |
 
+- For a `GAP`, send only `subject` and `topic`, with every name you searched for: `"topic": "MI | myocardial infarction | heart attack"`.
 - **The first answer to a question decides the grade.** Save everything after it on the same point with its own grade and `"follow_up": true`: a narrower question after a miss, "what would flip it?", or a re-ask right after you taught it. Follow-ups are kept but not scored. If one shows a different gap, save that as its own topic instead.
 - **`subject`** is the course or exam subject the topic belongs to: use the name already on its past misses or its folder in `Sources/`.
 - **`topic`** is the code in [brackets] from the brief or `Weak Spots/`. No code yet? Make one (lowercase-with-dashes) and add `"system"` and `"rule"` (what it tests, in one line). A topic's first miss also needs `"picked"` and `"reason"` (an error type). System codes and error types are at the bottom of the brief.

@@ -27,6 +27,9 @@ All notable changes to Lacuna. Versions follow [semantic versioning](https://sem
 - Symbols like ≤ no longer stop search on Windows (tested by imitating Windows, not on a Windows computer).
 - A date in the future is reported and counts as today, so a mistyped year can't hide a retest.
 - Text and CSV files saved in an older Windows or Excel format keep their symbols when they're imported.
+- Word files with tracked changes show the final text. Words the author had deleted used to come back.
+- Dates that Excel rewrote in `misses.csv`, like 11/20/2026, are read when it's clear which number is the month. When it isn't, Lacuna asks.
+- When `System/config.json` is damaged, every command says so in plain words.
 - With "C" and "C#" as two subjects, misses for C# no longer show on C's page.
 - "Update Lacuna" no longer says you changed a file you never touched.
 - A very long subject name no longer stops a save.

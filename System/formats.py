@@ -96,10 +96,8 @@ def table(rows):
     rows = [r for r in rows if any(r)]
     if not rows:
         return ""
-    while max(len(r) for r in rows) > 1 and not any(len(r) == max(len(x) for x in rows) and r[-1] for r in rows):
-        most = max(len(r) for r in rows)
-        rows = [r[:most - 1] for r in rows]
-    width = max(len(r) for r in rows)
+    width = max(max(i for i, c in enumerate(r, 1) if c) for r in rows)       # columns that are empty all the way down go
+    rows = [r[:width] for r in rows]
     full = [r + [""] * (width - len(r)) for r in rows]
     return "\n".join(["| " + " | ".join(full[0]) + " |", "|" + "---|" * width] + ["| " + " | ".join(r) + " |" for r in full[1:]])
 
@@ -157,12 +155,19 @@ def r_id(e):
 
 # ---------------------------------------------------------------- documents
 
+# Arrows and signs Word inserts from its Symbol and Wingdings fonts, which have no plain-text form of their own.
+SYMBOLS = {"E0": "\u2192", "DF": "\u2190", "E1": "\u2191", "E2": "\u2193", "AE": "\u2192", "AD": "\u2191", "AF": "\u2193", "AC": "\u2190",
+           "B3": "\u2265", "A3": "\u2264", "B1": "\u00b1", "61": "\u03b1", "62": "\u03b2", "67": "\u03b3", "6D": "\u03bc", "44": "\u0394", "B0": "\u00b0"}
+
+
 def from_docx(path):
     with opened(path) as z:
         xml = z.read("word/document.xml").decode("utf8", errors="ignore")
     # Not what the page shows: deleted and moved-away words, link codes, and a second copy kept for older programs.
     xml = re.sub(r"<(w:delText|w:instrText|w:delInstrText|w:moveFrom|mc:Fallback)(?: [^>]*)?(?<!/)>.*?</\1>", "", xml, flags=re.S)
     xml = re.sub(r"<w:tab/>|<w:tab [^>]*/>", " ", re.sub(r"<w:tabs>.*?</w:tabs>", "", xml, flags=re.S))
+    xml = re.sub(r"<w:noBreakHyphen ?/>", "-", xml)
+    xml = re.sub(r"<w:sym [^>]*?w:char=\"([0-9A-Fa-f]{4})\"[^>]*>", lambda m: SYMBOLS.get(m.group(1).upper()[-2:] if m.group(1)[0] in "Ff" else "", " "), xml)
     xml = re.sub(r"</w:p>|<w:br/>|<w:br [^>]*/>", "\n", xml)
     return html.unescape(re.sub(r"<[^>]+>", "", xml))
 
@@ -305,7 +310,7 @@ def from_captions(path):
             if at is None or i <= at or "-->" in x or (x.isdigit() and "-->" in "".join(ls[i + 1:i + 2])):
                 continue
             who = re.match(r"<v(?:\.[^ >]*)? ([^>]+)>", x)
-            x = html.unescape(re.sub(r"<[^>]+>", "", x)).strip()
+            x = html.unescape(re.sub(r"</?[A-Za-z][^<>]*>|<[\d:.]+>", "", x)).strip()
             x = f"{who.group(1)}: {x}" if who else x
             if x and x != last:
                 out.append(x)

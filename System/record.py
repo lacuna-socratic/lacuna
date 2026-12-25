@@ -17,6 +17,7 @@ Text is all it needs, so quotes and symbols in an answer are safe. Leave out wha
            Also, on a new topic: system, rule. On a topic's first miss: system, picked, rule, reason.
            result GAP: topic is every name you searched for, split by " | ".
   topic    {"new": code, "same_as": code} or {"new": code, "same_as": null}. Settles whether a new topic is one that's already there.
+           "different_from": code, with "same_as": null, for one older code in particular.
   topics   lists the new topics still to settle, with the closest ones.
   fix      {"topic": code, "result": the right grade}, plus "id" for an older answer. "result": "VOID" takes an answer back.
            The first line stays in the log; the correction is added under it.
@@ -346,7 +347,8 @@ def topic(cfg, R, a):
         raise NotSaved(f"'{new}' isn't a topic")
     if not old or old in ("none", "null", "different"):
         before = R.same.get(new, "")
-        add_topic_line(f"- DIFFERENT | {new} | {before or ', '.join(R.waiting.get(new, [])[:1])}".rstrip(" |"))
+        apart = dict.fromkeys(x for x in [code_of(a.get("different_from")), before, *R.waiting.get(new, [])] if x and x != new and x in codes)
+        add_topic_line(f"- DIFFERENT | {new} | {', '.join(apart)}".rstrip(" |"))
         return dict(saved=True, topic=new, **(dict(note=f"{new} is separate from {before} again") if before else {}))
     if old not in codes:
         raise NotSaved(f"'{old}' isn't a topic")
@@ -375,6 +377,11 @@ def fix(cfg, R, a):
                 found.append((day, p, e))
     if not found:
         raise NotSaved(f"no saved answer on '{code}'" + (f" with id {want}" if want else ""))
+    last = max(day for day, _, _ in found)
+    ends = {p: max(e["n"] for d, q, e in found if q == p and d == last) for d, p, _ in found if d == last}
+    if len(ends) > 1:                                    # two logs that day, and nothing says which answer came last
+        raise NotSaved(f"'{code}' has answers in more than one log that day. Send the \"id\" of the one to correct: "
+                       + "; ".join(f"{lacuna.log_name(p)}:{n}" for p, n in sorted(ends.items())))
     _, path, e = max(found, key=lambda x: (x[0], x[1].stat().st_mtime, x[2]["n"]))
     old = e["f"]
     if e["kind"] == "FOLLOW-UP" and result != "VOID":
@@ -466,6 +473,10 @@ def exam(cfg, R, a):
                 raise ValueError
         except ValueError:
             problems.append(f"score '{score}' must be a plain number. 18 of 25 is 72")
+    known = "action subject exam source date kind score timed looked_up conditions habit misses right".split()
+    problems += [f"unknown field '{flat(k)}' (use {', '.join(known)})" for k in a if k not in known]
+    if R.unclear:
+        problems.append(f"misses.csv has dates that could be read two ways, such as '{R.unclear[0]}'. Ask the student which it is and write them as YYYY-MM-DD first")
     if R.saved_as is None or R.exams_saved_as is None:
         problems.append("misses.csv or exams.csv can't be opened. Close it in any other program, then try again")
     for file, fields, there in (("misses.csv", lacuna.MISS_FIELDS, R.columns), ("exams.csv", lacuna.EXAM_FIELDS, R.exam_columns)):
@@ -477,7 +488,10 @@ def exam(cfg, R, a):
 
     weight = WEIGHTS["real" if kind == "real" else "timed" if timed and not looked else "untimed"]
     ids = {r["id"] for r in R.misses}
-    done = {(r["date"], r["source"].lower(), r["q"] or (r["concept"], r["rule"].lower())) for r in R.misses}
+    there = [r for r in R.misses if r["source"].lower() == name.lower() and r["d"].isoformat() == day]
+    numbered = {r["q"]: r["concept"] for r in there if r["q"]}
+    done = {(r["q"], r["concept"]) if r["q"] else (r["concept"], r["rule"].lower()) for r in there}
+    sent = {}
     slug = re.sub(r"[\W_]+", "-", name.lower()).strip("-") or "exam"
     rows, new, twice, rules = [], [], 0, rules_of(R)
     for i, m in enumerate(misses, 1):
@@ -494,11 +508,15 @@ def exam(cfg, R, a):
             problems.append(f"{where}: rule is missing: one line in your own words, never the question's text")
         if len(rule) > QUESTION_LIMIT:
             problems.append(f"{where}: rule is too long. One line in your own words, never the question's text")
-        this = (day, name.lower(), q or (code, rule.lower()))
-        if this in done:
+        this = (q, code) if q else (code, rule.lower())
+        if this in done or sent.get(this) == rule:       # saved before, or the same miss listed twice
             twice += 1
             continue
-        done.add(this)
+        if q and (q in numbered or any(k[0] == q for k in sent)):
+            problems.append(f"{where}: this exam already has a miss with that number ({numbered.get(q) or next(k[1] for k in sent if k[0] == q)}). "
+                            "If the exam numbers each block from 1, send the block too, like \"B2 Q4\". If it's the same question, leave this one out")
+            continue
+        sent[this] = rule
         n, base = 2, f"{slug}-q{re.sub(r'[^A-Za-z0-9]+', '-', q)}" if q else f"{slug}-{code}"
         mine = base
         while mine in ids:
@@ -517,7 +535,7 @@ def exam(cfg, R, a):
     before = [e for e in R.exams if flat(e.get("exam")).lower() == name.lower() and e["d"].isoformat() == day]
     if score and before and all(float(score) != e["s"] for e in before):
         raise NotSaved(f"{name} on {day} is already saved with a score of {before[0]['s']:g}. If that one is wrong, correct it in System/exams.csv")
-    wrong = {r["concept"] for r in rows} | {r["concept"] for r in R.misses if r["source"].lower() == name.lower() and r["date"] == day}
+    wrong = {r["concept"] for r in rows} | {r["concept"] for r in R.misses if r["source"].lower() == name.lower() and r["d"].isoformat() == day}
     good, skipped = [], []
     for c in dict.fromkeys(lacuna.one_name(code_of(x.get("topic") if isinstance(x, dict) else x), R.same) for x in right):
         (good if c in R.known and c not in wrong and not looked else skipped).append(c)
@@ -540,6 +558,9 @@ def exam(cfg, R, a):
         for p, data in kept.items():
             if p.read_bytes() != data:
                 p.write_bytes(data)
+        for p in {lacuna.MISSES, lacuna.EXAMS} - set(kept):
+            if p.exists():
+                p.unlink()                               # this save made it
         raise
     out.update(misses=len(rows), score=bool(score and not before))
     if good:
