@@ -379,26 +379,26 @@ def fix(cfg, R, a):
     if e["kind"] == "FOLLOW-UP" and result != "VOID":
         line = " | ".join(x for x in ("FOLLOW-UP", e["code"], result, old["note"]) if x)
     else:
-        # As if this answer had never been given, so that a topic it started is started again by the corrected one.
+        # As if this answer had never been given, so that a topic it started is started again by the corrected one. This goes
+        # by the code in the log, not the topic it was joined to, because a join can be undone later.
+        own = e["code"]
         rest = lacuna.Record()
         rest.ledger_ok = R.ledger_ok
-        rest.misses = [r for r in R.misses if r["id"] != f"{lacuna.log_name(path)}-{e['n']}"]
-        others = [x for _, _, es in R.logs for x in es if x is not e and x["f"].get("concept") == code]
-        rest.seen = {k: v for k, v in R.seen.items() if k != code or any(x["kind"] == "SEEN" for x in others)}
+        rest.misses = [dict(r, concept=own) for r in R.misses if r["code"] == own and r["id"] != f"{lacuna.log_name(path)}-{e['n']}"]
+        others = [x for _, _, es in R.logs for x in es if x is not e and x.get("code") == own]
+        rest.seen = {own: R.seen.get(code, {})} if any(x["kind"] == "SEEN" for x in others) else {}
         rest.known = {r["concept"] for r in rest.misses} | set(rest.seen)
         if result == "VOID":
-            if code not in rest.known and any(x["kind"] not in ("FOLLOW-UP", "GAP") for x in others):
+            if own not in rest.known and any(x["kind"] not in ("FOLLOW-UP", "GAP") for x in others):
                 raise NotSaved(f"later answers on '{code}' depend on this one. Give the right grade instead of VOID")
-            line = f"VOID | {e['code']}"
+            line = f"VOID | {own}"
         else:
             asked = dict(old, **{k: v for k, v in a.items() if v not in (None, "")})
             asked.setdefault("picked", old.get("picked_to_answer", ""))
             asked.setdefault("reason", old.get("error", ""))
             asked["sure"] = a.get("sure") or old.get("conf")
             asked["detail"] = a.get("detail") or ""
-            line = result_line(cfg, rest, asked, code, result)[2:]
-            if e["code"] != code:                        # joined since: the line in the log has the older name
-                line = re.sub(rf"(?<=\| ){re.escape(code)}(?= \||$)", e["code"], line, count=1)
+            line = result_line(cfg, rest, asked, own, result)[2:]
     text = f"- FIX | {e['n']} | {line}\n" + (f"  Why: {flat(a.get('why'))}\n" if flat(a.get("why")) else "")
     before = lines_in(lacuna.read_text(path) or "")
     append(path, text)

@@ -58,7 +58,7 @@ Classify every miss two ways and keep a running tally in the status doc:
 When a habit repeats, say so ("same trap as last week", "third adjacent-label pick today"). End each session with the one habit to change.
 
 ## Confidence
-If the student's settings ask for it (`ask_confidence` in a Lacuna vault), ask "sure or unsure?" right after each answer, before grading. A right answer they call a guess is a guess: it earns no level credit.
+If the student's settings ask for it (`ask_confidence` in a Lacuna vault), ask for "sure or unsure" with each question, so you know before grading. A right answer they call a guess is a guess: it earns no level credit.
 
 ## Skill map
 Track each subskill at levels 0-5:

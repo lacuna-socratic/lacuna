@@ -30,7 +30,7 @@ JSON
 ```
 
   - `date` is the day they took it. `kind` is `form` for a practice exam, `quiz` for a short block, `real` for the real exam. `score` is a plain number: a percent for a practice exam (18 of 25 is 72), or the scaled score. Leave it out if there isn't one.
-  - `topic`: **reuse a code from `Weak Spots/` whenever it fits**, because repeats are the whole point. `picked` is "picked → answer" (`?` if unknown). `reason` is knowledge / misread / wrong-branch / guideline / ai-override (see `Tutor/Error Types.md`); `reason_by` is `student` if they told you, otherwise leave it out.
+  - `topic`: **reuse a code from `Weak Spots/` whenever it fits**, because repeats are the whole point. `picked` is "picked → answer" (`?` if unknown). `reason` is knowledge / misread / wrong-branch / guideline / ai-override (see `Tutor/Error Types.md`); `reason_by` is `student` if they said why they missed it, in any words. If they didn't, choose the likeliest `reason` and leave `reason_by` out.
   - **Never copy question text.** `rule` is one line in your own words: the cue, then the action.
   - `right`: codes already in the record that they got right this time. Leave out anything they flagged or looked up: that answer was assisted.
   - Settle each `same_or_different` it returns, as in the `lacuna-tutor` skill: compare what each topic tests, then send `{"action": "topic", "new": "...", "same_as": "..." or null}` for each, as one list.

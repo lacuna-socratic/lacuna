@@ -902,7 +902,7 @@ def cited(note):
     if "by_name" not in find._cache:
         names = find._cache["by_name"] = collections.defaultdict(lambda: collections.defaultdict(list))
         for d in docs:
-            names[Path(d[0]).name][d[0]].append((d[1], d[2]))
+            names[d[0].rsplit("/", 1)[-1]][d[0]].append((d[1], d[2]))
     files = find._cache["by_name"].get(Path(m.group(1)).name, {})
     rel = m.group(1) if m.group(1) in files else next(iter(files)) if len(files) == 1 else None
     if rel is None:
@@ -1221,7 +1221,7 @@ def write_brief(cfg, nxt, live, due, right=()):
         b.append("No misses yet. Ask what they want to study, or start with the biggest system on the blueprint.")
     b += ["", "SYSTEM CODES for new topics: " + ", ".join(cfg["systems"]),
           "ERROR TYPES: " + ", ".join(ERRORS),
-          "ASK HOW SURE THEY WERE after each answer: " + ("yes" if cfg.get("ask_confidence", True) else "no"),
+          "ASK HOW SURE THEY ARE with each question: " + ("yes" if cfg.get("ask_confidence", True) else "no"),
           "", "Log format and tutoring rules: Tutor/Rules.md and Sessions/_template.md (with the plugin, in the plugin folder)."]
     write_own("System/brief.md", b)
 

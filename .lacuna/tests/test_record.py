@@ -250,6 +250,16 @@ class FixTest(RecordCase):
         self.assertIsNone(self.status("carotid-sinus"))
         self.assertNotIn("PROBLEM", self.v.run("lacuna.py").stdout)
 
+    def test_taking_back_the_answer_that_started_a_joined_topic(self):
+        first = self.answer("carotid-sinus", "WRONG", **NEW)
+        self.answer("carotid-sinus", "HINT", today="2026-12-14")
+        self.save({"action": "topic", "new": "carotid-sinus", "same_as": "hcm-preload"})
+        r = self.save({"action": "fix", "topic": "carotid-sinus", "result": "VOID", "id": first["id"]}, today="2026-12-14")
+        self.assertFalse(r["saved"])                     # the second answer would be left with no topic if the join is undone
+        self.assertTrue(self.save({"action": "fix", "topic": "carotid-sinus", "result": "CORRECT", "id": first["id"]}, today="2026-12-14")["saved"])
+        self.save({"action": "topic", "new": "carotid-sinus", "same_as": None})
+        self.assertNotIn("PROBLEM", self.v.run("lacuna.py").stdout)
+
     def test_a_correction_that_points_nowhere_is_a_problem(self):
         self.answer("hcm-preload", "CORRECT")
         p = self.v.dir / f"Sessions/{TODAY} im.md"
