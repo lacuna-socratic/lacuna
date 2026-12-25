@@ -73,6 +73,37 @@ class FormatsTest(unittest.TestCase):
             "xl/worksheets/sheet2.xml": f'<worksheet {S}><sheetData><row><c><v>5</v></c></row></sheetData></worksheet>'})
         self.assertEqual(formats.from_xlsx(path), "## Week 1\n\n| Topic |  | Day |\n|---|---|---|\n| Renal stones | 0.3 | 2026-12-01 |")
 
+    def test_a_very_wide_sheet_says_what_it_left_out(self):
+        cells = "".join(f'<c><v>{n}</v></c>' for n in range(1, 71)) + "<c/>"
+        path = self.zipped("wide.xlsx", **{
+            "xl/workbook.xml": f'<workbook {S}><sheets><sheet name="A" r:id="a"/></sheets></workbook>',
+            "xl/_rels/workbook.xml.rels": rels(a=("worksheet", "worksheets/sheet1.xml")),
+            "xl/worksheets/sheet1.xml": f"<worksheet {S}><sheetData><row>{cells}</row></sheetData></worksheet>"})
+        text = formats.from_xlsx(path)
+        self.assertIn("| 61 |", text)
+        self.assertIn("*9 more columns are only in the original.*", text)
+
+    def test_word_shows_what_the_page_shows(self):
+        """Deleted words, link codes and the copy kept for older programs aren't on the page."""
+        text = ("<w:document><w:body><w:p><w:r><w:t>Give </w:t></w:r><w:del w:id='1'><w:r><w:delText xml:space='preserve'>insulin</w:delText></w:r></w:del>"
+                "<w:ins w:id='2'><w:r><w:t>potassium</w:t></w:r></w:ins><w:moveFrom w:id='3'><w:r><w:t> now</w:t></w:r></w:moveFrom><w:r><w:t> first, see </w:t></w:r>"
+                "<w:r><w:instrText> HYPERLINK \"x\" </w:instrText></w:r><w:r><w:t>DKA</w:t></w:r></w:p><w:p><mc:AlternateContent><mc:Choice Requires='wps'>"
+                "<w:t>Box</w:t></mc:Choice><mc:Fallback><w:t>Box</w:t></mc:Fallback></mc:AlternateContent></w:p></w:body></w:document>")
+        self.assertEqual(formats.from_docx(self.zipped("a.docx", **{"word/document.xml": text})).strip(), "Give potassium first, see DKA\nBox")
+
+    def test_powerpoint_text_kept_twice_shows_once(self):
+        mc = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+        both = f"<mc:AlternateContent {mc}><mc:Choice Requires='a14'>{shape('', (0, 'Anion gap'))}</mc:Choice><mc:Fallback>{shape('', (0, 'Anion gap'))}</mc:Fallback></mc:AlternateContent>"
+        path = self.zipped("eq.pptx", **{
+            "ppt/presentation.xml": f'<p:presentation {A}><p:sldIdLst><p:sldId id="8" r:id="a"/></p:sldIdLst></p:presentation>',
+            "ppt/_rels/presentation.xml.rels": rels(a=("slide", "slides/slide1.xml")), "ppt/slides/slide1.xml": f"<p:sld {A}>{both}</p:sld>"})
+        self.assertEqual(formats.from_pptx(path), "## Slide 1\n\n- Anion gap")
+
+    def test_transcript_lines_that_look_like_codes_are_speech(self):
+        said = "WEBVTT\n\nNOTE made by a program\n\n1\n00:01.000 --> 00:02.000\nNOTE the potassium\n\nSTYLE\n::cue {}\n\n2\n00:03.000 --> 00:04.000\nbefore insulin.\n3\n00:05.000 --> 00:06.000\nThen\n40\nunits.\n"
+        self.assertEqual(formats.from_captions(self.plain("a.vtt", said)), "NOTE the potassium before insulin. Then 40 units.")
+        self.assertEqual(formats.from_captions(self.plain("a.srt", "1\n00:00:01,000 --> 00:00:02,000\nREGION one\n")), "REGION one")
+
     def test_opendocument(self):
         path = self.zipped("notes.odt", **{"content.xml": '<d xmlns:t="t" xmlns:b="b"><t:h t:outline-level="1">Shock</t:h><t:p>Low<t:s/>pressure<t:note>9</t:note>.</t:p>'
                                            "<t:list><t:list-item><t:p>fluids</t:p></t:list-item></t:list><b:table><b:table-row><b:table-cell><t:p>a</t:p></b:table-cell></b:table-row></b:table></d>"})

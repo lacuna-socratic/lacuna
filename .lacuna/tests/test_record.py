@@ -47,6 +47,19 @@ class RecordCase(unittest.TestCase):
 NEW = dict(system="cardio", picked="tilt table → stop the trigger", rule="Faints turning the head: carotid sinus", reason="knowledge")
 
 
+class FirstAnswerTest(unittest.TestCase):
+    def test_a_guess_as_the_very_first_answer(self):
+        v = Vault()                                      # no notes and no misses yet
+        self.addCleanup(v.close)
+        v.run("lacuna.py", "setup", "--defaults")
+        r = subprocess.run([sys.executable, "System/record.py"], cwd=v.dir, env=dict(os.environ, LACUNA_TODAY=TODAY), capture_output=True, text=True, encoding="utf8",
+                           input=json.dumps(dict(subject="im", topic="dka-fluids", system="endocrine", rule="Saline first", result="GUESSED", **DONE)))
+        got = json.loads(r.stdout)
+        self.assertTrue(got["saved"])
+        self.assertNotIn("dashboard", got)
+        self.assertIn("DKA fluids", v.read("Weak Spots/Endocrine.md"))
+
+
 class AnswerTest(RecordCase):
     def test_a_right_answer_on_a_topic_never_missed_is_kept(self):
         r = self.answer("dka-fluids", "CORRECT", system="endocrine", rule="DKA: saline before insulin", **DONE)
@@ -250,6 +263,15 @@ class FixTest(RecordCase):
         self.assertIsNone(self.status("carotid-sinus"))
         self.assertNotIn("PROBLEM", self.v.run("lacuna.py").stdout)
 
+    def test_settings_that_make_no_sense_stop_with_a_reason(self):
+        for text in ("[]", "{}", '"x"', '{"systems": ["cardio"]}', '{"systems": {"cardio": "Heart"}}'):
+            (self.v.dir / "System/config.json").write_text(text, encoding="utf8")
+            r = self.answer("hcm-preload", "CORRECT", **DONE)
+            self.assertFalse(r["saved"])
+            self.assertIn("config.json", r["problems"][0])
+            self.assertIn("PROBLEM: System/config.json", self.v.run("lacuna.py").stdout)
+            self.assertEqual(self.v.run("find.py", "syncope").stderr, "")
+
     def test_taking_back_the_answer_that_started_a_joined_topic(self):
         first = self.answer("carotid-sinus", "WRONG", **NEW)
         self.answer("carotid-sinus", "HINT", today="2026-12-14")
@@ -393,6 +415,25 @@ class SafetyTest(RecordCase):
             self.assertFalse(got["saved"], got)
             self.assertIn("couldn't be written", got["problems"][0])
             self.assertEqual((self.log(), self.v.read("System/misses.csv")), (log, ledger))
+
+    @unittest.skipIf(os.name == "nt", "file size limits are for Mac and Linux")
+    def test_an_exam_is_saved_whole_or_not_at_all(self):
+        """The last thing written is the log of what was right. If that fails, the misses and the score go back too."""
+        (self.v.dir / "Sessions/2026-12-12 psych form.md").write_text("x\n" * 3000, encoding="utf8")
+        before = self.v.read("System/misses.csv"), self.v.read("System/exams.csv")
+        code = ("import sys, json; sys.path.insert(0, 'System'); import resource, signal, record\n"
+                "signal.signal(signal.SIGXFSZ, signal.SIG_IGN); resource.setrlimit(resource.RLIMIT_FSIZE, (6000, 6000))\n"
+                "print(json.dumps(record.save(json.loads(sys.argv[1]))))\n")
+        r = subprocess.run([sys.executable, "-c", code, json.dumps(EXAM)], cwd=self.v.dir, capture_output=True, text=True, env=dict(os.environ, LACUNA_TODAY=TODAY))
+        self.assertFalse(json.loads(r.stdout)["saved"], r.stdout)
+        self.assertEqual((self.v.read("System/misses.csv"), self.v.read("System/exams.csv")), before)
+
+    def test_an_exam_habit_is_kept_with_nothing_right(self):
+        entry = dict(EXAM, right=[])
+        self.assertTrue(self.save(entry)["saved"])
+        self.save(entry)
+        self.assertEqual(self.v.read("Sessions/2026-12-12 psych form.md").count("Habit to change next time: Slow down"), 1)
+        self.assertNotIn("PROBLEM", self.v.run("lacuna.py").stdout)
 
     def test_an_empty_dashboard_is_lacunas(self):
         (self.v.dir / "Dashboard.md").write_text("")

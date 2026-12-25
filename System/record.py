@@ -200,7 +200,8 @@ def ask_about(code, R, rules, system):
     ask = offer(code, names, rules, systems)
     if not names and "also_there" not in ask:
         return None
-    add_topic_line(f"- ASK | {code} | {', '.join(names)}")
+    with contextlib.suppress(OSError):                   # the answer itself is saved: never report it as lost over this
+        add_topic_line(f"- ASK | {code} | {', '.join(names)}")
     return ask
 
 
@@ -516,6 +517,15 @@ def exam(cfg, R, a):
     before = [e for e in R.exams if flat(e.get("exam")).lower() == name.lower() and e["d"].isoformat() == day]
     if score and before and all(float(score) != e["s"] for e in before):
         raise NotSaved(f"{name} on {day} is already saved with a score of {before[0]['s']:g}. If that one is wrong, correct it in System/exams.csv")
+    wrong = {r["concept"] for r in rows} | {r["concept"] for r in R.misses if r["source"].lower() == name.lower() and r["date"] == day}
+    good, skipped = [], []
+    for c in dict.fromkeys(lacuna.one_name(code_of(x.get("topic") if isinstance(x, dict) else x), R.same) for x in right):
+        (good if c in R.known and c not in wrong and not looked else skipped).append(c)
+    path = same_day_log(subject, day, " form")
+    there = lacuna.read_text(path) or "" if path.exists() else ""
+    lines = [x for x in (f"- FORM-OK | {c} | {bar(name)}" for c in good) if x not in there.splitlines()]
+    change = f"Habit to change next time: {flat(a.get('habit'))}" if flat(a.get("habit")) else ""
+    log = "".join(x + "\n" for x in lines) + (f"\n{change}\n" if change and change not in there.splitlines() else "")
     out = dict(saved=True)
     kept = {p: p.read_bytes() for p in (lacuna.MISSES, lacuna.EXAMS) if p.exists()}
     try:
@@ -524,27 +534,19 @@ def exam(cfg, R, a):
         if score and not before:
             write_rows(lacuna.EXAMS, lacuna.EXAM_FIELDS, [dict(date=day, subject=subject, exam=name, kind=kind, score=score, conditions=conditions)],
                        R.exam_columns, R.exams_saved_as)
+        if log:
+            write_log(subject, log, day, " form", name)
     except OSError:                                      # all of the exam or none of it
         for p, data in kept.items():
             if p.read_bytes() != data:
                 p.write_bytes(data)
         raise
     out.update(misses=len(rows), score=bool(score and not before))
+    if good:
+        out["right"] = len(lines)
     if twice or (score and before):
         notes.append(f"already saved, so left out: {twice} miss(es)" + (", the score" if score and before else ""))
 
-    wrong = {r["concept"] for r in rows} | {r["concept"] for r in R.misses if r["source"].lower() == name.lower() and r["date"] == day}
-    good, skipped = [], []
-    for c in dict.fromkeys(lacuna.one_name(code_of(x.get("topic") if isinstance(x, dict) else x), R.same) for x in right):
-        (good if c in R.known and c not in wrong and not looked else skipped).append(c)
-    if good:
-        path = same_day_log(subject, day, " form")
-        there = lacuna.read_text(path) if path.exists() else ""
-        lines = [x for x in (f"- FORM-OK | {c} | {bar(name)}" for c in good) if x not in (there or "")]
-        tail = f"\nHabit to change next time: {flat(a.get('habit'))}\n" if flat(a.get("habit")) else ""
-        if lines:
-            write_log(subject, "\n".join(lines) + "\n" + tail, day, " form", name)
-        out["right"] = len(lines)
     if skipped:
         notes.append(("they looked things up, so right answers don't count: " if looked else "no credit, because it was also missed on this exam or never missed before: ") + ", ".join(skipped))
     asks = [x for x in (ask_about(c, R, rules, next(r["system"] for r in rows if r["concept"] == c)) for c in dict.fromkeys(new)) if x]

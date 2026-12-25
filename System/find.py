@@ -134,7 +134,7 @@ def layers():
     """{layer: [folder names]} from config.json, or the defaults for a vault set up before layers existed."""
     try:
         found = json.loads(CONFIG.read_text(encoding="utf-8-sig")).get("layers")
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError):
         found = None
     if not isinstance(found, dict):
         return DEFAULT_LAYERS

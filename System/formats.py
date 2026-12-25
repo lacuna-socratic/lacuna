@@ -14,6 +14,7 @@ from urllib.parse import unquote
 
 TOO_BIG = 300 * 1024 * 1024          # of text inside one file: a damaged or hostile ZIP can claim far more
 MOST_ROWS = 5000                     # of one sheet
+MOST_COLUMNS = 61                    # the rest are counted, so the note says they're missing
 PICTURE = "It's a picture, so there's no text to read. Ask your AI to look at it and type it up as a .md note."
 OLD_OFFICE = "That's an older Office format. Open it and save it as {}, then drop that in."
 APPLE = "Open it, choose File > Export To > {}, and drop that in."
@@ -64,7 +65,11 @@ def tree(z, name):
     raw = z.read(name)
     if b"<!ENTITY" in raw[:4000]:                        # no Office file has these; one that does is a trap
         raise ValueError("unexpected XML")
-    return ET.fromstring(raw)
+    root = ET.fromstring(raw)
+    for e in list(root.iter()):                          # a second copy of the same words, kept for older programs
+        for c in [c for c in e if tag(c) == "Fallback"]:
+            e.remove(c)
+    return root
 
 
 def tag(e):
@@ -155,6 +160,8 @@ def r_id(e):
 def from_docx(path):
     with opened(path) as z:
         xml = z.read("word/document.xml").decode("utf8", errors="ignore")
+    # Not what the page shows: deleted and moved-away words, link codes, and a second copy kept for older programs.
+    xml = re.sub(r"<(w:delText|w:instrText|w:delInstrText|w:moveFrom|mc:Fallback)(?: [^>]*)?(?<!/)>.*?</\1>", "", xml, flags=re.S)
     xml = re.sub(r"<w:tab/>|<w:tab [^>]*/>", " ", re.sub(r"<w:tabs>.*?</w:tabs>", "", xml, flags=re.S))
     xml = re.sub(r"</w:p>|<w:br/>|<w:br [^>]*/>", "\n", xml)
     return html.unescape(re.sub(r"<[^>]+>", "", xml))
@@ -290,11 +297,13 @@ def from_epub(path):
 def from_captions(path):
     """A lecture transcript without its times and numbers. Lines a caption repeats are kept once."""
     out, last = [], ""
-    text = re.sub(r"(?s)\A\ufeff?WEBVTT.*?\n\n|^(NOTE|STYLE|REGION)\b.*?\n\n", "", text_of(path) + "\n\n", flags=re.M)
-    for block in re.split(r"\n\s*\n", text):
+    # A caption is a block with a line of times; everything above that line, and any block without one, isn't speech.
+    for block in re.split(r"\n\s*\n", text_of(path)):
         ls = [x.strip() for x in block.split("\n")]
         at = next((i for i, x in enumerate(ls) if "-->" in x), None)
-        for x in ls[at + 1:] if at is not None else []:
+        for i, x in enumerate(ls):
+            if at is None or i <= at or "-->" in x or (x.isdigit() and "-->" in "".join(ls[i + 1:i + 2])):
+                continue
             who = re.match(r"<v(?:\.[^ >]*)? ([^>]+)>", x)
             x = html.unescape(re.sub(r"<[^>]+>", "", x)).strip()
             x = f"{who.group(1)}: {x}" if who else x
@@ -326,7 +335,7 @@ def from_xlsx(path):
         for s in book.iter():
             if tag(s) != "sheet" or r_id(s) not in rels or attr(s, "state") in ("hidden", "veryHidden"):
                 continue
-            rows, more = [], 0
+            rows, more, wide = [], 0, 0
             for r in tree(z, rels[r_id(s)][0]).iter():
                 if tag(r) != "row":
                     continue
@@ -336,13 +345,15 @@ def from_xlsx(path):
                     cells[column(ref.group(0)) if ref else i] = value(c, shared, dates, start)
                 if any(cells.values()):
                     if len(rows) < MOST_ROWS:
-                        last = min(max(cells), 60)
+                        most = max(i for i, v in cells.items() if v)
+                        last, wide = min(most, MOST_COLUMNS - 1), max(wide, most + 1 - MOST_COLUMNS)
                         rows.append([cells.get(i, "") for i in range(last + 1)])
                     else:
                         more += 1
             if rows:
                 text = f"## {s.get('name', 'Sheet')}\n\n{table(rows)}"
-                out.append(text + (f"\n\n*{more} more rows are only in the original.*" if more else ""))
+                left = " and ".join(f"{n} more {what}" for n, what in ((more, "rows"), (wide, "columns")) if n > 0)
+                out.append(text + (f"\n\n*{left} are only in the original.*" if left else ""))
     return "\n\n".join(out)
 
 

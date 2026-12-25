@@ -353,9 +353,20 @@ def load_cfg_quietly():
     if not CONFIG.exists() or (vault.IS_PLUGIN and not vault.is_vault(ROOT)):
         return None
     try:
-        return json.loads(CONFIG.read_text(encoding="utf-8-sig"))
+        cfg = json.loads(CONFIG.read_text(encoding="utf-8-sig"))
     except ValueError as e:
         raise BadSettings(f"System/config.json has a typo ({e}). Fix that line. Nothing else was read or changed.") from None
+    except OSError as e:
+        raise BadSettings(f"System/config.json can't be opened ({e.strerror}). Is it open in another program?") from None
+    systems = cfg.get("systems") if isinstance(cfg, dict) else None
+    try:
+        fine = bool(systems) and all(v[0] and float(v[1]) + float(v[2]) >= 0 for v in systems.values())
+    except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+        fine = False
+    if not fine:
+        raise BadSettings("System/config.json has lost its list of systems. Put back an older copy, or ask your AI to rename it and set Lacuna up again. "
+                          "Your notes, misses and scores aren't touched")
+    return cfg
 
 
 def load_cfg():
@@ -597,7 +608,7 @@ def read(cfg):
         r["concept"] = one_name(r["concept"], R.same)
     misses = [r for r in misses if r["system"] in systems]
     known, R.seen, R.notes = {r["concept"] for r in misses}, {}, collections.defaultdict(list)
-    parsed, emptied, wrong = [], set(), {}
+    parsed, emptied, wrong, text_by = [], set(), {}, {}
     for p in session_logs(systems):
         name = f"Sessions/{log_name(p)}.md"
         m = re.match(r"(\d{4}-\d{2}-\d{2})", log_name(p))
@@ -619,6 +630,7 @@ def read(cfg):
                 e["code"] = e["f"]["concept"]
                 e["f"] = dict(e["f"], concept=one_name(e["code"], R.same))
         parsed.append((p, day, entries))
+        text_by[p] = text
         if "| VOID |" in text:
             emptied.add(p)                               # every answer in it was taken back, so it isn't a mistake
     for p, day, entries in parsed:                    # NEW and SEEN lines first, so any log can use their codes
@@ -655,7 +667,7 @@ def read(cfg):
             else:
                 results.append(dict(d=day, kind=kind, concept=f["concept"], conf=f["conf"]))
         errors += [text for _, text in sorted(wrong[p])]
-        if not entries and p not in emptied:
+        if not entries and p not in emptied and not (p.stem.endswith(" form") and "\nHabit to change next time: " in text_by[p]):
             errors.append(f"Sessions/{log_name(p)}.md: no results found in this log")
         sessions.append((p, day, count))
     exams = []
@@ -1169,7 +1181,7 @@ def write_subject_pages(cfg, cs):
             have[subject(parts[1])][organize.filed(rel, table, big) or "Not sorted yet"].append(rel)
 
     ws, pages = ROOT / "Weak Spots", []
-    if by or have or loose:
+    if by or have or loose or cs:
         ws.mkdir(exist_ok=True)
     elif ws.is_dir() and not any(ws.iterdir()):
         ws.rmdir()                                       # nothing to show yet, so no empty folder either
