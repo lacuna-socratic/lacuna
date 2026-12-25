@@ -21,6 +21,7 @@ It always runs the newest updater: this copy downloads the release and hands ove
 updater inside it (`update.py --vault <this folder>`), which is also how a vault from before
 v0.3.1, which has no updater, gets updated. Uses only the Python standard library.
 """
+import contextlib
 import datetime
 import hashlib
 import json
@@ -33,8 +34,13 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-VERSION = "0.6.2"
+for _stream in (sys.stdout, sys.stderr):              # Windows otherwise stops at a symbol like "≤". Alone here: this file also runs without the others
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
+VERSION = "0.7.0"
 URL = "https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip"
+LATEST = "https://github.com/lacuna-socratic/lacuna/releases/latest"      # sends you on to an address that ends in the version
 ROOT = Path(__file__).resolve().parent.parent
 
 # The student's own folders. Only the placeholder files Lacuna ships at their top (a name starting
@@ -43,12 +49,14 @@ STUDENT_FOLDERS = ("Sources/", "Inbox/", "Sessions/", "Weak Spots/", "Archive/",
 # The student's own files in System/. No release ships them; listed so no release ever can overwrite one.
 STUDENT_FILES = {"System/config.json", "System/synonyms.txt", "System/misses.csv", "System/exams.csv", "System/brief.md",
                  "System/tidy-report.md", "System/review-queue.md", "System/tidy-keep.txt", "System/.answers.json",
-                 "System/organize-log.csv", "System/organize-plan.csv"}
+                 "System/organize-log.csv", "System/organize-plan.csv", "System/.answer.json", "System/.newer.json"}
 # Shipped as a starting point for the student to change: kept as they are once changed.
 YOURS_TO_EDIT = {"Tutor/Rules.md", "Tutor/Plan.md", "Tutor/Playbook.md", "Tutor/Coach Log.md",
                  ".obsidian/app.json", ".obsidian/appearance.json", ".obsidian/graph.json", ".claude/settings.json"}
 # Rebuilt by System/lacuna.py once the vault is set up: only the placeholder is ever replaced.
 GENERATED = {"Dashboard.md"}
+# Lists the releases before it, so it can't hold its own fingerprint. Nobody edits it: always replaced, never "changed".
+HISTORY = "System/release-history.json"
 SKIP_NAMES = {"__pycache__", ".DS_Store", "Thumbs.db", ".git"}
 
 
@@ -108,7 +116,7 @@ def plan(src, vault):
             p["add"].append(rel)
         elif local[rel] == new_fp[rel]:
             continue
-        elif local[rel] in known[rel]:
+        elif local[rel] in known[rel] or rel == HISTORY:
             p["update"].append(rel)
         elif rel in GENERATED:
             continue
@@ -233,7 +241,7 @@ def run_update(src, vault, check):
     if news:
         print("\nWhat's new:\n" + "\n".join(news))
     if not check and changes(p) and (vault / "System/config.json").exists():
-        r = subprocess.run([sys.executable, "System/lacuna.py"], cwd=vault, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "System/lacuna.py"], cwd=vault, capture_output=True, text=True, encoding="utf8", errors="replace")
         print("\nRebuilt the Dashboard: " + (r.stdout.strip() or r.stderr.strip()))
     return 0
 
@@ -251,6 +259,24 @@ def download(dest):
     print(f"PROBLEM: couldn't download the latest Lacuna ({first}). Check the internet connection, or download "
           f"lacuna.zip from {URL} yourself and run: python3 System/update.py --zip <path to lacuna.zip>")
     return False
+
+
+def latest_version():
+    """The newest release's number ("0.7.1"), or "" if it can't be found out. Only asks GitHub for a web address: nothing
+    about the student, the vault or this version is sent, and nothing is downloaded."""
+    where = ""
+    try:
+        import urllib.request
+        ask = urllib.request.Request(LATEST, method="HEAD", headers={"User-Agent": "Lacuna"})
+        with urllib.request.urlopen(ask, timeout=8) as r:
+            where = r.geturl()
+    except Exception:                                    # offline, blocked, or a Mac's Python without certificates
+        if shutil.which("curl"):
+            with contextlib.suppress(OSError, subprocess.SubprocessError):
+                where = subprocess.run(["curl", "-sIL", "-m", "8", "-A", "Lacuna", "-o", os.devnull, "-w", "%{url_effective}", LATEST],
+                                       capture_output=True, text=True, timeout=12).stdout
+    m = re.fullmatch(r"https://github\.com/lacuna-socratic/lacuna/releases/tag/v(\d{1,4}\.\d{1,4}\.\d{1,4})", where.strip())
+    return m.group(1) if m else ""
 
 
 def unpack(zip_path, into):
@@ -277,6 +303,9 @@ PLUGIN_UPDATE = ("Lacuna is the plugin here, so it updates with the plugin, not 
 
 
 def main(argv):
+    if argv[:1] == ["--latest"]:                         # what newer.py runs on its own, out of the student's way
+        print(latest_version())
+        return 0
     check = "--check" in argv
     if "--vault" not in argv and (ROOT / ".claude-plugin/plugin.json").exists() and not (ROOT / ".lacuna/dev-mode").exists():
         print(PLUGIN_UPDATE)

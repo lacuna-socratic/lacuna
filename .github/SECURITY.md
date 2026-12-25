@@ -1,6 +1,6 @@
 # Security
 
-Lacuna is a folder of plain files and a few small Python scripts that run on your own computer. It has no server, no accounts and no network calls. The website is static.
+Lacuna is a folder of plain files and a few small Python scripts that run on your own computer. It has no server and no accounts. Its only network calls go to GitHub: to download an update when you ask for one, and about once a week to read the latest version's number. The website is static.
 
 ## Reporting a problem
 

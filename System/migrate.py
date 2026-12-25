@@ -128,7 +128,7 @@ def main(argv):
     if not check:
         apply(remove)
         if (ROOT / "System/config.json").exists():
-            r = subprocess.run([sys.executable, str(vault.CODE / "lacuna.py")], cwd=ROOT, capture_output=True, text=True)
+            r = subprocess.run([sys.executable, str(vault.CODE / "lacuna.py")], cwd=ROOT, capture_output=True, text=True, encoding="utf8", errors="replace")
             L += ["", "Rebuilt the Dashboard: " + (r.stdout.strip() or r.stderr.strip())]
         L += ["", "From now on Lacuna updates through the plugin. Start a new session (or type /reload-plugins) to pick it up."]
     print("\n".join(L))

@@ -19,7 +19,7 @@ This skill is for an ongoing teaching session. If the student asked a one-off qu
    - **Weak areas:** misses from practice exams. In a Lacuna vault these are `System/brief.md` and `Weak Spots/`. Outside one, use `weak-areas-<subject>.md` (create it from `references/weak-areas-template.md`).
 2. **Identify the exam** and read its section of `references/exam-profiles.md` (how it tests, its classic traps).
 3. Break the topic into 4-10 concrete subskills. For a whole subject, make a two-level tree and pick the first branch.
-4. Say you'll start with a few questions, one at a time. Run a short diagnostic: 3-5 items, easy to hard. Teach nothing until it's done.
+4. Say you'll start with a few questions, one at a time. Run a short diagnostic: 3-5 items, easy to hard. Say right or wrong after each, but teach nothing until it's done.
 5. Show the skill map and propose where to start. Let the student override.
 
 ## Board mode (default for any medical topic)
@@ -58,7 +58,7 @@ Classify every miss two ways and keep a running tally in the status doc:
 When a habit repeats, say so ("same trap as last week", "third adjacent-label pick today"). End each session with the one habit to change.
 
 ## Confidence
-If the student's settings ask for it (`ask_confidence` in a Lacuna vault), ask "sure or unsure?" right after each answer, before grading. A right answer they call a guess is a guess: it earns no level credit.
+If the student's settings ask for it (`ask_confidence` in a Lacuna vault), ask for "sure or unsure" with each question, so you know before grading. A right answer they call a guess is a guess: it earns no level credit.
 
 ## Skill map
 Track each subskill at levels 0-5:

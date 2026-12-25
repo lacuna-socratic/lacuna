@@ -51,7 +51,7 @@ from release_history import ZIP_LEAVES_OUT  # noqa: E402  what the release ZIP l
 def release_folder(into):
     """What the next release ZIP will hold: the working tree's tracked and new files, without the website."""
     out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=REPO,
-                         capture_output=True, text=True, check=True).stdout.split("\0")
+                         capture_output=True, text=True, encoding="utf8", check=True).stdout.split("\0")
     for rel in out:
         if rel and not rel.startswith(ZIP_LEAVES_OUT) and (REPO / rel).is_file():
             (into / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -66,7 +66,7 @@ def leave_out_like_the_zip(folder):
 
 
 def run(script, *args, cwd):
-    return subprocess.run([sys.executable, str(script), *args], cwd=cwd, capture_output=True, text=True,
+    return subprocess.run([sys.executable, str(script), *args], cwd=cwd, capture_output=True, text=True, encoding="utf8",
                           env=dict(os.environ, LACUNA_TODAY="2026-12-19"))
 
 
@@ -138,6 +138,7 @@ class UpdateFromEveryRelease(unittest.TestCase):
                 self.assertTrue((vault / "System/update.py").exists())
                 # Their changed engine file and the new rules are saved for them in Archive/.
                 backups = lacuna_backups(vault)
+                self.assertFalse((backups[0] / "Your changed copies/System/release-history.json").exists(), "nobody edited it")
                 self.assertEqual(len(backups), 1)
                 self.assertIn("# my tweak", (backups[0] / "Your changed copies/System/find.py").read_text(encoding="utf8"))
                 self.assertEqual(digest(backups[0] / f"New in v{update.VERSION}/Tutor/Rules.md"),
@@ -162,6 +163,14 @@ class UpdateFromEveryRelease(unittest.TestCase):
                 r = run(vault / "System/update.py", "--zip", str(self.zip), cwd=vault)
                 self.assertIn("up to date", r.stdout, r.stdout + r.stderr)
                 self.assertEqual(len(lacuna_backups(vault)), 1)
+
+    def test_updating_when_the_screen_uses_an_older_encoding(self):
+        """As on Windows, where a symbol like "≤" in the release notes would otherwise stop the update partway."""
+        vault = self.old_vault(TAGS[-1])
+        r = subprocess.run([sys.executable, str(self.release / "System/update.py"), "--vault", str(vault)], cwd=self.tmp, capture_output=True,
+                           env=dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0"))
+        self.assertEqual((r.returncode, r.stderr), (0, b""))
+        self.assertIn("Rebuilt the Dashboard: Built", r.stdout.decode("utf8"))
 
     def test_check_changes_nothing(self):
         if not TAGS:

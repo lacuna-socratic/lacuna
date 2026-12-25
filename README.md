@@ -79,18 +79,18 @@ The top level of this repo **is** the vault, so the folder you download Lacuna i
 
 You can move or rename your vault folder any time. Nothing stores where it lives.
 
-When Claude opens the folder, a small hook in `.claude/settings.json` runs `python3 System/lacuna.py hello` to print a one-line status. It's local code only and never touches the network.
+When Claude opens the folder, a small hook in `.claude/settings.json` runs `System/lacuna.py hello` to print a one-line status. About once a week it also checks for a new version (see [Privacy](#privacy)).
 
 The website lives in its own repo, [lacuna-socratic/lacuna-site](https://github.com/lacuna-socratic/lacuna-site).
 
 ## What the plugin runs
 
-The plugin is the same files as the ZIP. Everything it runs is local Python with no dependencies, and none of it sends anything anywhere.
+The plugin is the same files as the ZIP. Everything it runs is local Python with no dependencies, and none of it sends anything about you anywhere.
 
-- **When a session starts**, `System/lacuna.py plugin-hello` prints Lacuna's rules and a one-line status for the AI to read. In a folder Lacuna didn't set up, it prints nothing.
+- **When a session starts**, `System/lacuna.py plugin-hello` prints Lacuna's rules and a one-line status for the AI to read. In a folder Lacuna didn't set up, it prints nothing. About once a week it checks in the background whether a newer version is out, so you can be told.
 - **When Claude is about to stop**, `System/guard.py` reads that session's transcript, which Claude Code keeps on your computer. If you're being tutored and have answered three or more questions since your answers were last saved, it asks Claude to save them first. It writes nothing and runs nothing else.
 - **The commands** (`/lacuna`, `/quiz`, `/log-misses`, `/import`) and the skills in `.claude/skills/` run the scripts in `System/` on your vault folder. They read and write only that folder, and refuse to run in one Lacuna didn't set up.
-- **Updates** come through Claude's Plugins page. The plugin never downloads anything itself. Only a vault from the ZIP uses `System/update.py`, which downloads the latest release from GitHub when you ask it to. That download, from github.com, is the only network address in Lacuna's code, and `plugin.json` declares it.
+- **Updates** come through Claude's Plugins page. The plugin never downloads anything itself. Only a vault from the ZIP uses `System/update.py`, which downloads the latest release from GitHub when you ask it to. That download and the weekly version check go to github.com, the only network address in Lacuna's code, and `plugin.json` declares it.
 
 No account, no analytics, no data collected. Lacuna is a study aid for exams, not medical advice, and it isn't for real patient information.
 
@@ -111,7 +111,7 @@ Lacuna is provided as is, without warranty of any kind (see the licenses). AI tu
 
 ## Privacy
 
-Lacuna has no accounts, no server and no telemetry. Its scripts never send your notes or answers anywhere, and your vault's notes, misses and settings stay in your folder. The AI app you connect reads the files you let it read, under that app's own privacy terms. The website sets no cookies, is hosted on Cloudflare, and may count page views with cookie-free Cloudflare Web Analytics. GitHub counts ZIP downloads.
+Lacuna has no accounts, no server and no telemetry. Its scripts never send your notes or answers anywhere, and your vault's notes, misses and settings stay in your folder. About once a week, Lacuna asks GitHub for the number of the latest version, so it can tell you about an update. That request holds nothing about you or your vault; like any web page you open, GitHub sees your internet address. To turn it off, tell your AI "stop checking for updates". The AI app you connect reads the files you let it read, under that app's own privacy terms. The website sets no cookies, is hosted on Cloudflare, and may count page views with cookie-free Cloudflare Web Analytics. GitHub counts ZIP downloads.
 
 ## Licenses
 

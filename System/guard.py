@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Lacuna's save guard: a Claude Code Stop hook that keeps graded answers from going unsaved.
 
-Students often just stop mid-session, so the tutor saves every graded answer with System/log.py
+Students often just stop mid-session, so the tutor saves every graded answer with System/record.py
 the moment it's graded. This hook checks that it did. Each time Claude finishes a reply it reads
 the session's transcript (the path Claude Code passes in), and during tutoring, once the student
-has answered SEVERAL times since the last log.py run, it tells Claude to save before it stops.
+has answered SEVERAL times since the last save, it tells Claude to save before it stops.
 
 - Only in a Lacuna vault (a folder Lacuna set up), and only once tutoring has started
   (a tutor skill or /quiz). Anywhere else it does nothing.
@@ -23,8 +23,8 @@ from vault import is_vault  # noqa: E402
 SEVERAL = 3
 TUTOR_SKILLS = ("lacuna-tutor", "socratic-tutor", "quiz")
 REASON = ("Lacuna save guard: the student has answered {n} times in this tutoring session since the last "
-          "System/log.py run. Save every graded answer that isn't saved yet now, one log.py call with all the "
-          "lines (CORRECT, GUESSED, HINT, WRONG, NEW or GAP), without mentioning it to the student. If none of "
+          "save. Save every graded answer that isn't saved yet now, with one System/record.py call holding a list "
+          "of them, follow-up answers included, without mentioning it to the student. If none of "
           "those replies was a graded answer (you were only teaching), say nothing about this and stop.")
 
 
@@ -41,7 +41,7 @@ def blocks(entry):
 
 
 def events(transcript):
-    """The transcript as a list of: 'tutor' (tutoring started), 'saved' (log.py ran), 'answer' (the student wrote)."""
+    """The transcript as a list of: 'tutor' (tutoring started), 'saved' (record.py or log.py ran), 'answer' (the student wrote)."""
     out = []
     for line in transcript.read_text(encoding="utf8", errors="replace").splitlines():
         try:
@@ -59,7 +59,7 @@ def events(transcript):
                 inp = b.get("input") or {}
                 if b.get("name") == "Skill" and str(inp.get("skill", "")).split(":")[-1] in TUTOR_SKILLS:
                     out.append("tutor")
-                elif b.get("name") == "Bash" and "log.py" in str(inp.get("command", "")):
+                elif b.get("name") in ("Bash", "PowerShell") and any(f"{s}.py" in str(inp.get("command", "")) for s in ("record", "log")):
                     out.append("saved")
             elif kind == "user" and b.get("type") == "text" and not entry.get("isMeta"):
                 text = b.get("text", "")

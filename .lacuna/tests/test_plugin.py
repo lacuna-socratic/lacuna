@@ -29,7 +29,7 @@ TOOLS = ("find", "log", "ingest", "clean", "tidy", "migrate", "update", "guard",
 
 def tracked(into, leave_out=()):
     out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=REPO,
-                         capture_output=True, text=True, check=True).stdout.split("\0")
+                         capture_output=True, text=True, encoding="utf8", check=True).stdout.split("\0")
     for rel in out:
         if rel and not rel.startswith(leave_out) and (REPO / rel).is_file():
             (into / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -46,7 +46,7 @@ def files(root):
 
 
 def release_tags():
-    out = subprocess.run(["git", "tag", "--list", "v*"], cwd=REPO, capture_output=True, text=True).stdout.split()
+    out = subprocess.run(["git", "tag", "--list", "v*"], cwd=REPO, capture_output=True, text=True, encoding="utf8").stdout.split()
     return sorted(out, key=lambda t: tuple(int(x) for x in t[1:].split(".")))
 
 
@@ -67,7 +67,7 @@ class Plugin(unittest.TestCase):
         env["LACUNA_TODAY"] = TODAY
         tool, rest = (args[0], args[1:]) if args and args[0] in TOOLS else ("lacuna", args)
         return subprocess.run([sys.executable, str(self.plugin / "System" / f"{tool}.py"), *rest], cwd=cwd, env=env,
-                              input=stdin, capture_output=True, text=True)
+                              input=stdin, capture_output=True, text=True, encoding="utf8")
 
     def folder(self, name):
         d = self.tmp / name
@@ -87,9 +87,9 @@ class Plugin(unittest.TestCase):
         for path in plugin["skills"]:
             self.assertTrue(path.startswith("./") and (REPO / path).is_dir(), path)
         hooks = json.loads((REPO / "hooks/hooks.json").read_text(encoding="utf8"))
-        self.assertEqual(hooks["hooks"]["SessionStart"][0]["hooks"][0]["command"],
-                         'python3 "${CLAUDE_PLUGIN_ROOT}/System/lacuna.py" plugin-hello')
-        self.assertEqual(hooks["hooks"]["Stop"][0]["hooks"][0]["command"], 'python3 "${CLAUDE_PLUGIN_ROOT}/System/guard.py"')
+        self.assertIn('python3 "${CLAUDE_PLUGIN_ROOT}/System/lacuna.py" plugin-hello',
+                      hooks["hooks"]["SessionStart"][0]["hooks"][0]["command"])
+        self.assertIn('python3 "${CLAUDE_PLUGIN_ROOT}/System/guard.py"', hooks["hooks"]["Stop"][0]["hooks"][0]["command"])
         self.assertFalse((REPO / "bin").exists(), "claude.ai refuses plugins with a bin/ folder")
         for name in ("lacuna", "quiz", "log-misses", "import"):
             head = (REPO / "skills" / name / "SKILL.md").read_text(encoding="utf8").split("---")[1]
@@ -226,7 +226,7 @@ class Plugin(unittest.TestCase):
     # ------------------------------------------------------------ /lacuna migrate
 
     def set_up_zip_vault(self, vault):
-        r = subprocess.run([sys.executable, "System/lacuna.py", "setup", "--defaults"], cwd=vault, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "System/lacuna.py", "setup", "--defaults"], cwd=vault, capture_output=True, text=True, encoding="utf8")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         for rel, text in STUDENT.items():
             (vault / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -301,6 +301,67 @@ class Plugin(unittest.TestCase):
         self.assertEqual(self.lacuna("migrate", cwd=vault).returncode, 1)
         self.assertTrue((vault / "System/lacuna.py").exists())
 
+
+    # ------------------------------------------------------------ the hooks' own commands
+    def bin_with(self, names, broken=()):
+        """A folder where Python answers only to these names, and `broken` names exist but fail
+        (on Windows, `python3` is often a stand-in that only points to the Microsoft Store)."""
+        base = self.folder("bin " + "-".join((*names, "x", *broken)))
+        if os.name != "nt":
+            for name in (*names, *broken):
+                shim = base / name
+                shim.write_text("#!/bin/sh\n" + (f'exec "{sys.executable}" "$@"\n' if name in names else "exit 49\n"))
+                shim.chmod(0o755)
+            return str(base)
+        subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(base / "v")], check=True, capture_output=True)
+        scripts = base / "v/Scripts"
+        real = (scripts / "python.exe").read_bytes()
+        for old in scripts.glob("p*.exe"):
+            old.unlink()
+        for name in names:
+            (scripts / f"{name}.exe").write_bytes(real)
+        root = Path(os.environ["SystemRoot"])
+        for name in broken:
+            shutil.copy(root / "System32/where.exe", scripts / f"{name}.exe")
+        return os.pathsep.join(map(str, (scripts, root / "System32", root / "System32/WindowsPowerShell/v1.0")))
+
+    def shells(self):
+        """The shells Claude Code runs a hook in: sh on Mac and Linux; Git Bash, or PowerShell without it, on Windows."""
+        if os.name != "nt":
+            return {"sh": ["/bin/sh", "-c"]}
+        found = {"PowerShell": ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]}
+        git = shutil.which("git")
+        for up in Path(git).resolve().parents if git else ():       # git.exe can sit in Git/cmd or deeper
+            if (up / "bin/bash.exe").exists():
+                found["Git Bash"] = [str(up / "bin/bash.exe"), "-c"]
+        return found
+
+    def test_hooks_find_python_under_any_name(self):
+        vault = self.folder("hook vault")
+        self.lacuna("setup", "--defaults", cwd=vault)
+        hooks = json.loads((REPO / "hooks/hooks.json").read_text(encoding="utf8"))["hooks"]
+        start, stop = (hooks[k][0]["hooks"][0]["command"] for k in ("SessionStart", "Stop"))
+        home = json.loads((REPO / ".claude/settings.json").read_text(encoding="utf8"))["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        transcript = self.transcript("hook", ("skill", "lacuna:quiz"), *[("user", "B")] * 5)
+        event = json.dumps({"transcript_path": str(transcript), "cwd": str(vault), "stop_hook_active": False})
+        env = {k: v for k, v in os.environ.items() if k != "LACUNA_VAULT"}
+        for names, broken in ((["python3"], []), (["python"], []), (["py"], []), (["py"], ["python3", "python"])):
+            path = self.bin_with(names, broken)
+            for shell, run in self.shells().items():
+                def hook(command, **where):
+                    for key, folder in where.items():      # Claude Code fills these in and also sets them
+                        command = command.replace("${%s}" % key, str(folder))
+                    return subprocess.run([*run, command], cwd=vault, input=event, capture_output=True, text=True,
+                                          encoding="utf8", errors="replace", env={**env, "PATH": path, **{k: str(v) for k, v in where.items()}})
+                with self.subTest(shell=shell, names=names, broken=broken):
+                    r = hook(start, CLAUDE_PLUGIN_ROOT=self.plugin)
+                    self.assertEqual(r.stdout.count("LACUNA PLUGIN FOLDER: "), 1, r.stdout[-300:] + r.stderr)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    r = hook(stop, CLAUDE_PLUGIN_ROOT=self.plugin)
+                    self.assertEqual((r.returncode, r.stdout.count('"decision"')), (0, 1), r.stdout + r.stderr)
+                    self.assertEqual(json.loads(r.stdout)["decision"], "block")
+                    r = hook(home, CLAUDE_PROJECT_DIR=self.plugin)
+                    self.assertEqual((r.returncode, r.stdout.count("Lacuna vault: ")), (0, 1), r.stdout + r.stderr)
 
     # ------------------------------------------------------------ the save guard (Stop hook)
 

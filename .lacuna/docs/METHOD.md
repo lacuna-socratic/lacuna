@@ -8,7 +8,7 @@ This file is the one place the method is written down. The vault, the skills and
 
 1. **Your notes** (`Sources/<Subject>/`; books and decks in their own folder inside it, and a subject with many notes sorted by kind). Markdown you made or own. The tutor teaches only from them and cites the file and line. When something isn't there, it says so.
 2. **Your misses** (`System/misses.csv`). Every wrong answer, one row each, tagged with *why* you missed it.
-3. **Your tutor.** Asks one question at a time, puts your old trap in the answer choices, and logs every answer to `Sessions/`.
+3. **Your tutor.** Asks one question at a time, puts your old trap in the answer choices, and saves every graded answer to `Sessions/`: the question in short, what you said, the grade, why, and the note it came from.
 
 A small Python engine (`System/lacuna.py`) reads the misses and the session logs and rebuilds the **Dashboard**: what to study next, what's due for a cold retest, where you're overconfident, and which systems have no evidence yet.
 
@@ -35,7 +35,7 @@ When most misses are `wrong-branch` or `misread`, more content won't help. The D
 
 ## How a topic moves
 
-Each missed topic (a short code like `siadh-workup`) has a status:
+Each topic you've missed, guessed or needed help on (a short code like `siadh-workup`) has a status:
 
 | Status | Means |
 |---|---|
@@ -45,12 +45,20 @@ Each missed topic (a short code like `siadh-workup`) has a status:
 | **Fixed** | Holding, then right again on a practice exam on a later day |
 | **Didn't transfer** | You got it right, then missed it on a practice exam. Two cold right answers on different days clear it |
 
+- A topic you've only ever got right is listed under **Right so far**. It has no status until you miss it, guess it or need a hint, and only a practice exam shows it holds.
 - *Cold* means the tutor asked it without teaching it first in that session, or you got it right on a practice exam with nothing looked up.
 - A right answer later on the same day as a miss, a wrong answer, a hint or a guess isn't cold, so it earns no credit. The retest comes back the next day.
 - Only one cold right answer counts per day, in tutoring or on an exam, however many questions you got: spacing, not cramming.
 - Right and wrong on the same practice exam counts as a miss. Only a later exam can show the topic is fixed.
 - A wrong answer, a hint, or a guess resets the count.
+- **Only your first answer to a question is scored.** Later answers on the same point (a narrower question after a miss, "what would flip it?", a re-ask right after you were taught) are kept as follow-ups. They earn nothing and cost nothing.
+- A study day ends at 4 in the morning, so studying past midnight counts as one day.
+- **A wrong grade can be corrected.** The first line stays in the log, with the correction under it, and the topic is scored on the corrected grade.
 - Retests come back 0, 3, 10 and 30 days after each cold right answer.
+
+## One name for each topic
+
+One weakness logged under two names would look like two small ones. So each new topic is compared with the eight most like it, by code and rule, and your AI decides whether it's the same. If it is, both histories count as one. The choice is kept in `Sessions/_topics.md`: your logs are never rewritten, and a join can be undone. Topics you already had are joined only if you say so.
 
 ## How priority is set
 
@@ -60,7 +68,8 @@ Each topic gets a score:
 score = sqrt(evidence) x status multiplier x system weight / average system weight
 ```
 
-- **Evidence** is the misses on that topic, each fading by half every 180 days, plus a little extra for wrong answers (0.7) and hints or guesses (0.3) in tutoring.
+- **Evidence** is the misses on that topic, each fading by half every 180 days, plus a little extra for wrong answers (0.7) and hints or guesses (0.3) in tutoring. Follow-ups add nothing.
+- A miss on a real exam weighs 1.5, on a timed practice exam 1.0, on one that was untimed or looked up 0.6, and a topic's first miss in tutoring 0.7.
 - **Square root**, so the sixth miss on a topic adds less than the first.
 - **Status multiplier:** Didn't transfer 1.5, Open 1.0, Retesting 0.6, Holding 0.3, Fixed 0.05.
 - **System weight** is the middle of the published exam range for that system. For Step 2 CK these come from the USMLE content outline. Setup lets you change them.

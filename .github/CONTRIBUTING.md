@@ -46,7 +46,7 @@ The people using this are medical students, many of them not technical.
 
 ## The method
 
-`.lacuna/docs/METHOD.md` is the single source for how Lacuna works. If you change how the engine scores, retests or labels anything, update it in the same pull request.
+`.lacuna/docs/METHOD.md` is the single source for how Lacuna works, and `.lacuna/docs/ENGINE.md` shows how the scripts connect and what a change must not break. If you change how the engine scores, retests or labels anything, update it in the same pull request.
 
 ## Reporting a problem
 

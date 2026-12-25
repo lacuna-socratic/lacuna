@@ -64,8 +64,8 @@ def normalize(text):
     text = re.sub(r"['\u2019]s\b", "s", text.lower())
     out = []
     for w in WORD.findall(text):
-        w = w.strip("-")
         if "-" in w:
+            w = w.strip("-")
             joined = PREFIX.match(w)
             out += [joined.group(1) + joined.group(2)] if joined else w.split("-")
         else:
@@ -90,6 +90,12 @@ def stem(w):
 def key(name):
     """A name as the tuple of stems it matches on: "SSRIs" and "SSRI" share one key."""
     return tuple(stem(w) for w in words(name))
+
+
+@functools.lru_cache(maxsize=None)
+def title_key(heading, rel):
+    """The stems in a passage's heading and its note's name. Many passages share one heading."""
+    return frozenset(key(heading + " " + Path(rel).stem))
 
 
 def is_abbreviation(name):
@@ -127,8 +133,8 @@ def unreadable():
 def layers():
     """{layer: [folder names]} from config.json, or the defaults for a vault set up before layers existed."""
     try:
-        found = json.loads(CONFIG.read_text(encoding="utf8")).get("layers")
-    except (OSError, ValueError):
+        found = json.loads(CONFIG.read_text(encoding="utf-8-sig")).get("layers")
+    except (OSError, ValueError, AttributeError):
         found = None
     if not isinstance(found, dict):
         return DEFAULT_LAYERS
@@ -353,7 +359,7 @@ def documents(subject=None):
             if rel not in layer:
                 layer[rel] = layer_of(rel, table)
             out.append((rel, line, heading, text, {stem(w) for w in words(text)},
-                        {stem(w) for w in words(heading + " " + Path(rel).stem)}, layer[rel], page))
+                        title_key(heading, rel), layer[rel], page))
         _cache[k] = out
     return _cache[k]
 
