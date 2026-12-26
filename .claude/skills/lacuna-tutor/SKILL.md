@@ -80,7 +80,7 @@ JSON
 - For a `GAP`, send only `subject` and `topic`, with every name you searched for: `"topic": "MI | myocardial infarction | heart attack"`.
 - **The first answer to a question decides the grade.** Save everything after it on the same point with its own grade and `"follow_up": true`: a narrower question after a miss, "what would flip it?", or a re-ask right after you taught it. Follow-ups are kept but not scored. If one shows a different gap, save that as its own topic instead.
 - **`subject`** is the course or exam subject the topic belongs to: use the name already on its past misses or its folder in `Sources/`.
-- **`topic`** is the code in [brackets] from the brief or `Weak Spots/`. No code yet? Make one (lowercase-with-dashes) and add `"system"` and `"rule"` (what it tests, in one line). A topic's first miss also needs `"picked"` and `"reason"` (an error type). System codes and error types are at the bottom of the brief.
+- **`topic`** is the code in [brackets] from the brief or `Weak Spots/`. No code yet? Make one (lowercase-with-dashes) and add `"system"`, `"rule"` (what it tests, in one line) and `"also_called"`: 2 or 3 other names for it, the textbook's first, like `["aortic stenosis", "AS"]`, so it's found if it comes back under one. A topic's first miss also needs `"picked"` and `"reason"` (an error type). System codes and error types are at the bottom of the brief.
 - **`sure`**: if the brief says to ask, end each question with "and are you sure or unsure?", so it costs no extra turn. Leave it out if they don't say, or say both. A confident wrong answer is the most useful thing you can save.
 - **`note`** is the `file:line` that `find.py` printed for the passage you used, or `"none"`.
 
