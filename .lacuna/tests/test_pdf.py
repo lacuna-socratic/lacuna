@@ -94,6 +94,37 @@ class RaisedPdfTest(unittest.TestCase):
             self.assertNotIn("^", got[0])
             self.assertEqual(left, [(1, "10^9")])
 
+    def test_a_real_number_is_never_marked_for_one_that_was_split(self):
+        """pdftotext can put a space inside the raised number and glue a sign to a real one, so there's one 109 on each side."""
+        def gap(size):
+            return " ", (size / 0.6, 0)
+        for page in ([["Count was 10", gap(0.6), ("9", UP), " per litre"], ["HR in room 109", gap(0.6), "%", " today"]],
+                     [["Count was 10", gap(1.0), ("9", UP), " per litre"], ["HR in room 109", gap(1.0), "%", " today"]],
+                     [["Count was 10", ("9", (8, 7)), " per litre"], ["Dose for ward 109", ("a", UP), " today"]]):
+            for reader in READERS:
+                with self.subTest(reader=reader, page=page):
+                    got, _ = self.read(page, reader=reader)
+                    self.assertNotIn("^", next(x for x in got[0].splitlines() if "ward" in x or "room" in x))
+
+    def test_columns_do_not_stop_a_raised_number(self):
+        if "pdftotext" in READERS:
+            page = [["Platelets 10", ("9", UP), "/L low          Sodium 140 is fine"], ["Second line here          Room 12 is closed"]]
+            self.assertIn("10^9/L", self.read(page, reader="pdftotext")[0][0])
+
+    def test_a_fraction_raised_whole_is_named_not_made_a_power(self):
+        for reader in READERS:
+            with self.subTest(reader=reader):
+                got, left = self.read([["Give 1", ("1/2", UP), " cups"]], reader=reader)
+                self.assertNotIn("^", got[0])
+                self.assertEqual(left, [(1, "11/2")])
+
+    def test_many_words_in_one_column_are_quick(self):
+        import time
+        words = [w for i in range(12000) for w in ((10.0, i * 0.06, 20.0, i * 0.06 + 0.05, "10"), (20.0, i * 0.06 - 0.01, 24.0, i * 0.06 + 0.02, "9"))]
+        start = time.monotonic()
+        pdftext.joined(words)
+        self.assertLess(time.monotonic() - start, 3)
+
     def test_raised_by_the_text_rise_setting(self):
         """Word and TeX move the line; some programs use a setting that pypdf doesn't report."""
         lines = [["Platelets 10", ("9", UP), "/L"], ["Room 109/L stays"]]
