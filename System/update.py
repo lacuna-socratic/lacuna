@@ -38,7 +38,7 @@ for _stream in (sys.stdout, sys.stderr):              # Windows otherwise stops 
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8", errors="replace")
 
-VERSION = "0.7.1"
+VERSION = "0.8.0"
 URL = "https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip"
 LATEST = "https://github.com/lacuna-socratic/lacuna/releases/latest"      # sends you on to an address that ends in the version
 ROOT = Path(__file__).resolve().parent.parent

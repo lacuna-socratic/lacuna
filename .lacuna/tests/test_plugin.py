@@ -366,17 +366,17 @@ class Plugin(unittest.TestCase):
     # ------------------------------------------------------------ the save guard (Stop hook)
 
     def transcript(self, name, *turns):
-        """A Claude Code transcript: ("user", text), ("skill", name), ("bash", command) or ("assistant", text)."""
+        """A Claude Code transcript: ("user", text), ("skill", name), ("bash", command, what it printed) or ("assistant", text)."""
         lines = []
-        for kind, value in turns:
+        for n, (kind, value, *said) in enumerate(turns):
             if kind == "user":
                 lines.append({"type": "user", "message": {"role": "user", "content": value}})
             elif kind == "assistant":
                 lines.append({"type": "assistant", "message": {"content": [{"type": "text", "text": value}]}})
             else:
                 tool = {"skill": ("Skill", {"skill": value}), "bash": ("Bash", {"command": value})}[kind]
-                lines.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": tool[0], "input": tool[1]}]}})
-                lines.append({"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}})
+                lines.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{n}", "name": tool[0], "input": tool[1]}]}})
+                lines.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{n}", "content": [{"type": "text", "text": (said or ["ok"])[0]}]}]}})
         path = self.tmp / f"{name}.jsonl"
         path.write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf8")
         return path
@@ -396,8 +396,14 @@ class Plugin(unittest.TestCase):
         reason = self.guard(self.transcript("unsaved", *quiz, *answers), vault)
         self.assertIn("answered 3 times", reason)
         # Saved after the second answer: only one is waiting, so it may stop.
-        saved = quiz + answers[:3] + [("bash", 'python3 System/log.py im "WRONG | hypovolemic-hyponatremia | x"')] + answers[3:]
+        saved = quiz + answers[:3] + [("bash", 'python3 System/log.py im "WRONG | hypovolemic-hyponatremia | x"', "SAVED 1 line(s) to Sessions/2026-12-13 im.md")] + answers[3:]
         self.assertIsNone(self.guard(self.transcript("saved", *saved), vault))
+        # A save that was refused isn't a save, and neither is reading the instructions.
+        for said in ('{"saved": false, "problems": ["subject is missing"]}', "usage: python3 System/record.py", '[{"saved": true}, {"saved": false}]'):
+            tried = quiz + answers[:3] + [("bash", "python3 System/record.py", said)] + answers[3:]
+            self.assertIn("answered 3 times", self.guard(self.transcript("refused", *tried), vault), said)
+        kept = quiz + answers[:3] + [("bash", "python3 System/record.py", '{\n "saved": true,\n "id": "x:5"}')] + answers[3:]
+        self.assertIsNone(self.guard(self.transcript("kept", *kept), vault))
         # It asks once: when Claude is already continuing because of it, it lets the stop through.
         self.assertIsNone(self.guard(self.transcript("unsaved", *quiz, *answers), vault, active=True))
         # No tutoring, or not a Lacuna vault: never in the way.

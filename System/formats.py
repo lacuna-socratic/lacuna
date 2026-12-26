@@ -108,6 +108,7 @@ def table(rows):
 DEEPEST = 20                         # powers of powers. A damaged file can claim thousands
 UP, DOWN = "\ufdd0", "\ufdd1"       # put around raised text while a file is read. No real text has these two.
 as_before = False                    # True reads the way v0.7.0 did, which lost what was raised: see both()
+only_raised = False                  # True leaves out what v0.8.0 added (footnotes, diagrams, fractions, "<"), so two readings line up
 
 
 def raised(text):
@@ -167,17 +168,25 @@ def stepped_up(text, before, after):
 
 
 def both(path):
-    """(what the file says, what v0.7.0 and earlier made of it). The two are the same when nothing in it is raised."""
-    global as_before
+    """(what an older note should say, what v0.7.0 and earlier made of the file). The two are the same when nothing in it is raised."""
+    global as_before, only_raised
     convert = CONVERT[path.suffix.lower()]
-    now = convert(path)
-    if "^" not in now:
-        return now, now
     try:
+        only_raised = True
+        now = convert(path)
+        if "^" not in now:
+            return now, now
         as_before = True
         return now, convert(path)
     finally:
-        as_before = False
+        as_before = only_raised = False
+
+
+# ---------------------------------------------------------------- what can't be read
+
+def left_out(things):
+    """The first line of a note whose file holds something Lacuna can't read, so nobody takes the note for all of it."""
+    return f"*Left out, look at the original: {', '.join(dict.fromkeys(things))}.*\n\n" if things and not only_raised else ""
 
 
 # ---------------------------------------------------------------- slides
@@ -191,13 +200,67 @@ def is_raised(run):
         return False
 
 
+def line_of(e, up):
+    """The text of one paragraph of a slide, with a fraction written (a)/(b). `up` holds the pieces that are raised."""
+    if tag(e) == "t":
+        return UP + (e.text or "") + DOWN if e in up else e.text or ""
+    if tag(e) in ("br", "tab"):
+        return " "
+    parts = {tag(c): c for c in e} if tag(e) == "f" and not only_raised else {}
+    if "num" in parts and "den" in parts:
+        flat = any(tag(x) == "type" and attr(x, "val") == "noBar" for x in parts.get("fPr", ()))      # n over k: not a division
+        return f"({line_of(parts['num'], up)}){' over ' if flat else '/'}({line_of(parts['den'], up)})"
+    return "".join(line_of(c, up) for c in e)
+
+
+def diagram(root):
+    """The text of a SmartArt diagram, each point under the one it hangs from."""
+    points = {attr(p, "modelId"): p for p in root.iter() if tag(p) == "pt" and attr(p, "type") in ("", "node", "asst", "doc")}
+    under, inside = {}, set()
+    for c in sorted((c for c in root.iter() if tag(c) == "cxn" and attr(c, "type") in ("", "parOf")), key=lambda c: int(attr(c, "srcOrd") or 0)):
+        if attr(c, "srcId") in points and attr(c, "destId") in points:
+            under.setdefault(attr(c, "srcId"), []).append(attr(c, "destId"))
+            inside.add(attr(c, "destId"))
+    out, seen = [], set()
+
+    def walk(k, depth):
+        if k in seen:
+            return
+        seen.add(k)
+        said = " ".join(t for _, t in paragraphs(points[k])) if attr(points[k], "type") != "doc" else ""
+        if said:
+            out.append("  " * min(depth, 6) + "- " + said)
+        for x in under.get(k, []):
+            walk(x, depth + bool(said))
+
+    for k in [*(k for k in points if k not in inside), *points]:
+        walk(k, 0)
+    return "\n".join(out)
+
+
+def frame(e, z, rels, n, lost):
+    """What a slide holds besides text and tables: a diagram's text, or the name of what can't be read."""
+    for x in e.iter():
+        if tag(x) == "relIds":
+            part = rels.get(attr(x, "dm"), ("",))[0]
+            said = diagram(tree(z, part)) if part in z.namelist() else ""
+            if not said:
+                lost.append(f"a diagram on slide {n}")
+            return said
+        if tag(x) in ("chart", "oleObj"):
+            what = "chart" if tag(x) == "chart" else "embedded object"
+            lost.append(f"a{'n' if what[0] == 'e' else ''} {what} on slide {n}")
+            about = next((attr(c, "descr") or attr(c, "title") for c in e.iter() if tag(c) == "cNvPr"), "")
+            return f"*{what.capitalize()}: {' '.join(about.split())}*" if about else ""
+    return ""
+
+
 def paragraphs(shape):
     out = []
     for p in shape.iter():
         if tag(p) == "p":
             up = {t for run in p.iter() if tag(run) == "sup" or (tag(run) in ("r", "fld") and is_raised(run)) for t in run.iter() if tag(t) == "t"}
-            text = settle("".join((UP + (t.text or "") + DOWN if t in up else t.text or "") if tag(t) == "t" else " " if tag(t) in ("br", "tab") else ""
-                                  for t in p.iter())).strip()
+            text = settle(line_of(p, up)).strip()
             level = next((int(attr(x, "lvl") or 0) for x in p if tag(x) == "pPr"), 0)
             if text:
                 out.append((level, text))
@@ -209,14 +272,16 @@ def from_pptx(path):
         main = "ppt/presentation.xml"
         rels = links(z, main)
         order = [rels[r_id(e)][0] for e in tree(z, main).iter() if tag(e) == "sldId" and r_id(e) in rels]
-        out = []
+        out, lost = [], []
         for n, part in enumerate(order, 1):
-            slide = tree(z, part)
+            slide, near = tree(z, part), links(z, part)
             title, body = "", []
             for shape in slide.iter():
                 if tag(shape) == "tbl":
                     rows = [[" ".join(t for _, t in paragraphs(c)) for c in r if tag(c) == "tc"] for r in shape if tag(r) == "tr"]
                     body.append(table(rows))
+                elif tag(shape) == "graphicFrame" and not only_raised:
+                    body.append(frame(shape, z, near, n, lost))
                 elif tag(shape) == "sp":
                     kind = next((attr(x, "type") for x in shape.iter() if tag(x) == "ph"), "")
                     text = paragraphs(shape)
@@ -226,7 +291,7 @@ def from_pptx(path):
                         title = " ".join(t for _, t in text)
                     else:
                         body.append("\n".join("  " * lvl + "- " + t for lvl, t in text))
-            notes = next((f for f, kind in links(z, part).values() if kind.endswith("/notesSlide")), None)
+            notes = next((f for f, kind in near.values() if kind.endswith("/notesSlide")), None)
             if notes in z.namelist():
                 said = [t for shape in tree(z, notes).iter() if tag(shape) == "sp"
                         and any(tag(x) == "ph" and attr(x, "type") == "body" for x in shape.iter()) for _, t in paragraphs(shape)]
@@ -235,7 +300,7 @@ def from_pptx(path):
             body = [b for b in body if b]
             if title or body:
                 out.append("\n\n".join([f"## Slide {n}" + (f": {title}" if title else "")] + body))
-        return "\n\n".join(out)
+        return left_out(lost) + "\n\n".join(out)
 
 
 def r_id(e):
@@ -314,11 +379,57 @@ def inherited(high, based):
     return out
 
 
+WORD_FRACTION = re.compile(r"<m:f>|</m:f>|<m:type m:val=[\"']noBar[\"'] ?/>|</?m:num>|</?m:den>")
+WORD_NOTE = re.compile(r"<w:(foot|end)noteReference (?:[^>]*? )?w:id=[\"'](-?\d+)[\"'][^>]*>")
+
+
+def fractions(xml):
+    """Write each fraction of a Word equation as (a)/(b), and n over k as (n) over (k)."""
+    flat = []
+
+    def step(m):
+        x = m.group(0)
+        if x == "<m:f>":
+            flat.append(False)
+        elif x == "</m:f>":
+            del flat[-1:]
+        elif x.startswith("<m:type"):
+            flat[-1:] = [True]
+        else:
+            return {"<m:num>": "(", "</m:num>": ")", "<m:den>": " over (" if flat and flat[-1] else "/(", "</m:den>": ")"}[x]
+        return ""
+
+    return WORD_FRACTION.sub(step, xml) if "<m:num>" in xml else xml
+
+
 def from_docx(path):
     with opened(path) as z:
-        xml = z.read("word/document.xml").decode("utf8", errors="ignore")
-        looks = z.read("word/styles.xml").decode("utf8", errors="ignore") if "word/styles.xml" in z.namelist() else ""
+        def part(name):
+            return z.read(f"word/{name}.xml").decode("utf8", errors="ignore") if f"word/{name}.xml" in z.namelist() else ""
+
+        xml, looks = z.read("word/document.xml").decode("utf8", errors="ignore"), part("styles")
+        kept = {kind: dict(re.findall(rf"<w:{kind}note (?:[^>]*? )?w:id=[\"'](-?\d+)[\"'][^>]*>(.*?)</w:{kind}note>", part(f"{kind}notes"), re.S)) for kind in ("foot", "end")}
     styles = raising_styles(looks) if "superscript" in looks else set()
+    if only_raised:
+        return word_text(xml, styles)
+    order = {"foot": {}, "end": {}}
+
+    def mark(m):
+        if m.group(2) not in kept[m.group(1)]:
+            return ""
+        n = order[m.group(1)].setdefault(m.group(2), len(order[m.group(1)]) + 1)
+        return f" [{'end ' if m.group(1) == 'end' else ''}{n}]"
+
+    # A note's number is raised on the page. Here it's in brackets, so it can't pass for a power.
+    xml = WORD_NOTE.sub(mark, re.sub(r"<w:rPr>(?:(?!</w:rPr>).)*</w:rPr>\s*(?=<w:(?:foot|end)noteReference )", "", xml, flags=re.S))
+    text = word_text(fractions(xml), styles)
+    said = [f"{'Footnote' if kind == 'foot' else 'Endnote'} {n}: " + " ".join(word_text(fractions(kept[kind][k]), styles).split()) for kind in order for k, n in order[kind].items()]
+    lost = [what for sign, what in (("<c:chart ", "a chart"), ("<o:OLEObject ", "an embedded object"), ("<dgm:relIds ", "a diagram")) if sign in xml]
+    return left_out(lost) + text.rstrip() + ("\n\n" + "\n".join(said) if said else "") + "\n"
+
+
+def word_text(xml, styles):
+    """The text of one part of a Word file."""
     # Not what the page shows: deleted and moved-away words, link codes, and a second copy kept for older programs.
     xml = re.sub(r"<(w:delText|w:instrText|w:delInstrText|w:moveFrom|mc:Fallback)(?: [^>]*)?(?<!/)>.*?</\1>", "", xml, flags=re.S)
     xml = mark_raised(xml, styles)
@@ -346,10 +457,20 @@ def from_odt(path):
         s = words(e)
         return UP + s + DOWN if tag(e) == "span" and attr(e, "style-name") in up else s
 
+    said = {"Footnote": [], "Endnote": []}
+
+    def note(e):
+        body = next((c for c in e if tag(c) == "note-body"), None)
+        if only_raised or body is None:
+            return ""
+        kind = "Endnote" if attr(e, "note-class") == "endnote" else "Footnote"
+        said[kind].append(" ".join(settle(" ".join(words(p) for p in body.iter() if tag(p) in ("p", "h"))).split()))
+        return f" [{'end ' if kind == 'Endnote' else ''}{len(said[kind])}]"
+
     def words(e):
         s = e.text or ""
         for c in e:
-            s += (" " if tag(c) in ("s", "tab") else "\n" if tag(c) == "line-break" else "" if tag(c) == "note" else text_in(c)) + (c.tail or "")
+            s += (" " if tag(c) in ("s", "tab") else "\n" if tag(c) == "line-break" else note(c) if tag(c) == "note" else text_in(c)) + (c.tail or "")
         return s
 
     out = []
@@ -371,7 +492,8 @@ def from_odt(path):
                 walk(c, depth + (t == "list"))
 
     walk(root, 0)
-    return "\n\n".join(x for x in out if x.strip(" -#"))
+    notes = "\n".join(f"{kind} {n}: {x}" for kind, xs in said.items() for n, x in enumerate(xs, 1))
+    return "\n\n".join(x for x in [*out, notes] if x.strip(" -#"))
 
 
 RTF = re.compile(r"\\([a-z]{1,32})(-?\d{1,10})?[ ]?|\\'([0-9a-f]{2})|\\([^a-z])|([{}])|[\r\n]+|(.)", re.I | re.S)
@@ -463,8 +585,8 @@ def raising(css):
 
 
 def mark_html(t, up):
-    """Put the marks around what a web page raises: <sup>, a class in `up`, a style of its own, or a power in an equation."""
-    if not up and not HIGHER.search(t) and not re.search(r"(?i)<sup\b|msu(?:p|bsup)\b", t):
+    """Put the marks around what a web page raises: <sup>, a class in `up`, or a style of its own."""
+    if not up and not HIGHER.search(t) and not re.search(r"(?i)<sup\b", t):
         return t
     stack = []                                           # (tag, whether it opened a mark, what raises the text in it)
 
@@ -491,30 +613,38 @@ def mark_html(t, up):
         return UP if stack[-1][1] else ""
 
     t = INLINE.sub(step, t)
-    return powers(t) if re.search(r"(?i)msu(?:p|bsup)\b", t) else t
+    return t
 
 
-def powers(t):
-    """Marks around the raised part of each equation: the second part of <msup>, or the third of <msubsup>."""
+def equations(t):
+    """Marks around the raised part of each equation, which is the second part of <msup> or the third of <msubsup>, and
+    brackets around the two parts of a fraction: (a)/(b)."""
+    if not re.search(r"(?i)msu(?:p|bsup)\b|mfrac\b", t):
+        return t
+    signs = {("msup", 2): (UP, DOWN), ("msubsup", 3): (UP, DOWN)}
+    if not only_raised:
+        signs.update({("mfrac", 1): ("(", ")"), ("mfrac", 2): ("/(", ")"), ("over", 1): ("(", ")"), ("over", 2): (" over (", ")")})
     out, at, stack = [], 0, []                           # stack: [tag, how many parts it has had, whether it is a raised part]
-    for m in re.finditer(r"<(/?)(?:\w+:)?(\w+)[^<>]*?(/?)>", t):
+    for m in re.finditer(r"<(/?)(?:\w+:)?(\w+)([^<>]*?)(/?)>", t):
         name = m.group(2).lower()
         if m.group(1):
-            if not stack or stack[-1][0] != name:
+            if not stack or stack[-1][3] != name:
                 continue
-            if stack.pop()[2]:
-                out += [t[at:m.end()], DOWN]
+            part = stack.pop()[2]
+            if part:
+                out += [t[at:m.end()], part[1]]
                 at = m.end()
-        elif stack or name in ("msup", "msubsup"):
-            part = False
+        elif stack or name in ("msup", "msubsup", "mfrac"):
+            part = None
             if stack:
                 stack[-1][1] += 1
-                part = (stack[-1][0], stack[-1][1]) in (("msup", 2), ("msubsup", 3))
-            if part and not m.group(3):
-                out += [t[at:m.start()], UP]
+                part = signs.get((stack[-1][0], stack[-1][1]))
+            if part and not m.group(4):
+                out += [t[at:m.start()], part[0]]
                 at = m.start()
-            if not m.group(3):
-                stack.append([name, 0, part])
+            if not m.group(4):
+                kind = "over" if name == "mfrac" and re.search(r"linethickness=[\"']0", m.group(3)) else name
+                stack.append([kind, 0, part, name])
     return "".join(out) + t[at:]
 
 
@@ -529,9 +659,39 @@ def style_sheets(t):
         at = end
 
 
+TAGS = set("""html head body title meta link base script style noscript template div span p br hr h1 h2 h3 h4 h5 h6 ul ol li dl dt dd table caption
+    colgroup col thead tbody tfoot tr td th a abbr address article aside audio b bdi bdo big blockquote button canvas center cite code data datalist
+    del details dfn dialog dir em embed fieldset figcaption figure font footer form frame frameset header hgroup i iframe img input ins kbd label
+    legend main map mark marquee menu meter nav nobr object optgroup option output param picture pre progress q rp rt ruby s samp search section
+    select small source strike strong sub summary sup svg textarea time track tt u var video wbr
+    path g rect circle ellipse line polyline polygon text tspan defs use symbol image desc clippath lineargradient radialgradient stop marker
+    math mi mn mo ms mtext mspace mrow mfrac msqrt mroot msup msub msubsup munder mover munderover mtable mtr mtd mstyle mpadded mphantom
+    menclose mfenced merror semantics annotation""".split())
+OPENS = re.compile(r"""<(?:[!?]|(/?)([A-Za-z][\w:.-]*)((?:[^<>"']|"[^"<]*"|'[^'<]*')*)>|(/?)([A-Za-z][\w:.-]*)([^<>]*)>)?""")
+
+
+def real_tags(t):
+    """A web page with every "<" that isn't a tag written as &lt;, so "Na <120 then >5" keeps its middle. A tag is one with
+    a name web pages use, or one that is closed somewhere on the page."""
+    closed = {x.lower() for x in re.findall(r"</([A-Za-z][\w:.-]*)\s*>", t)}
+
+    def step(m):
+        name, more = (m.group(2) or m.group(5) or "").lower(), m.group(3) or m.group(6) or ""
+        if not name:
+            return m.group(0) if len(m.group(0)) > 1 else "&lt;"
+        known = name in TAGS or name in closed or ":" in name or "-" in name
+        # "a <b and c> d" is a comparison: real settings have an =, or the tag has none.
+        if not known or (len(name) == 1 and more.strip(" /\r\n\t") and "=" not in more):
+            return "&lt;" + m.group(0)[1:]
+        return "<" + m.group(0)[1:-1].replace(">", "&gt;") + ">"
+
+    return OPENS.sub(step, t)
+
+
 def from_html_text(t, up=()):
     up = set(up) | raising(" ".join(style_sheets(t)))
-    t = mark_html(re.sub(r"(?is)<(script|style|head)\b.*?</\1\s*>|<!--.*?-->", "", t), up)
+    t = re.sub(r"(?is)<(script|style|head)\b.*?</\1\s*>|<!--.*?-->", "", t)
+    t = equations(mark_html(t if only_raised else real_tags(t), up))
     t = re.sub(r"(?i)<h([1-6])\b[^>]*>", lambda m: "\n\n" + "#" * min(6, int(m.group(1)) + 1) + " ", t)
     t = re.sub(r"(?i)<li\b[^>]*>", "\n- ", t)
     t = re.sub(r"(?i)</t[dh]>", " | ", t)
