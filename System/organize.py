@@ -148,6 +148,33 @@ def same_subject(name, subs):
     return beside or next((s for s in subs if safe_name(s).lower() == exact), None) or next((s for s in subs if plain(s) == p), None) or next((s for s in subs if p in ALIASES.get(s, [])), None)
 
 
+def one_subject(a, b):
+    """Whether two names stand for one subject: "psych" and "Psychiatry", or "psych shelf". Asks the student's own folders,
+    then the clerkships, because a folder may be called "IM", or be named after a body system."""
+    if safe_name(a).lower() == safe_name(b).lower() and str(a).strip().lower() == str(b).strip().lower():
+        return True
+
+    p, q = sorted((plain(a), plain(b)), key=len)
+    if len(p) > 2 and q.startswith(p) and " " not in q and any(p in ws and q in ws for ws in ALIASES.values()):
+        return True                                      # cardio and cardiology, whatever the folders are
+
+    def known(x, subs):
+        if same_subject(x, subs):
+            return same_subject(x, subs)
+        found = find_subject(str(x), [*subs, *(c for c in CLERKSHIPS if c not in subs)])       # "Emergency Medicine" isn't "medicine"
+        return found if found in subs else None
+
+    subs = subjects()
+    x, y = known(a, subs), known(b, subs)
+    if x and y:
+        return x == y
+    # Cardiology is part of Internal Medicine, but not when it has a folder of its own: then only the folder's name says.
+    whole, by_folder = [known(z, CLERKSHIPS) for z in (a, b)], [known(z, CLERKSHIPS) for z in (x or a, y or b)]
+    if by_folder[0] or by_folder[1]:
+        return by_folder[0] == by_folder[1] or (whole[0] == whole[1] and whole[0] not in (None, "Internal Medicine"))
+    return plain(a) == plain(b) and safe_name(a).lower() == safe_name(b).lower()
+
+
 def find_kind(text):
     t = plain(text)
     hits = [k for k, words in KIND_WORDS if re.search(rf"\b(?:{words})\b", t)]

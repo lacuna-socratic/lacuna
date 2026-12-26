@@ -5,6 +5,7 @@
   spreadsheets    .xlsx .xlsm .csv .tsv each sheet is a table
   transcripts     .vtt .srt             captions without their times
 
+Raised text is written with a ^, so a raised 9 after 10 reads 10^9 and not 109. Lowered text stays in line: H2O.
 The Office and e-book kinds are ZIP files of XML. Pictures, scans and handwriting have no text to read. WHY says, for
 the kinds Lacuna can't open, what the student can do instead.
 """
@@ -102,13 +103,101 @@ def table(rows):
     return "\n".join(["| " + " | ".join(full[0]) + " |", "|" + "---|" * width] + ["| " + " | ".join(r) + " |" for r in full[1:]])
 
 
+# ---------------------------------------------------------------- raised text
+
+DEEPEST = 20                         # powers of powers. A damaged file can claim thousands
+UP, DOWN = "\ufdd0", "\ufdd1"       # put around raised text while a file is read. No real text has these two.
+as_before = False                    # True reads the way v0.7.0 did, which lost what was raised: see both()
+
+
+def raised(text):
+    """Raised text as plain text shows it: "9" is ^9, "-3" is ^-3 and "a b" is ^(a b)."""
+    core = text.strip()
+    if (not re.search(r"[^\W_\u00aa\u00ba]|[+\-\u2212\u2013]", core)        # a degree or trademark sign is a sign already
+            or core.lower() in ("st", "nd", "rd", "th", "tm", "sm")
+            or len(re.findall(r"[^\W\d_]{2,}", core)) > 3):               # a whole phrase is small print, not a power
+        return text
+    bare = re.fullmatch(r"[+\-\u2212\u2013]?\w+(\.\d+)?[+\-\u2212\u2013]?|[+\-\u2212\u2013]+", core)
+    return text.replace(core, f"^{core}" if bare else f"^({core})", 1)
+
+
+def settle(text):
+    """Turn the marks around raised text into ^. Marks with no end are dropped."""
+    if UP not in text:
+        return text.replace(DOWN, "")
+    if as_before:
+        return text.replace(UP, "").replace(DOWN, "")
+    parts = re.split(f"([{UP}{DOWN}])", text.replace(DOWN + UP, ""))       # one raised number is often typed in several pieces
+    levels, last, deeper = [[]], [""], 0                 # what's been read at each level, and the last sign there
+    for n, x in enumerate(parts):
+        if x == UP:
+            if len(levels) > DEEPEST:
+                deeper += 1
+            else:
+                levels.append([])
+                last.append("")
+            continue
+        if x == DOWN:
+            if deeper:
+                deeper -= 1
+                continue
+            if len(levels) == 1:
+                continue
+            high = "".join(levels.pop())
+            last.pop()
+            after = next((y for y in parts[n + 1:n + 9] if y and y not in (UP, DOWN)), "")
+            x = stepped_up(high, last[-1], after[:2])
+        if x:
+            levels[-1].append(x)
+            last[-1] = x[-1]
+    return "".join(x for level in levels for x in level)
+
+
+def stepped_up(text, before, after):
+    """One raised piece between what stands beside it. Brackets keep it apart from a number that follows (10^(9)5), and
+    where nothing comes before it, because Obsidian hides a "^word" that stands by itself."""
+    if len(text) > 200:
+        return text
+    out = "\n".join(raised(x) for x in text.split("\n"))
+    if before == "^":                                    # they typed the ^ themselves
+        return out[1:] if out.startswith("^") else out
+    if not before.strip() or (re.match(r"[.,]?\d", after) and re.search(r"[\d+\-\u2212\u2013]$", out)):
+        return re.sub(r"^(\s*)\^([^(\s]\S*)", r"\1^(\2)", out)
+    return out
+
+
+def both(path):
+    """(what the file says, what v0.7.0 and earlier made of it). The two are the same when nothing in it is raised."""
+    global as_before
+    convert = CONVERT[path.suffix.lower()]
+    now = convert(path)
+    if "^" not in now:
+        return now, now
+    try:
+        as_before = True
+        return now, convert(path)
+    finally:
+        as_before = False
+
+
 # ---------------------------------------------------------------- slides
+
+def is_raised(run):
+    """Whether a piece of slide text sits above the line."""
+    how = next((attr(x, "baseline") for x in run if tag(x) == "rPr"), "")
+    try:
+        return float(how.rstrip("%") or 0) > 0
+    except ValueError:
+        return False
+
 
 def paragraphs(shape):
     out = []
     for p in shape.iter():
         if tag(p) == "p":
-            text = "".join((t.text or "") if tag(t) == "t" else " " if tag(t) in ("br", "tab") else "" for t in p.iter()).strip()
+            up = {t for run in p.iter() if tag(run) == "sup" or (tag(run) in ("r", "fld") and is_raised(run)) for t in run.iter() if tag(t) == "t"}
+            text = settle("".join((UP + (t.text or "") + DOWN if t in up else t.text or "") if tag(t) == "t" else " " if tag(t) in ("br", "tab") else ""
+                                  for t in p.iter())).strip()
             level = next((int(attr(x, "lvl") or 0) for x in p if tag(x) == "pPr"), 0)
             if text:
                 out.append((level, text))
@@ -173,16 +262,71 @@ def symbol(m):
     return table.get(code[2:], "[symbol]")
 
 
+WORD_RUN = re.compile(r"<w:pPr[ >].*?</w:pPr>|<w:rPrChange[ >].*?</w:rPrChange>|<w:r[ >]|</w:r>|<w:vertAlign [^>]*>|<w:rStyle [^>]*>|</?m:sup>", re.S)
+
+
+def mark_raised(xml, styles):
+    """Put the marks around each raised run of a Word file. `styles` are the text styles that raise."""
+    if "superscript" not in xml and "<m:sup>" not in xml and not styles:
+        return xml
+    runs = []                                            # whether each run we're inside is raised: a text box sits in a run
+
+    def step(m):
+        x = m.group(0)
+        if x in ("<m:sup>", "</m:sup>"):
+            return x + UP if x == "<m:sup>" else DOWN + x
+        if x == "</w:r>":
+            return (DOWN if runs and runs.pop() else "") + x
+        if x.startswith("<w:r") and x[4:] in (" ", ">"):
+            runs.append(False)
+        elif x.startswith(("<w:vertAlign", "<w:rStyle")) and runs:
+            val = re.search(r"w:val=[\"']([^\"']*)", x)
+            now = bool(val) and (val.group(1) == "superscript" if "vertAlign" in x else val.group(1) in styles)
+            was, runs[-1] = runs[-1], now
+            return x + (UP if now and not was else DOWN if was and not now else "")
+        return x                                         # a paragraph's own settings, and how a run looked before an edit, say nothing
+
+    return WORD_RUN.sub(step, xml)
+
+
+def raising_styles(looks):
+    """The text styles in a Word file that raise, by themselves or through the style they're based on."""
+    high, based = {}, {}
+    for m in re.finditer(r"<w:style (?:(?!</w:style>).)*", looks, re.S):
+        name = re.search(r"w:styleId=[\"']([^\"']*)", m.group(0))
+        how, on = re.search(r"<w:vertAlign w:val=[\"'](\w+)", m.group(0)), re.search(r"<w:basedOn w:val=[\"']([^\"']*)", m.group(0))
+        if name:
+            high[name.group(1)], based[name.group(1)] = how and how.group(1) == "superscript", on.group(1) if on else None
+    return inherited(high, based)
+
+
+def inherited(high, based):
+    """Names whose style raises. None means the style doesn't say, so the one it's based on decides."""
+    out = set()
+    for name in high:
+        now = name
+        for _ in range(20):
+            if high.get(now) is not None or not based.get(now):
+                break
+            now = based[now]
+        if high.get(now):
+            out.add(name)
+    return out
+
+
 def from_docx(path):
     with opened(path) as z:
         xml = z.read("word/document.xml").decode("utf8", errors="ignore")
+        looks = z.read("word/styles.xml").decode("utf8", errors="ignore") if "word/styles.xml" in z.namelist() else ""
+    styles = raising_styles(looks) if "superscript" in looks else set()
     # Not what the page shows: deleted and moved-away words, link codes, and a second copy kept for older programs.
     xml = re.sub(r"<(w:delText|w:instrText|w:delInstrText|w:moveFrom|mc:Fallback)(?: [^>]*)?(?<!/)>.*?</\1>", "", xml, flags=re.S)
+    xml = mark_raised(xml, styles)
     xml = re.sub(r"<w:tab/>|<w:tab [^>]*/>", " ", re.sub(r"<w:tabs>.*?</w:tabs>", "", xml, flags=re.S))
     xml = re.sub(r"<w:noBreakHyphen ?/>", "-", xml)
     xml = re.sub(r"<w:sym [^>]*>", symbol, xml)
     xml = re.sub(r"</w:p>|<w:br/>|<w:br [^>]*/>", "\n", xml)
-    return html.unescape(re.sub(r"<[^>]+>", "", xml))
+    return settle(html.unescape(re.sub(r"<[^>]+>", "", xml)))
 
 
 def from_odt(path):
@@ -191,11 +335,21 @@ def from_odt(path):
         if "META-INF/manifest.xml" in z.namelist() and b"encryption-data" in z.read("META-INF/manifest.xml"):
             raise Locked("it has a password. Save a copy without it, and drop that in.")
         root = tree(z, "content.xml")
+        looks = ([tree(z, "styles.xml")] if "styles.xml" in z.namelist() else []) + [root]
+    high, based = {}, {}
+    for e in (e for look in looks for e in look.iter() if tag(e) == "style"):          # the text's own styles come last, so they count
+        how = next((attr(x, "text-position") for x in e if attr(x, "text-position")), "")
+        high[attr(e, "name")], based[attr(e, "name")] = bool(re.match(r"super|[1-9]", how)) if how else None, attr(e, "parent-style-name")
+    up = inherited(high, based)
+
+    def text_in(e):
+        s = words(e)
+        return UP + s + DOWN if tag(e) == "span" and attr(e, "style-name") in up else s
 
     def words(e):
         s = e.text or ""
         for c in e:
-            s += (" " if tag(c) in ("s", "tab") else "\n" if tag(c) == "line-break" else "" if tag(c) == "note" else words(c)) + (c.tail or "")
+            s += (" " if tag(c) in ("s", "tab") else "\n" if tag(c) == "line-break" else "" if tag(c) == "note" else text_in(c)) + (c.tail or "")
         return s
 
     out = []
@@ -204,11 +358,11 @@ def from_odt(path):
         for c in e:
             t = tag(c)
             if t == "h":
-                out.append("#" * min(6, int(attr(c, "outline-level") or 1) + 1) + " " + words(c).strip())
+                out.append("#" * min(6, int(attr(c, "outline-level") or 1) + 1) + " " + settle(words(c)).strip())
             elif t == "p":
-                out.append(("  " * (depth - 1) + "- " if depth else "") + words(c).strip())
+                out.append(("  " * (depth - 1) + "- " if depth else "") + settle(words(c)).strip())
             elif t == "table":
-                out.append(table([[" ".join(words(p) for p in cell.iter() if tag(p) in ("p", "h")) for cell in row if tag(cell) == "table-cell"]
+                out.append(table([[" ".join(settle(words(p)) for p in cell.iter() if tag(p) in ("p", "h")) for cell in row if tag(cell) == "table-cell"]
                                   for row in c.iter() if tag(row) == "table-row"]))
             elif t == "page":
                 out.append(f"## {attr(c, 'name') or 'Slide'}")
@@ -237,11 +391,14 @@ def from_rtf(path):
         "".encode(code)
     except LookupError:
         code = "cp1252"
-    out, stack, skip, uc, eat, raw = [], [], False, 1, 0, bytearray()
+    out, stack, skip, uc, eat, raw, up = [], [], False, 1, 0, bytearray(), False
+
+    def say(x):
+        out.append(UP + x + DOWN if up else x)
 
     def flush():
         if raw:
-            out.append(raw.decode(code, errors="replace"))
+            say(raw.decode(code, errors="replace"))
             raw.clear()
 
     for m in RTF.finditer(text):
@@ -254,22 +411,24 @@ def from_rtf(path):
             continue
         flush()
         if brace == "{":
-            stack.append((skip, uc))
+            stack.append((skip, uc, up))
         elif brace == "}":
-            skip, uc = stack.pop() if stack else (False, 1)
+            skip, uc, up = stack.pop() if stack else (False, 1, False)
         elif sign == "*":
             skip = True
         elif sign and not skip:
-            out.append({"~": " ", "_": "-", "-": ""}.get(sign, sign if sign in "\\{}" else "\n" if sign in "\r\n" else ""))
+            say({"~": " ", "_": "-", "-": ""}.get(sign, sign if sign in "\\{}" else "\n" if sign in "\r\n" else ""))
         elif word:
             word = word.lower() if word.lower() in RTF_SKIP else word
             if word in RTF_SKIP:
                 skip = True
+            elif word in ("super", "sub", "nosupersub", "plain"):
+                up = word == "super" and num != "0"
             elif word == "uc":
                 uc = int(num or 1)
             elif word == "u" and num:
                 if not skip:
-                    out.append(chr(int(num) % 65536))
+                    say(chr(int(num) % 65536))
                 eat = uc
             elif word in RTF_TEXT and not skip:
                 out.append(RTF_TEXT[word])
@@ -277,19 +436,107 @@ def from_rtf(path):
             if eat:
                 eat -= 1
             elif not skip:
-                out.append(ch)
+                say(ch)
     flush()
-    whole = "".join(out).encode("utf-16", "surrogatepass").decode("utf-16", "replace")      # emoji come as two halves
+    whole = settle("".join(out)).encode("utf-16", "surrogatepass").decode("utf-16", "replace")      # emoji come as two halves
     return re.sub(r"\n{3,}", "\n\n", whole)
 
 
-def from_html_text(t):
-    t = re.sub(r"(?is)<(script|style|head)\b.*?</\1\s*>|<!--.*?-->", "", t)
+HIGHER = re.compile(r"(?<![\w-])(?:vertical-align:\s*(?:super|0?\.[2-9]\d*em|[3-9]px|[2-9]\d%)|top:\s*-0?\.[2-9]\d*em)", re.I)
+INLINE = re.compile(r"<(/?)(sup|span|a|em|i|b|strong|small|font|u)\b([^>]*)>", re.I)
+CLASSES = re.compile(r"\bclass\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))", re.I)
+
+
+def raising(css):
+    """The classes a style sheet raises. Google Docs and LibreOffice save raised text this way, not as <sup>."""
+    out = set()
+    if not HIGHER.search(css):
+        return out
+    for rule in re.sub(r"/\*.*?(\*/|\Z)", " ", css, flags=re.S).split("}"):
+        head, _, body = rule.rpartition("{")
+        high = HIGHER.search(body)
+        for one in head.rpartition("{")[2].split(",") if high or "vertical-align" in body else []:
+            m = re.fullmatch(r"(?:sup|span|a|em|i|b|strong|small|font|u)?\.([\w-]+)", (re.split(r"[\s>+~]+", one.strip()) or [""])[-1])
+            if m:                                        # only the thing styled, not what it's inside
+                (out.add if high else out.discard)(m.group(1))
+    return out
+
+
+def mark_html(t, up):
+    """Put the marks around what a web page raises: <sup>, a class in `up`, a style of its own, or a power in an equation."""
+    if not up and not HIGHER.search(t) and not re.search(r"(?i)<sup\b|msu(?:p|bsup)\b", t):
+        return t
+    stack = []                                           # (tag, whether it opened a mark, what raises the text in it)
+
+    def step(m):
+        name = m.group(2).lower()
+        if m.group(1):
+            at = next((i for i in range(len(stack) - 1, max(-1, len(stack) - 50), -1) if stack[i][0] == name), None)
+            if at is None:
+                return ""
+            n = sum(x[1] for x in stack[at:])
+            del stack[at:]
+            return DOWN * n
+        if m.group(3).endswith("/"):
+            return ""
+        said = CLASSES.search(m.group(3))
+        classes = set((said.group(1) or said.group(2) or said.group(3) or "").split()) if said else set()
+        own = "vertical-align" in m.group(3).lower()     # a tag's own style beats its class
+        high = HIGHER.search(m.group(3)) or (up & classes and not own)
+        inside = stack[-1][2] if stack else ""
+        if name == "sup":                                # a power of a power is two steps up; a style and a <sup> are one
+            stack.append((name, inside != "style", inside or "sup"))
+        else:
+            stack.append((name, bool(high) and not inside, inside or ("style" if high else "")))
+        return UP if stack[-1][1] else ""
+
+    t = INLINE.sub(step, t)
+    return powers(t) if re.search(r"(?i)msu(?:p|bsup)\b", t) else t
+
+
+def powers(t):
+    """Marks around the raised part of each equation: the second part of <msup>, or the third of <msubsup>."""
+    out, at, stack = [], 0, []                           # stack: [tag, how many parts it has had, whether it is a raised part]
+    for m in re.finditer(r"<(/?)(?:\w+:)?(\w+)[^<>]*?(/?)>", t):
+        name = m.group(2).lower()
+        if m.group(1):
+            if not stack or stack[-1][0] != name:
+                continue
+            if stack.pop()[2]:
+                out += [t[at:m.end()], DOWN]
+                at = m.end()
+        elif stack or name in ("msup", "msubsup"):
+            part = False
+            if stack:
+                stack[-1][1] += 1
+                part = (stack[-1][0], stack[-1][1]) in (("msup", 2), ("msubsup", 3))
+            if part and not m.group(3):
+                out += [t[at:m.start()], UP]
+                at = m.start()
+            if not m.group(3):
+                stack.append([name, 0, part])
+    return "".join(out) + t[at:]
+
+
+def style_sheets(t):
+    """What's inside each <style> of a web page."""
+    low, at = t.lower(), 0
+    while (at := low.find("<style", at)) >= 0:
+        end = low.find("</style", at)
+        if end < 0:
+            return
+        yield t[at:end].partition(">")[2]
+        at = end
+
+
+def from_html_text(t, up=()):
+    up = set(up) | raising(" ".join(style_sheets(t)))
+    t = mark_html(re.sub(r"(?is)<(script|style|head)\b.*?</\1\s*>|<!--.*?-->", "", t), up)
     t = re.sub(r"(?i)<h([1-6])\b[^>]*>", lambda m: "\n\n" + "#" * min(6, int(m.group(1)) + 1) + " ", t)
     t = re.sub(r"(?i)<li\b[^>]*>", "\n- ", t)
     t = re.sub(r"(?i)</t[dh]>", " | ", t)
     t = re.sub(r"(?i)<br\s*/?>|</(p|li|h\d|tr|div)>", "\n", t)
-    return re.sub(r"\n\s*\n\s*\n+", "\n\n", html.unescape(re.sub(r"<[^>]+>", "", t))).strip()
+    return re.sub(r"\n\s*\n\s*\n+", "\n\n", settle(html.unescape(re.sub(r"<[^>]+>", "", t)))).strip()
 
 
 def from_html(path):
@@ -305,10 +552,11 @@ def from_epub(path):
         opf = next(attr(e, "full-path") for e in tree(z, "META-INF/container.xml").iter() if tag(e) == "rootfile")
         book = tree(z, opf)
         files = {e.get("id"): posixpath.normpath(posixpath.join(posixpath.dirname(opf), unquote(e.get("href", "")))) for e in book.iter() if tag(e) == "item"}
+        up = raising("\n".join(z.read(n).decode("utf8", errors="replace") for n in names if n.lower().endswith(".css")))
         out = []
         for e in book.iter():
             if tag(e) == "itemref" and files.get(e.get("idref")) in names:
-                out.append(from_html_text(z.read(files[e.get("idref")]).decode("utf8", errors="replace")))
+                out.append(from_html_text(z.read(files[e.get("idref")]).decode("utf8", errors="replace"), up))
     return "\n\n".join(x for x in out if x)
 
 
@@ -346,7 +594,7 @@ def from_xlsx(path):
         book, rels = tree(z, main), links(z, main)
         shared = []
         if "xl/sharedStrings.xml" in names:
-            shared = ["".join(t.text or "" for t in plain_text(si)) for si in tree(z, "xl/sharedStrings.xml") if tag(si) == "si"]
+            shared = [plain_text(si) for si in tree(z, "xl/sharedStrings.xml") if tag(si) == "si"]
         dates = date_styles(z) if "xl/styles.xml" in names else set()
         start = dt.datetime(1904, 1, 1) if any(tag(e) == "workbookPr" and attr(e, "date1904") in ("1", "true") for e in book.iter()) else dt.datetime(1899, 12, 30)
         out = []
@@ -377,11 +625,15 @@ def from_xlsx(path):
 
 def plain_text(si):
     """The text of a cell, without the reading aids Japanese spreadsheets add."""
+    out = ""
     for e in si:
         if tag(e) == "t":
-            yield e
+            out += e.text or ""
         elif tag(e) == "r":
-            yield from (t for t in e if tag(t) == "t")
+            text = "".join(t.text or "" for t in e if tag(t) == "t")
+            up = any(tag(x) == "vertAlign" and attr(x, "val") == "superscript" for look in e if tag(look) == "rPr" for x in look)
+            out += UP + text + DOWN if up else text
+    return settle(out)
 
 
 def column(letters):
@@ -409,7 +661,7 @@ def value(c, shared, dates, start):
     if kind == "s":
         return shared[int(v)] if v.isdigit() and int(v) < len(shared) else ""
     if kind == "inlineStr":
-        return "".join(t.text or "" for x in c if tag(x) == "is" for t in plain_text(x))
+        return "".join(plain_text(x) for x in c if tag(x) == "is")
     if kind == "b":
         return {"1": "TRUE", "0": "FALSE"}.get(v, v)
     if kind == "n" and v:

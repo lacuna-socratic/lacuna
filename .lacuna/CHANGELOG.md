@@ -2,6 +2,18 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## [0.7.1] - 2026-12-26
+
+Three fixes for wrong numbers and exam results. No topic moves, and no answer, miss or note is changed without your yes.
+
+### Fixed
+- **Raised numbers keep their raised part.** "10⁹/L", typed with a raised 9 in Word, PowerPoint, Excel, OpenDocument, RTF, a web page or an e-book, came into your notes as "109/L", so your tutor could teach a wrong number. It now reads "10^9/L", and "Na⁺" reads "Na^+". Lowered text still reads in line, like "H2O".
+- **Notes you already imported are checked.** Lacuna reads your originals again and names the notes that lost a raised number. If you say yes, it corrects those lines in notes you haven't edited. In a note you have edited, it shows you which lines to check, because it can't tell your numbers from its own.
+- **Two exams with one name on one day stay apart.** With a "Quiz 1" in psychiatry and a "Quiz 1" in medicine on the same day, the second was refused, or its score was left out. Now both are saved, and the Dashboard shows which subject each belongs to.
+- **"Yes, two questions" no longer counts as "no".** When your AI said in a phrase that you'd looked something up, the exam was saved as if you hadn't, so those answers earned credit. Now only a clear yes or no is accepted, and nothing is saved until your AI sends one.
+
+PDFs aren't covered: a PDF reader gives Lacuna plain text, so check a raised number against the page. Neither is text that was only nudged up by hand (Word's "Position" setting).
+
 ## [0.7.0] - 2026-12-25
 
 **Some topics may move a little.** Follow-up questions no longer lower a topic, so new sessions score differently from old ones. Answers you already saved keep the score they had. No answer, miss or note is changed or lost.

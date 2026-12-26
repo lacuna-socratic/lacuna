@@ -28,6 +28,7 @@ System/organize-plan.csv
 System/.answers.json
 System/.answer.json
 System/.newer.json*
+System/.reread.json*
 
 # Obsidian's per-device state
 .obsidian/workspace*.json

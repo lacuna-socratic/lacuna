@@ -38,7 +38,7 @@ for _stream in (sys.stdout, sys.stderr):              # Windows otherwise stops 
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8", errors="replace")
 
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 URL = "https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip"
 LATEST = "https://github.com/lacuna-socratic/lacuna/releases/latest"      # sends you on to an address that ends in the version
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,7 +49,8 @@ STUDENT_FOLDERS = ("Sources/", "Inbox/", "Sessions/", "Weak Spots/", "Archive/",
 # The student's own files in System/. No release ships them; listed so no release ever can overwrite one.
 STUDENT_FILES = {"System/config.json", "System/synonyms.txt", "System/misses.csv", "System/exams.csv", "System/brief.md",
                  "System/tidy-report.md", "System/review-queue.md", "System/tidy-keep.txt", "System/.answers.json",
-                 "System/organize-log.csv", "System/organize-plan.csv", "System/.answer.json", "System/.newer.json"}
+                 "System/organize-log.csv", "System/organize-plan.csv", "System/.answer.json", "System/.newer.json",
+                 "System/.reread.json"}
 # Shipped as a starting point for the student to change: kept as they are once changed.
 YOURS_TO_EDIT = {"Tutor/Rules.md", "Tutor/Plan.md", "Tutor/Playbook.md", "Tutor/Coach Log.md",
                  ".obsidian/app.json", ".obsidian/appearance.json", ".obsidian/graph.json", ".claude/settings.json"}
