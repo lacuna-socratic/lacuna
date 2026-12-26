@@ -55,10 +55,24 @@ Each topic you've missed, guessed or needed help on (a short code like `siadh-wo
 - A study day ends at 4 in the morning, so studying past midnight counts as one day.
 - **A wrong grade can be corrected.** The first line stays in the log, with the correction under it, and the topic is scored on the corrected grade.
 - Retests come back 0, 3, 10 and 30 days after each cold right answer.
+- **A Fixed topic comes back too:** after 60 days, then 120, then every 180. At most one is asked a day, the longest overdue first. Right when it's due moves it to the next wait. Right before then only starts the same wait again. Anything else opens it.
+
+## Root Gaps: the basic under several gaps
+
+Several misses can come from one basic, like how the AV node slows conduction under missed questions on heart block, AVNRT and digoxin.
+
+1. **Look.** When a system has three or more open topics not on a path yet, the tutor reads their rules side by side and asks what one fact would have got them all right. It looks at one system a day, and at the same one at most once a week. Finding nothing is a fine answer.
+2. **Check it cold.** The basic is asked once, with no hint of what rests on it. One new basic a day. Right means it isn't the gap, and it's dropped.
+3. **Show the path.** Missed means it's a gap like any other, listed just above the most important topic that rests on it. The Dashboard draws the basic, the topics on it, where each stands, and what's next. Next is the basic while it's open, then the most important open topic on it.
+
+- The topics on a basic rest on the basic, not on each other, so a path branches. A basic can itself rest on another.
+- **A link changes the order only.** It never changes a score, a status or a date, and a right answer on a basic earns nothing for the topics on it.
+- Only open topics are linked. A basic you already get right cold isn't suggested, and one you say no to isn't suggested again.
+- The tutor finds the links, so they can be wrong. Whether working this way raises scores hasn't been tested.
 
 ## One name for each topic
 
-One weakness logged under two names would look like two small ones. So each new topic is compared with the eight most like it, by code and rule, and your AI decides whether it's the same. If it is, both histories count as one. The choice is kept in `Sessions/_topics.md`: your logs are never rewritten, and a join can be undone. Topics you already had are joined only if you say so.
+One weakness logged under two names would look like two small ones. So each new topic is compared with the eight most like it, by code and rule, and by the other names your tutor gives it, and your AI decides whether it's the same. If it is, both histories count as one. The choice is kept in `Sessions/_topics.md`: your logs are never rewritten, and a join can be undone. Topics you already had are joined only if you say so.
 
 ## How priority is set
 

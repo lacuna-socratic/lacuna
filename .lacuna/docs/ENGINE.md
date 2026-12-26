@@ -1,8 +1,8 @@
-# How the engine works (v0.7.1)
+# How the engine works (v0.8.0)
 
 Lacuna is a folder of plain files, a set of local Python scripts that do the bookkeeping, and written instructions that tell an AI how to tutor. The scripts contain no AI and contact only GitHub: to download a new release when asked, and about once a week to read the latest version's number.
 
-This file describes the engine as it stands at v0.7.1, so a change can be compared with it. The study method, scoring formula and topic statuses are in [METHOD.md](METHOD.md). The folder tour and file formats are on [Technicals](https://lacunamethod.net/technicals). This page covers how the parts connect, what each one touches, and what an upgrade must not break.
+This file describes the engine as it stands at v0.8.0, so a change can be compared with it. The study method, scoring formula and topic statuses are in [METHOD.md](METHOD.md). The folder tour and file formats are on [Technicals](https://lacunamethod.net/technicals). This page covers how the parts connect, what each one touches, and what an upgrade must not break.
 
 ## How the parts connect
 
@@ -44,23 +44,27 @@ Each result line starts with a word the engine knows. Lines that start with anyt
 | `FIX`: read line N of this log as this instead, or not at all (`VOID`) | v0.7.0 | The corrected line is |
 | Indented `Q:`, `Said:`, `Why:`, `Note:`, `Graded by:` | v0.7.0 | No. `Note:` links the topic to that passage |
 
-`Sessions/_topics.md` holds which topics are the same (`ASK`, `SAME`, `DIFFERENT`). The last line about a topic counts. Joins are applied when the record is read, so no log is ever rewritten.
+`Sessions/_topics.md` holds which topics are the same (`ASK`, `SAME`, `DIFFERENT`) and, since v0.8.0, the other names a topic was given (`ALSO`). The last line about a topic counts. Joins are applied when the record is read, so no log is ever rewritten.
+
+`Sessions/_builds-on.md` (v0.8.0) holds Root Gaps: `BUILDS-ON | basic | system | rule | topics`, `NO | basic` when the student doesn't want it, and `LOOKED | date | system`. The last line about a basic counts. Older versions skip the file. `basics.py` works out the order, the paths and what to ask from it on every rebuild; nothing about a path is stored.
 
 ## What each script reads and writes
 
-Fourteen Python scripts, about 5,650 lines, no packages to install. Each command prints plain text for the AI to act on.
+Sixteen Python scripts, about 6,500 lines, no packages to install. Each command prints plain text for the AI to act on.
 
 | Script | Reads | Writes |
 |---|---|---|
 | `lacuna.py` (rebuild) | Settings, misses, scores, session logs, all notes, Inbox names, coach log | Dashboard, `Weak Spots/`, `brief.md`; the short `AGENTS.md` in a plugin vault |
 | `lacuna.py setup` | The setup answers | `config.json`, empty `misses.csv` and `exams.csv`; starter files with the plugin; then a rebuild |
 | `lacuna.py check`, `hello` | Settings; `check` also reads the record | Nothing |
-| `find.py` | Notes in `Sources/`, `synonyms.txt`, the search order in settings | Nothing |
-| `record.py` | JSON on standard input or in a file; the record | Adds to `Sessions/`, `misses.csv`, `exams.csv`, `Sessions/_topics.md`; a copy in `Archive/` before it turns a CSV saved another way back to UTF-8; then a rebuild |
+| `find.py` | Notes in `Sources/`, `synonyms.txt`, the search order in settings | `System/.search-index`: each note's words, by a fingerprint of what the note says |
+| `basics.py` (used by `lacuna.py` and `record.py`) | The links and topic statuses it is given | Nothing; it returns the order, the paths and the brief's lines |
+| `record.py` | JSON on standard input or in a file; the record | Adds to `Sessions/`, `misses.csv`, `exams.csv`, `Sessions/_topics.md`, `Sessions/_builds-on.md`; a copy in `Archive/` before it turns a CSV saved another way back to UTF-8; then a rebuild |
 | `log.py` | Typed result lines, the record | Adds lines to today's file in `Sessions/`, all or none; then a rebuild |
 | `ingest.py` | `Inbox/` | A note in `Sources/`, the original in `Library/`, the move log, the review queue |
 | `ingest.py reread` (the check is run by `lacuna.py`, not by a save) | Notes made from a file, and that file in `Library/` | `System/.reread.json`: what was checked. With `--yes`, the lines that lost a raised number, in notes nobody has edited |
 | `formats.py` (used by `ingest.py`) | One file: slides, documents, spreadsheets, e-books, transcripts | Nothing; it returns the text, with raised text written as `10^9` |
+| `pdftext.py` (used by `ingest.py`) | One PDF, with where its text sits and how big it is | Nothing; it returns the text, with raised numbers written as `10^9`, and the numbers it isn't sure of |
 | `newer.py` (started by `lacuna.py`) | GitHub's address for the latest release, about weekly, in the background | `System/.newer.json`: the version number and when it asked |
 | `organize.py` | Notes, Inbox, loose study files | Moves files; keeps a plan and a move log; `undo` reverses the last batch; then a rebuild |
 | `clean.py` | One converted PDF note | That note, only with `--yes` |
@@ -79,7 +83,7 @@ An upgrade can throw away and rebuild the views. It must never lose or reinterpr
 |---|---|---|
 | Record | `Sources/`, `Library/`, `Sessions/`, `misses.csv`, `exams.csv`, `config.json`, `synonyms.txt`, `Tutor/` | Gone, unless the student has a backup |
 | Rebuilt views | `Dashboard.md`, Lacuna's pages in `Weak Spots/`, `brief.md` | Back on the next run of `lacuna.py` or save |
-| Housekeeping | `review-queue.md`, `organize-log.csv`, `organize-plan.csv`, `tidy-report.md`, `tidy-keep.txt` | Notes survive; undo, pending plans or "already reviewed" marks are lost |
+| Housekeeping | `review-queue.md`, `organize-log.csv`, `organize-plan.csv`, `tidy-report.md`, `tidy-keep.txt`, `.search-index` | Notes survive, and the search index is made again; undo, pending plans or "already reviewed" marks are lost |
 
 Topic status and score are never stored. They are worked out from the misses and session lines on every rebuild, so a formula change re-scores a student's whole history.
 
@@ -133,6 +137,10 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 | A right answer on the day of a miss, wrong answer, hint or guess earns no credit | Code and tests |
 | One credit per topic per day, from tutoring or a practice exam | Code and tests |
 | "Fixed" needs two cold right answers on different days, then a later practice exam | Code and tests |
+| A Fixed topic is asked again at 60, 120, then every 180 days, one a day | Code and tests |
+| A link between topics never changes a score, status or date | Code and tests |
+| A basic isn't shown to the student before they've been asked it cold | Code and tests for the Dashboard; an instruction for the tutor |
+| The search index never changes what a search finds | Test: the same as v0.7.0 on 102 searches, after adding, editing, moving and deleting notes |
 | Notes are never deleted or overwritten when filed, and moves can be undone | Code and tests |
 | A rebuild never deletes a file in `Weak Spots/` that Lacuna didn't make | Code and tests: pages are recognized by the line under their title and their file name |
 | Setup and rebuilds never write over a student's own `Dashboard.md` or `System/brief.md` | Code and tests: Lacuna's are recognized by their wording; any other is renamed first |
@@ -152,21 +160,22 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 | No help during a practice exam or real exam | Instruction |
 | Credit Jane Street for the tutor | License file shipped with the skill |
 
-## Known limits at v0.7.1
+## Known limits at v0.8.0
 
 1. **Edits inside a generated page are lost.** A rebuild keeps any file in `Weak Spots/` that Lacuna didn't make, but text typed into one of Lacuna's own pages is replaced.
 2. **"Didn't transfer" doesn't check for tutoring.** A topic answered right on one practice exam and missed on the next gets this status even if it was never tutored.
-3. **Saving rebuilds everything.** `record.py` runs the full rebuild after each save. In test vaults that took about 0.2 seconds with 50 notes, 0.5 with 300 and 2 with 1,500.
+3. **Saving rebuilds everything.** `record.py` runs the full rebuild after each save. In a test vault of 300 long notes that took 0.7 seconds, down from 1.3 at v0.7.1; with 1,500, 3.4 seconds, down from 6.6.
 4. **The hooks' commands look odd.** Python has a different name on many Windows computers, and Claude Code runs hooks in Git Bash or PowerShell there. One line has to work in all of them: `sh` runs the first half and PowerShell the second. Tested by running the commands on Windows, not inside the Claude app.
 5. **Search matches words, not meaning.** It knows abbreviations the notes spell out and the student's own synonym list.
-6. **File types.** PDFs need `pdftotext` or `pypdf`. Pictures, scans, recordings and older `.doc`, `.ppt` and `.xls` files aren't read; the student is told what to do instead. Pictures and charts inside a file don't carry over. In a PDF, a raised number can still lose its raised part, because the PDF reader hands over plain text. So can text in Word or RTF that was only moved up by hand, not made superscript.
+6. **File types.** PDFs need `pdftotext` or `pypdf`. Pictures, scans, recordings and older `.doc`, `.ppt` and `.xls` files aren't read; the student is told what to do instead. Pictures inside a file don't carry over; charts are named at the top of the note. In a PDF, raised numbers are worked out from where text sits and its size. In test PDFs about 85% were kept and most of the rest were named for checking. Text in Word or RTF that was only moved up by hand, not made superscript, still loses its raised part.
 7. **An older version sees less.** v0.6.2 can open a v0.7.0 vault, but it skips right answers on never-missed topics, follow-ups, corrections and joins, and says "no results found" for a log that holds only those.
-8. **Whether two topics are the same is the AI's call.** In a test, it matched 48 of 50 renamed topics and kept all 40 different ones apart.
-9. **Medicine is still in the engine.** The Step 2 systems, subject nicknames and the tutor's board-exam style are built in. Other exams work through setup, but the tutor's examples are clinical.
+8. **Whether two topics are the same is the AI's call.** In a v0.7.0 test, it matched 48 of 50 renamed topics and kept all 40 different ones apart. Harder renames, with no word in common, are only found by the other names a tutor gives: 120 of 120 were listed with them and 19 without, in made-up pairs. Topics from before v0.8.0 have no other names yet.
+9. **Root Gaps are the AI's suggestions.** In made-up records the tutor found all five planted basics in each of nine tries and suggested none already known. A second AI marked 27 of 30 law and statistics suggestions useful, but found a topic that didn't belong, or loose wording, in 12 of those 27. No one has tested whether it raises scores.
+10. **Medicine is still in the engine.** The Step 2 systems, subject nicknames and the tutor's board-exam style are built in. Other exams work through setup, but the tutor's examples are clinical.
 
 ## Comparing an upgrade with this baseline
 
-The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its files into a fresh copy of the ZIP version, set the date with `LACUNA_TODAY=2026-12-10`, and run `lacuna.py setup --defaults`. v0.7.1 reports, the same as v0.6.2 and v0.7.0, 10 misses, 9 topics, 3 sessions and no problems:
+The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its files into a fresh copy of the ZIP version, set the date with `LACUNA_TODAY=2026-12-10`, and run `lacuna.py setup --defaults`. v0.8.0 reports, the same as every version since v0.6.2, 10 misses, 9 topics, 3 sessions and no problems:
 
 | Topic | Status | Cold in a row | Score |
 |---|---|---|---|
@@ -182,8 +191,8 @@ The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its 
 
 For each upgrade, answer these before merging:
 
-1. Do the tests still pass (298 at v0.7.1), and does the sample vault give the same table? If not, was the change intended?
-2. Does a vault made with v0.7.0 or v0.7.1 open and keep its full history?
+1. Do the tests still pass (359 at v0.8.0), and does the sample vault give the same table? If not, was the change intended?
+2. Does a vault made with v0.7.0 or later open and keep its full history?
 3. Which rules above moved from code to instruction, or the other way?
 4. Does it add an install, an account, a network call or a paid plan?
 5. Does it still work without the plugin, and without Claude?
