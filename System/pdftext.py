@@ -6,7 +6,7 @@ A piece counts as raised when it stands right behind bigger text and higher on t
 Lowered text stays in line: H2O. A number is changed only where its place in the text is certain. The rest are returned as
 unsure, for the student to look at.
 """
-import collections, html, re, shutil, statistics, subprocess
+import collections, functools, html, importlib.util, re, shutil, statistics, subprocess
 
 from formats import DOWN, UP, settle
 
@@ -18,7 +18,7 @@ HALF = re.compile(r"\d+\s*[/\u2044]\s*\d+")        # raised as a whole it's 1\u0
 def read(path, raised=True):
     """([the text of each page], [(page, a number that couldn't be placed)]), or None when no reader is on the computer.
     With raised=False, as v0.7.1 and earlier read it."""
-    if shutil.which("pdftotext"):
+    if shutil.which("pdftotext") and not (raised and not gives_places() and has_pypdf()):
         text = poppler(path, "-layout")
         if text.strip():
             pages = text.split("\f")
@@ -35,6 +35,25 @@ def read(path, raised=True):
         pages.append(text)
         unsure += [(n, x) for x in odd]
     return pages, unsure
+
+
+@functools.lru_cache(maxsize=None)
+def gives_places():
+    """Whether this computer's pdftotext can say where words sit. Poppler's can. The one Git for Windows brings can't."""
+    r = subprocess.run(["pdftotext", "-h"], capture_output=True, text=True, encoding="utf8", errors="replace")
+    return "-bbox" in r.stdout + r.stderr
+
+
+def has_pypdf():
+    try:
+        return importlib.util.find_spec("pypdf") is not None
+    except ValueError:
+        return False
+
+
+def blind():
+    """Whether raised numbers can't be told at all here."""
+    return bool(shutil.which("pdftotext")) and not gives_places() and not has_pypdf()
 
 
 def poppler(path, how):
