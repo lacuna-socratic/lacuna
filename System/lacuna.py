@@ -416,9 +416,9 @@ def parse_result(line, systems):
     kind, parts = m.group(1), [x.strip() for x in m.group(2).split("|")]
     if kind == "FIX":                                    # FIX | 14 | WRONG | code | ...: read line 14 of this log as this instead
         rest = parts[1:]
-        if len(rest) > 1 and parts[0].isdigit() and rest[0] == "VOID" and CODE.match(rest[1]):
+        if len(rest) > 1 and parts[0].isdecimal() and rest[0] == "VOID" and CODE.match(rest[1]):
             return kind, dict(line=int(parts[0]), to=None, concept=rest[1])
-        to = parse_result("- " + " | ".join(rest), systems) if len(rest) > 1 and parts[0].isdigit() and rest[0] != "FIX" else None
+        to = parse_result("- " + " | ".join(rest), systems) if len(rest) > 1 and parts[0].isdecimal() and rest[0] != "FIX" else None
         if to is None or to[0] in (None, "GAP"):
             return None, "FIX needs: line number | the corrected result line" + (f" ({to[1]})" if to and to[0] is None else "")
         return kind, dict(line=int(parts[0]), to=to, concept=to[1]["concept"])
@@ -502,12 +502,68 @@ def read_csv(path):
     text = text.replace("\0", "")
     head = text.split("\n", 1)[0]
     mark = max(",;\t", key=head.count)
-    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=mark)
     try:
-        rows = list(reader)
+        table = list(csv.reader(io.StringIO(text, newline=""), delimiter=mark))
+        if left_open(text, table, mark):
+            table, odd = line_by_line(text, mark)
+            if odd:
+                problem = "; ".join(x for x in (problem, f"{path.name} line {', '.join(map(str, odd))}: a quote mark (\") with no partner. The other rows "
+                                    "still count. Take it out, or add the missing one, and check that row") if x)
     except csv.Error as e:
         return [], f"{path.name} can't be read ({e}), so what's in it isn't counted", None, None
-    return rows, problem, reader.fieldnames, (how, mark)
+    table = [r for r in table if r]
+    if not table:
+        return [], problem, None, (how, mark)
+    columns = table[0]
+    rows = [dict(zip(columns, r + [None] * (len(columns) - len(r)))) for r in table[1:]]
+    return rows, problem, columns, (how, mark)
+
+
+ROW_START = re.compile(r"\n(?:[^,;\t\n]*[,;\t])?\"?(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\"?[,;\t]")
+
+
+def left_open(text, table, mark):
+    """Whether a quote mark with no partner has swallowed rows: a cell holds what looks like one, or the file ends inside a cell."""
+    if '"' not in text:
+        return False
+    if any("\n" in c and ROW_START.search(c) for r in table for c in r):
+        return True
+    end = list(csv.reader(io.StringIO(text.rstrip("\r\n") + "\n\x01", newline=""), delimiter=mark))
+    return bool(end) and end[-1] != ["\x01"]
+
+
+def whole(text, mark):
+    """One row as its cells, or None when a quote mark in it is still open."""
+    got = list(csv.reader(io.StringIO(text + "\n\x01", newline=""), delimiter=mark))
+    return got[0] if len(got) == 2 and got[1] == ["\x01"] else None
+
+
+def line_by_line(text, mark):
+    """(the rows, the lines with a quote mark that has no partner). A cell may run over several lines, but not over a row."""
+    lines, out, odd, i = re.split(r"\r\n|\n|\r", text), [], [], 0
+    while i < len(lines):
+        if not lines[i]:
+            i += 1
+            continue
+        row, end = whole(lines[i], mark), i + 1
+        while row is None and end < len(lines) and end - i < 50 and not ROW_START.match("\n" + lines[end]):
+            end += 1
+            row = whole("\n".join(lines[i:end]), mark)
+        if row is None:
+            odd.append(i + 1)
+            row, end = mend(lines[i], mark, len(out[0]) if out else 0), i + 1
+        out.append(row)
+        i = end
+    return out, odd
+
+
+def mend(line, mark, width):
+    """A row with one stray quote mark, read with that mark as plain text. The other cells keep their own quotes."""
+    for m in reversed(list(re.finditer(r'(?:^|(?<=%s))"' % re.escape(mark), line))):
+        row = whole(line[:m.start()] + "\x02" + line[m.end():], mark)
+        if row and len(row) == width:
+            return [c.replace("\x02", "") for c in row]
+    return next(csv.reader([line], delimiter=mark, quoting=csv.QUOTE_NONE))
 
 
 SLASHED = re.compile(r"\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*")
@@ -543,6 +599,15 @@ def slash_dates(rows):
     return []
 
 
+def number(x):
+    """A weight as a number: 1.5, or 1,5 as many countries write it. Empty is 1, and anything else is None."""
+    try:
+        n = float((x or "1").replace(",", "."))
+    except ValueError:
+        return None
+    return n if 0 <= n < 1000 else None
+
+
 def when(day):
     """A date to score by, and whether it's in the future: a mistyped year. That counts as today, so it can't hide a
     retest for years. One day ahead is fine: late at night the study day is still yesterday."""
@@ -575,6 +640,18 @@ def topic_choices():
             same.pop(code, None)
             different.update(frozenset((code, old.strip())) for old in rest.split(","))
     return same, different, waiting, "" if text is not None else f"{TOPICS} can't be opened, so topics you joined show separately"
+
+
+def flat(x):
+    """One line of clean text, whatever was sent: no line breaks, control characters or broken emoji."""
+    text = "" if x is None else str(x)
+    text = text.encode("utf8", "replace").decode("utf8")
+    return " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", text).split())
+
+
+def code_of(x):
+    """A topic code from what was sent: "SIADH workup" is siadh-workup."""
+    return re.sub(r"-{2,}", "-", re.sub(r"[\s_/]+", "-", flat(x).strip("[]").lower())).strip("-")
 
 
 def one_name(code, same):
@@ -655,16 +732,19 @@ def read(cfg):
         if r["error"] and r["error"] not in ERRORS:
             errors.append(f"misses.csv: {r['id']} has unknown error type '{r['error']}'")
         try:
-            r["d"], r["w"] = dt.date.fromisoformat(r["date"]), float(r["weight"] or 1)
-            r["d"], late = when(r["d"])
+            r["d"], late = when(dt.date.fromisoformat(r["date"]))
+            r["w"] = number(r["weight"])
+            if r["w"] is None:
+                errors.append(f"misses.csv: {r['id']} has the weight '{r['weight']}', which isn't a number. It counts as 1")
+                r["w"] = 1.0
             if late:
                 errors.append(f"misses.csv: {r['id']} is dated {r['date']}, in the future. It counts as today until the date is fixed")
         except ValueError:
             errors.append(f"misses.csv: {r['id']} has " + (f"the date '{r['date']}', which could be read two ways. Write it as YYYY-MM-DD"
-                                                           if r["date"] in R.unclear else "a bad date or weight"))
+                                                           if r["date"] in R.unclear else "a bad date"))
             r["d"], r["w"] = today(), 0.0
-        r["conf"], r["from"], r["code"] = "", "form", r["concept"]
-        r["concept"] = one_name(r["concept"], R.same)
+        r["conf"], r["from"], r["code"] = "", "form", code_of(r["concept"])
+        r["concept"] = one_name(r["code"], R.same)
     misses = [r for r in misses if r["system"] in systems]
     known, R.seen, R.notes = {r["concept"] for r in misses}, {}, collections.defaultdict(list)
     parsed, emptied, wrong, text_by = [], set(), {}, {}
@@ -734,6 +814,10 @@ def read(cfg):
     R.exams_unclear = slash_dates(rows)
     if problem:
         errors.append(problem)
+    gone = [c for c in EXAM_FIELDS if c not in R.exam_columns] if R.exam_columns else []
+    if gone:
+        errors.append(f"exams.csv has lost the column(s) {', '.join(gone)}. Put them back in its first line")
+        rows = [{**dict.fromkeys(EXAM_FIELDS, ""), **r} for r in rows]
     for r in rows:
         try:
             exams.append(dict(r, d=dt.date.fromisoformat(r["date"].strip()), s=float(r["score"])))
@@ -821,7 +905,7 @@ def concepts(cfg, misses, results, seen=None):
         srcs = {r["source"] for r in rows}
         base = evidence ** 0.5 * STATUS_MULT.get(status, 0) * (1.25 if len(srcs) > 1 else 1)   # sqrt: the 6th miss adds less than the 1st
         out.append(dict(slug=slug, name=title(slug, cfg), base=base, score=base * weight(cfg, system) / mean_w, system=system, status=status,
-                        streak=streak, due=ev[-1][0] + dt.timedelta(days=GAPS[min(streak, 3)] + wait), sources=srcs, sure_wrong=sure_wrong,
+                        streak=streak, last=ev[-1][0], due=ev[-1][0] + dt.timedelta(days=GAPS[min(streak, 3)] + wait), sources=srcs, sure_wrong=sure_wrong,
                         rows=sorted(rows, key=lambda r: r["d"], reverse=True), subjects={r["subject"] for r in rows} or {first["subject"]},
                         rule=first.get("rule", ""), wrong=any(k == "WRONG" for _, _, k, _, _ in ev)))
     return sorted(out, key=lambda c: -c["score"])
@@ -930,7 +1014,7 @@ def write_page(path, text):
 # How the Dashboard and the brief have read in every version since v0.1.0, and the Dashboard Lacuna ships before setup.
 # Changing that wording? Keep the old one here too.
 OWN_PAGES = {
-    "Dashboard.md": re.compile(r"^\*Updated .+\. This page rebuilds itself; don't edit it\.\*$"
+    "Dashboard.md": re.compile(r"^# Lacuna\s*\n\s*\*Updated .+\. This page rebuilds itself; don't edit it\.\*$"
                                r"|\A\s*# Lacuna\s+Not set up yet\.[^\n]*\s+Then see \[\[Start Here\]\]\.\s*\Z", re.M),
     "System/brief.md": re.compile(r"\ALacuna brief, "),
 }
@@ -1122,7 +1206,7 @@ def build(cfg):
 
     if right:
         L += ["## Right so far", "", "Answered right in tutoring and never missed, newest first. Only a practice exam shows it holds.", "",
-              " · ".join(c["name"] for c in sorted(right, key=lambda c: -c["due"].toordinal())[:12]) + (f" · and {len(right) - 12} more" if len(right) > 12 else ""), ""]
+              " · ".join(c["name"] for c in sorted(right, key=lambda c: -c["last"].toordinal())[:12]) + (f" · and {len(right) - 12} more" if len(right) > 12 else ""), ""]
 
     un = untested(cfg, misses, results, every)
     if un:
@@ -1220,8 +1304,8 @@ def write_subject_pages(cfg, cs):
     "Not filed" page. Every link is made from where the files are now, so a moved or renamed note is right again after
     the next rebuild. These pages stay out of Sources/, where naming a gap would make it look covered.
     Returns [(subject, page name)]."""
-    import find, organize
-    subs, table, every = organize.subjects(cfg), find.layers(), organize.notes()
+    import organize
+    subs, every = organize.subjects(cfg), organize.notes()
     big, names = organize.big_subjects(every), {}
 
     def subject(name):
@@ -1240,7 +1324,7 @@ def write_subject_pages(cfg, cs):
         if len(parts) < 3 or parts[1].lower() == "general":
             loose.append(rel)
         else:
-            have[subject(parts[1])][organize.filed(rel, table, big) or "Not sorted yet"].append(rel)
+            have[subject(parts[1])][organize.filed(rel, big) or "Not sorted yet"].append(rel)
 
     ws, pages = ROOT / "Weak Spots", []
     if by or have or loose or cs:
@@ -1264,7 +1348,7 @@ def write_subject_pages(cfg, cs):
             o += [f"## {cell(source)}", "", f"*{short(max(r['d'] for r in rows))} · {len(rows)} miss{'es' if len(rows) != 1 else ''}*", "",
                   "| Q | Topic | Status | You picked → answer | Rule | Why missed |", "|---|---|---|---|---|---|"]
             def qkey(r):
-                return (0, int(r["q"]), "") if r["q"].isdigit() else (1, 0, r["q"])
+                return (0, int(r["q"]), "") if r["q"].isdecimal() else (1, 0, r["q"])
             for r in sorted(rows, key=qkey):
                 c = topic[r["concept"]]
                 o.append(f"| {cell(r['q'])} | {link(c, cfg)} | {c['status']} | {cell(r['picked_to_answer'])} | {cell(r['rule'])} | {r['error'] or '?'} |")

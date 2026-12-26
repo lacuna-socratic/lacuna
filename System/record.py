@@ -27,7 +27,7 @@ Text is all it needs, so quotes and symbols in an answer are safe. Leave out wha
 
 Any other program can call save() with the same entries and gets the same answers back, so every AI follows the same rules.
 """
-import collections, contextlib, csv, datetime as dt, io, json, math, re, sys
+import collections, contextlib, csv, datetime as dt, hashlib, io, json, math, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,21 +46,12 @@ WEIGHTS = {"real": "1.5", "timed": "1.0", "untimed": "0.6"}
 
 # ---------------------------------------------------------------- text
 
-def flat(x):
-    """One line of clean text, whatever was sent: no line breaks, control characters or broken emoji."""
-    text = "" if x is None else str(x)
-    text = text.encode("utf8", "replace").decode("utf8")
-    return " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", text).split())
+flat, code_of = lacuna.flat, lacuna.code_of
 
 
 def bar(x):
     """Text for a field of a log line, where " | " separates the fields."""
     return flat(x).replace("|", "/")
-
-
-def code_of(x):
-    """A topic code from what was sent: "SIADH workup" is siadh-workup."""
-    return re.sub(r"-{2,}", "-", re.sub(r"[\s_/]+", "-", flat(x).strip("[]").lower())).strip("-")
 
 
 def number_of(q):
@@ -163,6 +154,10 @@ class NotSaved(Exception):
         self.problems = list(problems)
 
 
+class Unread(Exception):
+    """A row was written, but isn't there when the file is read again."""
+
+
 def append(path, text, head=""):
     """Add text to the end of a file, all or nothing: if the disk fills up partway, the file goes back to what it was."""
     path.parent.mkdir(exist_ok=True)
@@ -248,8 +243,8 @@ def details(a):
         if not lacuna.cited(note):
             warn = f"note: '{note}' isn't a passage in Sources/. Give the file:line that find.py printed, or \"none\""
     question = flat(a.get("question"))
-    if len(question) > QUESTION_LIMIT:
-        question = question[:QUESTION_LIMIT].rstrip() + "…"
+    if len(question) > QUESTION_LIMIT:                   # a mark made from the whole text keeps two that start alike apart
+        question = f"{question[:QUESTION_LIMIT].rstrip()}… #{hashlib.sha256(question.encode('utf8')).hexdigest()[:8]}"
     kept = (("Q", question), ("Said", flat(a.get("answer"))), ("Why", flat(a.get("why"))), ("Note", note), ("Graded by", flat(a.get("graded_by"))))
     return "".join(f"  {label}: {text}\n" for label, text in kept if text), question, warn
 
@@ -333,6 +328,8 @@ def answer(cfg, R, a):
         if not lacuna.CODE.match(topic):
             raise NotSaved(f"topic '{topic}' must be a short code in plain letters, lowercase-with-dashes")
         line = " | ".join(x for x in ("- FOLLOW-UP", topic, result, bar(a.get("detail") or a.get("picked"))) if x)
+        if new:
+            warn = "; ".join(x for x in (warn, f"topic: '{topic}' isn't a topic yet. If that's a slip, take this back with action \"fix\", result VOID, and send it under the right code") if x)
         new = False
     else:
         line = result_line(cfg, R, a, topic, result)
@@ -621,13 +618,20 @@ def exam(cfg, R, a):
                        R.exam_columns, R.exams_saved_as)
         if log:
             write_log(subject, log, day, " form", name)
-    except OSError:                                      # all of the exam or none of it
+        now = lacuna.read(cfg)                           # saved means it can be read back, not only that it was written
+        if ({r["id"] for r in rows} - {r["id"] for r in now.misses}) or (score and not before and len(now.exams) <= len(R.exams)):
+            raise Unread
+    except (OSError, Unread) as e:                       # all of the exam or none of it
         for p, data in kept.items():
             if p.read_bytes() != data:
                 p.write_bytes(data)
         for p in {lacuna.MISSES, lacuna.EXAMS} - set(kept):
             if p.exists():
                 p.unlink()                               # this save made it
+        if isinstance(e, Unread):
+            if path.exists() and log:
+                path.write_text(there, encoding="utf8") if there else path.unlink()
+            raise NotSaved("misses.csv or exams.csv can't be read back after saving, so nothing was saved. Run lacuna.py and fix the PROBLEM it prints about that file") from None
         raise
     out.update(misses=len(rows), score=bool(score and not before))
     if good:

@@ -14,6 +14,7 @@ has answered SEVERAL times since the last save, it tells Claude to save before i
 Standard library only, so it runs on any Python 3.9+.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -40,9 +41,18 @@ def blocks(entry):
     return content if isinstance(content, list) else []
 
 
+def was_saved(result):
+    """Whether what record.py or log.py printed says that everything it was given is saved."""
+    said = result.get("content")
+    if isinstance(said, list):
+        said = "\n".join(str(b.get("text", "")) for b in said if isinstance(b, dict))
+    said = str(said or "")
+    return bool(re.search(r'"saved":\s*true|^SAVED \d', said, re.M)) and not re.search(r'"saved":\s*false', said)
+
+
 def events(transcript):
-    """The transcript as a list of: 'tutor' (tutoring started), 'saved' (record.py or log.py ran), 'answer' (the student wrote)."""
-    out = []
+    """The transcript as a list of: 'tutor' (tutoring started), 'saved' (record.py or log.py said so), 'answer' (the student wrote)."""
+    out, saving = [], set()
     for line in transcript.read_text(encoding="utf8", errors="replace").splitlines():
         try:
             entry = json.loads(line)
@@ -60,6 +70,9 @@ def events(transcript):
                 if b.get("name") == "Skill" and str(inp.get("skill", "")).split(":")[-1] in TUTOR_SKILLS:
                     out.append("tutor")
                 elif b.get("name") in ("Bash", "PowerShell") and any(f"{s}.py" in str(inp.get("command", "")) for s in ("record", "log")):
+                    saving.add(b.get("id"))
+            elif b.get("type") == "tool_result" and b.get("tool_use_id") in saving:
+                if was_saved(b):
                     out.append("saved")
             elif kind == "user" and b.get("type") == "text" and not entry.get("isMeta"):
                 text = b.get("text", "")

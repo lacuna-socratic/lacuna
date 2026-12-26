@@ -46,6 +46,7 @@ def check(raw, cfg, R, rules, missed, started):
                                   f"NEW | {s['subject']} | {s['system']} | {code} | picked → answer | {s['rule']} | error type")
         # Never missed, so it's kept as a line that older versions of Lacuna skip.
         line = " | ".join(["- SEEN", s["subject"], s["system"], code, kind, s["rule"]] + ([f["conf"]] if f["conf"] else []))
+        line += f"\n  Why: {f['note']}" if f["note"] else ""
     return line, None, None
 
 
