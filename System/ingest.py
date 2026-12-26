@@ -39,6 +39,9 @@ def from_pdf(p):
         return None
     pages, unsure = got
     check = ", ".join(dict.fromkeys(f"{x} on page {n}" for n, x in unsure))
+    if pdftext.blind():
+        return ("*This computer's PDF reader can't tell a raised number from a plain one, so 10^9 may read as 109 here. "
+                "Check numbers against the page.*\n\n" + mark_pages(pages)) if any(t.strip() for t in pages) else ""
     return (f"*Check against the page, because a raised number here may have lost its place: {check}.*\n\n" if check else "") + mark_pages(pages)
 
 
@@ -46,6 +49,8 @@ def both(p):
     """(what an older note should say, what an older version made of the file)."""
     if p.suffix.lower() != ".pdf":
         return formats.both(p)
+    if pdftext.shutil.which("pdftotext") and not pdftext.gives_places():       # the two readings wouldn't line up
+        raise LookupError(p.name)
     now, old = pdftext.read(p), pdftext.read(p, raised=False)
     if now is None or old is None:
         raise LookupError(p.name)

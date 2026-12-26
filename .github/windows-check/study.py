@@ -177,12 +177,12 @@ if PART=="fixes":
     b=hashes(v,"Sessions"); r=save(v,dict(a("hcm-preload","WRONG"),follow_up="second one")); check("follow_up must be clear",not r["saved"] and hashes(v,"Sessions")==b)
 if PART=="roots":
     import datetime as dt, random
-    sys.path.insert(0,str(R/".lacuna/tests")); from test_pdf import pdf,UP
+    sys.path.insert(0,str(R/".lacuna/tests")); from test_pdf import pdf,UP,pdftext
     # a v0.7.1 vault with a PDF note, updated by ZIP and by plugin
     pl=TMP/"plugin"; shutil.copytree(R,pl,ignore=shutil.ignore_patterns(".git","dev-mode","__pycache__")); rel=vault("rel",setup=False)
     for way in ("zip","plugin"):
         o=vault("o"+way,tag="v0.7.1",sample=True); (o/"Inbox").mkdir(exist_ok=True); (o/"Inbox/cardio counts.pdf").write_bytes(pdf([["Platelets 10",("9",UP),"/L are normal"],"Ward 109/L is closed"])); sh(o,"System/ingest.py")
-        note=o/"Sources/Cardiovascular/cardio counts.md"; reader=note.exists(); was=topics(o); b=hashes(o,"Sources","Sessions","Library","System/misses.csv","System/exams.csv")
+        note=o/"Sources/Cardiovascular/cardio counts.md"; reader=note.exists() and pdftext.gives_places(); was=topics(o); b=hashes(o,"Sources","Sessions","Library","System/misses.csv","System/exams.csv")
         r=sh(TMP,rel/"System/update.py","--vault",o) if way=="zip" else sh(o,pl/"System/migrate.py","--yes"); S=o/"System" if way=="zip" else pl/"System"
         check(f"{way}: updates",r.returncode==0 and not r.stderr); r=sh(o,S/"lacuna.py"); check(f"{way}: no problems",r.returncode==0 and "PROBLEM" not in r.stdout); check(f"{way}: nothing of theirs changed",hashes(o,"Sources","Sessions","Library","System/misses.csv","System/exams.csv")==b)
         if way=="zip": check("same statuses and scores as v0.7.1",topics(o)==was)

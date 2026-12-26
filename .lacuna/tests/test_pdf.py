@@ -45,7 +45,8 @@ def pdf(*pages, rise=False):
     return (out + f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n").encode("latin-1")
 
 
-READERS = [name for name, there in (("pdftotext", shutil.which("pdftotext")), ("pypdf", importlib.util.find_spec("pypdf"))) if there]
+# Git for Windows brings a pdftotext of its own, which can't say where words sit. It isn't the one tested here.
+READERS = [name for name, there in (("pdftotext", shutil.which("pdftotext") and pdftext.gives_places()), ("pypdf", importlib.util.find_spec("pypdf"))) if there]
 
 
 @unittest.skipUnless(READERS, "needs pdftotext or pypdf, like a student's computer")
@@ -169,6 +170,25 @@ class ImportTest(unittest.TestCase):
         self.v = Vault()
         self.addCleanup(self.v.close)
         self.v.run("lacuna.py", "setup", "--defaults")
+
+    @unittest.skipUnless("pdftotext" in READERS, "needs pdftotext")
+    def test_a_pdftotext_that_cannot_give_places(self):
+        """Like the one in Git for Windows: use pypdf, or say in the note that raised numbers may be lost."""
+        import ingest
+        path = self.v.dir / "counts.pdf"
+        path.write_bytes(pdf([["Platelets 10", ("9", UP), "/L"]]))
+        real = pdftext.poppler
+        with mock.patch.object(pdftext, "gives_places", lambda: False), mock.patch.object(pdftext, "poppler", lambda p, how: "" if how == "-bbox" else real(p, how)):
+            with mock.patch.dict(sys.modules, {"pypdf": None}):
+                got = ingest.from_pdf(path)
+                self.assertIn("Platelets 109/L", got)
+                self.assertIn("can't tell a raised number", got)
+            if "pypdf" in READERS:
+                got = ingest.from_pdf(path)
+                self.assertIn("Platelets 10^9/L", got)
+                self.assertNotIn("can't tell", got)
+            with self.assertRaises(LookupError):         # an older note can't be checked, and must not be called fine
+                ingest.both(path)
 
     def test_a_new_note_has_the_raised_number(self):
         (self.v.dir / "Inbox/Cardiovascular counts.pdf").write_bytes(pdf([["Platelets 10", ("9", UP), "/L"]]))
