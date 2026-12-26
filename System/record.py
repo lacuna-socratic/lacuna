@@ -73,8 +73,24 @@ def unknown(a, known):
     return [flat(k) for k in a if k not in known.split()]
 
 
-def yes(x):
-    return x is True or flat(x).lower() in ("true", "yes", "1")
+def yes_no(x):
+    """True or False when that's clearly what was sent, else None: "yes, two questions" mustn't pass for a no."""
+    x = flat(x).lower()
+    return True if x in ("true", "yes", "y", "1") else False if x in ("false", "no", "n", "0") else None
+
+
+def flag(a, field):
+    """A yes-or-no field that may be left out, which means no."""
+    if not flat(a.get(field)):
+        return False
+    got = yes_no(a[field])
+    if got is None:
+        raise NotSaved(unclear(field, a[field]))
+    return got
+
+
+def unclear(field, x):
+    return f"{field} must be true or false, not '{flat(x)[:60]}'"
 
 
 def lines_in(text):
@@ -288,9 +304,9 @@ def answer(cfg, R, a):
     for k in ("followup", "follow-up", "followUp"):
         if k in a:
             a = dict(a, follow_up=a[k])
+    follow = flag(a, "follow_up") or result == "FOLLOW-UP"
     if result == "GAP":
         return gap(cfg, R, a)
-    follow = yes(a.get("follow_up")) or result == "FOLLOW-UP"
     if result == "NEW":
         result = "WRONG"
     if result not in SCORED:
@@ -385,7 +401,7 @@ def fix(cfg, R, a):
     code, result = lacuna.one_name(code_of(a.get("topic")), R.same), flat(a.get("result")).upper()
     if result not in (*SCORED, "VOID"):
         raise NotSaved(f"result must be the right grade ({', '.join(SCORED)}), or VOID to take the answer back")
-    want, found, follow = flat(a.get("id")), [], yes(a.get("follow_up"))
+    want, found, follow = flat(a.get("id")), [], flag(a, "follow_up")
     for p, day, entries in R.logs:
         for e in entries:
             mine = want == f"{lacuna.log_name(p)}:{e['n']}" if want else (e["kind"] == "FOLLOW-UP") == follow
@@ -492,10 +508,11 @@ def exam(cfg, R, a):
         problems.append("date must be the day they took it, as YYYY-MM-DD")
     elif dt.date.fromisoformat(day) > max(lacuna.today(), dt.date.today()):
         problems.append(f"date {day} is in the future")
-    timed, looked = a.get("timed"), a.get("looked_up")
-    if kind != "real" and (timed is None or looked is None):
+    how = {k: a.get(k) for k in ("timed", "looked_up")}
+    if kind != "real" and not all(flat(x) for x in how.values()):
         problems.append("say whether it was timed and whether they looked anything up (timed, looked_up: true or false). If they haven't said, ask")
-    timed, looked = yes(timed) or kind == "real", yes(looked)
+    problems += [unclear(k, x) + (". Anything looked up, even once, is true" if k == "looked_up" else "") + ". Put the details in conditions" for k, x in how.items() if flat(x) and yes_no(x) is None]
+    timed, looked = bool(yes_no(how["timed"])) or kind == "real", bool(yes_no(how["looked_up"]))
     score = flat(a.get("score")).rstrip("%")
     if score:
         try:
@@ -522,7 +539,18 @@ def exam(cfg, R, a):
 
     weight = WEIGHTS["real" if kind == "real" else "timed" if timed and not looked else "untimed"]
     ids = {r["id"] for r in R.misses}
-    there = [r for r in R.misses if r["source"].lower() == name.lower() and r["d"].isoformat() == day]
+    alike = {}
+
+    def same_exam(r, called):
+        """A row of this exam: its name, its day and its subject. Two subjects can each have a "Quiz 1" on one day."""
+        if flat(called).lower() != name.lower() or r["d"].isoformat() != day:
+            return False
+        theirs = flat(r.get("subject"))
+        if theirs not in alike:
+            alike[theirs] = not theirs or organize.one_subject(theirs, subject)
+        return alike[theirs]
+
+    there = [r for r in R.misses if same_exam(r, r["source"])]
     numbered, sent = {number_of(r["q"]): r["concept"] for r in there if r["q"]}, {}
 
     def kept_before(n, code, rule):
@@ -571,10 +599,10 @@ def exam(cfg, R, a):
         raise NotSaved(*problems)
 
     conditions = flat(a.get("conditions")) or ", ".join(["timed" if timed else "untimed", "looked things up" if looked else "nothing looked up"])
-    before = [e for e in R.exams if flat(e.get("exam")).lower() == name.lower() and e["d"].isoformat() == day]
+    before = [e for e in R.exams if same_exam(e, e.get("exam"))]
     if score and before and all(float(score) != e["s"] for e in before):
-        raise NotSaved(f"{name} on {day} is already saved with a score of {before[0]['s']:g}. If that one is wrong, correct it in System/exams.csv")
-    wrong = {r["concept"] for r in rows} | {r["concept"] for r in R.misses if r["source"].lower() == name.lower() and r["d"].isoformat() == day}
+        raise NotSaved(f"{name} on {day} is already saved with a score of {before[0]['s']:g}. If that one is wrong, correct it in System/exams.csv. If this is another exam, give it a name of its own")
+    wrong = {r["concept"] for r in rows} | {r["concept"] for r in there}
     good, skipped = [], []
     for c in dict.fromkeys(lacuna.one_name(code_of(x.get("topic") if isinstance(x, dict) else x), R.same) for x in right):
         (good if c in R.known and c not in wrong and not looked else skipped).append(c)

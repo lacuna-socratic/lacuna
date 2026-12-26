@@ -121,6 +121,17 @@ class AnswerTest(RecordCase):
         self.assertEqual(self.log().count("- FOLLOW-UP | hcm-preload"), 3)
         self.assertIn("3 follow-up", self.v.read("Dashboard.md"))
 
+    def test_a_follow_up_must_be_a_clear_yes_or_no(self):
+        r = self.answer("hcm-preload", "WRONG", follow_up="second question", picked="a → b", **DONE)
+        self.assertFalse(r["saved"])
+        self.assertIn("follow_up", r["problems"][0])
+        self.assertFalse((self.v.dir / f"Sessions/{TODAY} im.md").exists())
+        for i, (said, line) in enumerate((("yes", "- FOLLOW-UP"), ("no", "- WRONG"), (None, "- WRONG"), ("", "- WRONG"))):
+            self.assertTrue(self.answer("hcm-preload", "WRONG", follow_up=said, picked="a → b", **dict(DONE, answer=f"said {i}"))["saved"])
+            self.assertTrue([x for x in self.log().splitlines() if x.startswith("- ")][-1].startswith(line), said)
+        self.assertFalse(self.answer("chest pain", "GAP", follow_up="maybe")["saved"])
+        self.assertIn("follow_up", self.save(dict(action="fix", topic="hcm-preload", result="CORRECT", follow_up="maybe"))["problems"][0])
+
     def test_the_fuller_record(self):
         said = "B | \"mg/dL\" isn't it…\n- WRONG | hcm-preload | not a line\nthen 日本 ≤ 5\x00 \ud83d"
         r = self.answer("hcm-preload", "WRONG", picked="A → B", question="New murmur " * 60, answer=said, why="No reason", note="Sources/nope.md:3", graded_by="an AI")
@@ -354,6 +365,70 @@ class ExamTest(RecordCase):
         self.assertEqual(len(self.rows()), n + 2)
         self.assertEqual(self.v.read("Sessions/2026-12-12 psych form.md"), log)
         self.assertFalse(self.save(dict(EXAM, score=80))["saved"])
+
+    def test_two_subjects_with_the_same_exam_name(self):
+        """A "Quiz 1" in psych and a "Quiz 1" in medicine on one day are two exams."""
+        miss = dict(q=1, system="behavioral", picked="a → b", reason="misread")
+        for name, second in (("Quiz 1", 80), ("Quiz 2", 70)):    # the second pair has the same score
+            n, m = len(self.rows()), len(self.rows("exams"))
+            a = self.save(dict(EXAM, subject="Psychiatry", exam=name, kind="quiz", score=70, right=[], misses=[dict(miss, topic=f"mania-{second}", rule="Rule A")]))
+            b = self.save(dict(EXAM, subject="Internal Medicine", exam=name, kind="quiz", score=second, right=["siadh-workup"], misses=[dict(miss, topic=f"gout-{second}", rule="Rule B")]))
+            self.assertEqual((a["saved"], a["score"], b["saved"], b.get("score"), b.get("misses")), (True, True, True, True, 1), b)
+            self.assertNotIn("already saved", b.get("note", ""))
+            self.assertEqual([r["subject"] for r in self.rows()[n:]], ["Psychiatry", "Internal Medicine"])
+            self.assertEqual([(r["subject"], r["score"]) for r in self.rows("exams")[m:]], [("Psychiatry", "70"), ("Internal Medicine", str(second))])
+        self.assertEqual(len({r["id"] for r in self.rows()}), len(self.rows()))
+        self.assertNotIn("PROBLEM", self.v.run("lacuna.py").stdout)
+
+    def test_a_topic_missed_in_one_subject_can_be_right_in_the_other(self):
+        self.save(dict(EXAM, subject="Psychiatry", exam="Quiz 1", right=[]))
+        r = self.save(dict(EXAM, subject="Internal Medicine", exam="Quiz 1", misses=[], right=["lithium-toxicity"]))
+        self.assertEqual(r["right"], 1, r)
+
+    def test_one_exam_under_two_spellings_of_its_subject_saves_once(self):
+        for first, again in (("psych", "Psychiatry"), ("im", "Internal Medicine"), ("Torts", "torts ")):
+            self.save(dict(EXAM, exam=f"Quiz {first}", subject=first))
+            n, m = len(self.rows()), len(self.rows("exams"))
+            r = self.save(dict(EXAM, exam=f"Quiz {first}", subject=again))
+            self.assertEqual((r["saved"], r["misses"], r["score"]), (True, 0, False), r)
+            self.assertEqual((len(self.rows()), len(self.rows("exams"))), (n, m))
+
+    def test_one_exam_when_the_folders_have_short_names(self):
+        p = self.v.dir / "System/config.json"
+        p.write_text(json.dumps(dict(json.loads(p.read_text(encoding="utf8")), subjects=["IM", "Psych", "Contracts"])), encoding="utf8")
+        for i, (a, b, same) in enumerate((("Internal Medicine", "IM", True), ("Psych", "Psychiatry", True), ("Psychiatry", "psych shelf", True), ("Contracts", "Contract", True),
+                                          ("Peds", "pediatrics", True), ("IM", "Psych", False), ("IM", "Peds", False), ("Torts", "Contracts", False))):
+            self.save(dict(EXAM, exam=f"Quiz {i}", subject=a))
+            self.assertEqual(self.save(dict(EXAM, exam=f"Quiz {i}", subject=b)).get("score"), not same, (a, b))
+
+    def test_two_clerkships_are_never_one_exam(self):
+        p = self.v.dir / "System/config.json"
+        for i, (subs, a, b, same) in enumerate(((["Internal Medicine", "Psychiatry"], "Internal Medicine", "Emergency Medicine", False), (["Internal Medicine", "Psychiatry"], "im", "Family Medicine shelf", False),
+                                                (["Internal Medicine", "Cardiology"], "cardio", "Cardiology", True), (["Internal Medicine", "Cardiology"], "im", "Cardiology", False))):
+            p.write_text(json.dumps(dict(json.loads(p.read_text(encoding="utf8")), subjects=subs)), encoding="utf8")
+            self.save(dict(EXAM, exam=f"Quiz {i}", subject=a))
+            self.assertEqual(self.save(dict(EXAM, exam=f"Quiz {i}", subject=b)).get("score"), not same, (a, b))
+
+    def test_cardiology_and_medicine_are_two_subjects_when_folders_are_body_systems(self):
+        self.save(dict(EXAM, exam="Quiz 1", subject="cardio"))
+        self.assertTrue(self.save(dict(EXAM, exam="Quiz 1", subject="im", score=50))["saved"])
+        self.assertIn("| Quiz 1 (cardio) |", self.v.read("Dashboard.md"))
+        self.assertIn("| Quiz 1 (im) |", self.v.read("Dashboard.md"))
+
+    def test_how_it_was_taken_must_be_a_clear_yes_or_no(self):
+        before = self.v.read("System/misses.csv"), self.v.read("System/exams.csv"), sorted(p.name for p in (self.v.dir / "Sessions").iterdir())
+        for field in ("timed", "looked_up"):
+            for said in ("yes, two questions", "partly", "timed", 2, ["yes"]):
+                r = self.save(dict(EXAM, **{field: said}))
+                self.assertFalse(r["saved"], (field, said))
+                self.assertIn(field, r["problems"][0])
+                self.assertIn("true or false", r["problems"][0])
+                self.assertEqual("looked up" in r["problems"][0], field == "looked_up")
+        self.assertFalse(self.save(dict(EXAM, kind="real", looked_up="only once"))["saved"])
+        self.assertEqual((self.v.read("System/misses.csv"), self.v.read("System/exams.csv"), sorted(p.name for p in (self.v.dir / "Sessions").iterdir())), before)
+        for i, (said, weight) in enumerate(((True, "0.6"), ("Yes", "0.6"), ("y", "0.6"), (1, "0.6"), (False, "1.0"), ("no", "1.0"), ("N", "1.0"), ("false", "1.0"), (0, "1.0"))):
+            self.assertTrue(self.save(dict(EXAM, exam=f"Form y{i}", looked_up=said))["saved"], said)
+            self.assertEqual(self.rows()[-1]["weight"], weight, said)
 
     def test_weights(self):
         for more, want in ((dict(timed=False), "0.6"), (dict(looked_up=True), "0.6"), (dict(kind="real"), "1.5")):

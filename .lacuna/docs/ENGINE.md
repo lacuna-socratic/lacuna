@@ -1,8 +1,8 @@
-# How the engine works (v0.7.0)
+# How the engine works (v0.7.1)
 
 Lacuna is a folder of plain files, a set of local Python scripts that do the bookkeeping, and written instructions that tell an AI how to tutor. The scripts contain no AI and contact only GitHub: to download a new release when asked, and about once a week to read the latest version's number.
 
-This file describes the engine as it stands at v0.7.0, so a change can be compared with it. The study method, scoring formula and topic statuses are in [METHOD.md](METHOD.md). The folder tour and file formats are on [Technicals](https://lacunamethod.net/technicals). This page covers how the parts connect, what each one touches, and what an upgrade must not break.
+This file describes the engine as it stands at v0.7.1, so a change can be compared with it. The study method, scoring formula and topic statuses are in [METHOD.md](METHOD.md). The folder tour and file formats are on [Technicals](https://lacunamethod.net/technicals). This page covers how the parts connect, what each one touches, and what an upgrade must not break.
 
 ## How the parts connect
 
@@ -48,7 +48,7 @@ Each result line starts with a word the engine knows. Lines that start with anyt
 
 ## What each script reads and writes
 
-Fourteen Python scripts, about 5,150 lines, no packages to install. Each command prints plain text for the AI to act on.
+Fourteen Python scripts, about 5,650 lines, no packages to install. Each command prints plain text for the AI to act on.
 
 | Script | Reads | Writes |
 |---|---|---|
@@ -59,7 +59,8 @@ Fourteen Python scripts, about 5,150 lines, no packages to install. Each command
 | `record.py` | JSON on standard input or in a file; the record | Adds to `Sessions/`, `misses.csv`, `exams.csv`, `Sessions/_topics.md`; a copy in `Archive/` before it turns a CSV saved another way back to UTF-8; then a rebuild |
 | `log.py` | Typed result lines, the record | Adds lines to today's file in `Sessions/`, all or none; then a rebuild |
 | `ingest.py` | `Inbox/` | A note in `Sources/`, the original in `Library/`, the move log, the review queue |
-| `formats.py` (used by `ingest.py`) | One file: slides, documents, spreadsheets, e-books, transcripts | Nothing; it returns the text |
+| `ingest.py reread` (the check is run by `lacuna.py`, not by a save) | Notes made from a file, and that file in `Library/` | `System/.reread.json`: what was checked. With `--yes`, the lines that lost a raised number, in notes nobody has edited |
+| `formats.py` (used by `ingest.py`) | One file: slides, documents, spreadsheets, e-books, transcripts | Nothing; it returns the text, with raised text written as `10^9` |
 | `newer.py` (started by `lacuna.py`) | GitHub's address for the latest release, about weekly, in the background | `System/.newer.json`: the version number and when it asked |
 | `organize.py` | Notes, Inbox, loose study files | Moves files; keeps a plan and a move log; `undo` reverses the last batch; then a rebuild |
 | `clean.py` | One converted PDF note | That note, only with `--yes` |
@@ -151,21 +152,21 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 | No help during a practice exam or real exam | Instruction |
 | Credit Jane Street for the tutor | License file shipped with the skill |
 
-## Known limits at v0.7.0
+## Known limits at v0.7.1
 
 1. **Edits inside a generated page are lost.** A rebuild keeps any file in `Weak Spots/` that Lacuna didn't make, but text typed into one of Lacuna's own pages is replaced.
 2. **"Didn't transfer" doesn't check for tutoring.** A topic answered right on one practice exam and missed on the next gets this status even if it was never tutored.
 3. **Saving rebuilds everything.** `record.py` runs the full rebuild after each save. In test vaults that took about 0.2 seconds with 50 notes, 0.5 with 300 and 2 with 1,500.
 4. **The hooks' commands look odd.** Python has a different name on many Windows computers, and Claude Code runs hooks in Git Bash or PowerShell there. One line has to work in all of them: `sh` runs the first half and PowerShell the second. Tested by running the commands on Windows, not inside the Claude app.
 5. **Search matches words, not meaning.** It knows abbreviations the notes spell out and the student's own synonym list.
-6. **File types.** PDFs need `pdftotext` or `pypdf`. Pictures, scans, recordings and older `.doc`, `.ppt` and `.xls` files aren't read; the student is told what to do instead. Pictures and charts inside a file don't carry over.
+6. **File types.** PDFs need `pdftotext` or `pypdf`. Pictures, scans, recordings and older `.doc`, `.ppt` and `.xls` files aren't read; the student is told what to do instead. Pictures and charts inside a file don't carry over. In a PDF, a raised number can still lose its raised part, because the PDF reader hands over plain text. So can text in Word or RTF that was only moved up by hand, not made superscript.
 7. **An older version sees less.** v0.6.2 can open a v0.7.0 vault, but it skips right answers on never-missed topics, follow-ups, corrections and joins, and says "no results found" for a log that holds only those.
 8. **Whether two topics are the same is the AI's call.** In a test, it matched 48 of 50 renamed topics and kept all 40 different ones apart.
 9. **Medicine is still in the engine.** The Step 2 systems, subject nicknames and the tutor's board-exam style are built in. Other exams work through setup, but the tutor's examples are clinical.
 
 ## Comparing an upgrade with this baseline
 
-The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its files into a fresh copy of the ZIP version, set the date with `LACUNA_TODAY=2026-12-10`, and run `lacuna.py setup --defaults`. v0.7.0 reports, the same as v0.6.2, 10 misses, 9 topics, 3 sessions and no problems:
+The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its files into a fresh copy of the ZIP version, set the date with `LACUNA_TODAY=2026-12-10`, and run `lacuna.py setup --defaults`. v0.7.1 reports, the same as v0.6.2 and v0.7.0, 10 misses, 9 topics, 3 sessions and no problems:
 
 | Topic | Status | Cold in a row | Score |
 |---|---|---|---|
@@ -181,8 +182,8 @@ The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its 
 
 For each upgrade, answer these before merging:
 
-1. Do the tests still pass (249 at v0.7.0), and does the sample vault give the same table? If not, was the change intended?
-2. Does a vault made with v0.7.0 open and keep its full history?
+1. Do the tests still pass (298 at v0.7.1), and does the sample vault give the same table? If not, was the change intended?
+2. Does a vault made with v0.7.0 or v0.7.1 open and keep its full history?
 3. Which rules above moved from code to instruction, or the other way?
 4. Does it add an install, an account, a network call or a paid plan?
 5. Does it still work without the plugin, and without Claude?

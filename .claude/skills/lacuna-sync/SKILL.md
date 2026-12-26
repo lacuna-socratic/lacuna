@@ -30,6 +30,7 @@ JSON
 ```
 
   - `date` is the day they took it. `kind` is `form` for a practice exam, `quiz` for a short block, `real` for the real exam. `score` is a plain number: a percent for a practice exam (18 of 25 is 72), or the scaled score. Leave it out if there isn't one.
+  - `timed` and `looked_up` are `true` or `false`, nothing else. Anything looked up, even once, is `true`; say how much in `conditions`.
   - `q` is the question's number. If the exam numbers each block from 1, send the block too, like `"B2 Q4"`.
   - `topic`: **reuse a code from `Weak Spots/` whenever it fits**, because repeats are the whole point. `picked` is "picked → answer" (`?` if unknown). `reason` is knowledge / misread / wrong-branch / guideline / ai-override (see `Tutor/Error Types.md`); `reason_by` is `student` if they said why they missed it, in any words. If they didn't, choose the likeliest `reason` and leave `reason_by` out.
   - **Never copy question text.** `rule` is one line in your own words: the cue, then the action.

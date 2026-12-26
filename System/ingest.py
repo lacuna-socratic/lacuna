@@ -2,6 +2,7 @@
 """Turns each new file in Inbox/ into a Markdown note in Sources/. Uses no AI, so it costs nothing.
 
   python3 System/ingest.py
+  python3 System/ingest.py reread [--yes | --no]     notes made before v0.7.1 that lost a raised number
 
 - A .md file moves to Sources/<Subject>/ (a book or deck to its Books/ or Decks/ folder).
 - PowerPoint, Word, Excel, OpenDocument, RTF, EPUB, web page, text, CSV and transcript (.vtt, .srt) files have
@@ -17,8 +18,13 @@
 The subject comes from the file's name ("psych outline", "Contracts lecture"). A file whose name doesn't say it stays in Inbox and is listed as NEEDS A PLACE: System/organize.py helps your AI place it.
 Every move is logged, so "undo the last organize" can put it back.
 Each new note is listed in System/review-queue.md so your AI can log any scores or misses in it.
+
+Until v0.7.1, a raised 9 after 10 was read as 109. System/lacuna.py names the notes that still have such a line, by reading
+the originals in Library/ again. "reread --yes" corrects those lines, only after the student has said yes and only in a note
+nobody has edited. In the others it shows the lines, for the student to decide.
+"reread --no" leaves them and stops asking. What was checked is kept in System/.reread.json, so each file is read once.
 """
-import shutil, subprocess, sys
+import collections, contextlib, functools, json, os, re, shutil, subprocess, sys, time, unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -99,6 +105,202 @@ def queue(added):
         path.write_text(old + "".join(f"- {d}\n" for d in added), encoding="utf8")
 
 
+# ---------------------------------------------------------------- notes made before raised numbers were kept
+
+REREAD = ROOT / "System" / ".reread.json"
+MADE_FROM = re.compile(r"^\*Converted from `([^`/\\]+)` \(original in Library/([^/\\\n]+)/\)", re.M)
+CAN_RAISE = {ext for ext, how in formats.CONVERT.items() if how not in (formats.text_of, formats.from_table, formats.from_captions)}
+
+
+def lines_of(text):
+    """A note's lines, whichever computer ended them."""
+    return re.split(r"\r\n|\r|\n", text)
+
+
+def made_from(text):
+    """(the original's name, its subject), from the line at the top of a note made from a file, or None."""
+    m = MADE_FROM.search("\n".join(lines_of(text)))
+    return m.groups() if m else None
+
+
+def lost_in(text):
+    """({line: what it should say}, [(line, what the original has)]) for one note, from the file in Library/ it was made from.
+    LookupError when that can't be read.
+
+    Only a note nobody has edited, word for word what an older version wrote, is in the first: then there is no doubt. In any
+    other, a number may be the student's own, or the note may belong to a second file with the same name (it was given a
+    number, and notes get renamed), so the lines that could be wrong are in the second, for them to look at."""
+    name, sub = made_from(text)
+    first = ROOT / "Library" / sub / name
+    nfc = functools.partial(unicodedata.normalize, "NFC")                 # a Mac can write é as two signs
+    numbered = re.compile(re.escape(nfc(first.stem)) + r"( \d+)?" + re.escape(first.suffix))
+    files = sorted(p for p in first.parent.iterdir() if numbered.fullmatch(nfc(p.name)) and p.is_file()) if first.parent.is_dir() else []
+    if not files:
+        raise LookupError(name)
+    got = [[[x.strip() for x in t.strip().split("\n")] for t in read_both(p)] for p in files]
+    if all(now == old for now, old in got):
+        return {}, []
+    mine = [x.strip() for x in lines_of(text)]
+    top = next(i for i, x in enumerate(mine) if MADE_FROM.match(x)) + 1
+    while top < len(mine) and not mine[top]:
+        top += 1
+    end = len(mine)
+    while end > top and not mine[end - 1]:
+        end -= 1
+    exact = [now for now, old in got if old == mine[top:end]]
+    if exact and all(now == exact[0] for now in exact):
+        return {top + i: b for i, (a, b) in enumerate(zip(mine[top:end], exact[0])) if a != b}, []
+    return {}, suspects(mine, max(got, key=lambda g: (len(set(mine) & {*g[0], *g[1]}), g[0] != g[1])))
+
+
+def suspects(mine, read):
+    """[(line, what the original has)] for lines of an edited note that may have lost a raised number."""
+    def numbers(x):
+        return set(re.findall(r"(?<!\d)(?:\d+[-\u2212\u2013]\d+|\d{2,})(?!\d)", x))
+
+    here, whole, lost, fine = collections.Counter(mine), {}, {}, set()
+    for a, b in zip(read[1], read[0]):
+        if a == b:
+            fine |= numbers(a)
+        elif here[b] > 0:                                # this one is right already
+            here[b] -= 1
+        else:
+            whole.setdefault(a, b)
+            for x in numbers(a) - numbers(b):
+                lost.setdefault(x, []).append((set(re.findall(r"[^\W\d_]{2,}", a)), b))
+    out = []
+    for n, x in enumerate(mine):
+        words = set(re.findall(r"[^\W\d_]{2,}", x))
+        # The same line, or one of theirs with that number: not when it also stands in the original as it is, unless the words fit.
+        found = whole.get(x) or next((b for d in sorted(numbers(x) & set(lost)) for ws, b in lost[d][:50] if d not in fine or ws & words), None)
+        if found:
+            out.append((n, found))
+    return out
+
+
+def read_both(p):
+    """(what a file says, what an older version made of it)."""
+    try:
+        return formats.both(p)
+    except Exception as e:                               # locked or damaged since
+        raise LookupError(p.name) from e
+
+
+def look_again(seconds=None, left_too=False):
+    """(notes with a line that lost a raised number, notes that couldn't be checked, what's known about every note). Reads
+    each original once. With a time limit, the rest wait for next time. A note is left out once the student has said no,
+    unless left_too."""
+    try:
+        kept = json.loads(REREAD.read_text(encoding="utf8"))
+        kept = {k: v for k, v in kept.items() if isinstance(v, list) and [type(x) for x in v] == [int, int, str, str]} if isinstance(kept, dict) else {}
+    except (OSError, ValueError):
+        kept = {}
+    until, seen, wrong, unread = time.monotonic() + (seconds or 1e9), {}, [], []
+    here = set(organize.notes())
+    refused = {v[3] for k, v in kept.items() if v[2] == "leave" and k not in here}           # the note was renamed or moved since
+    for rel in sorted(here):
+        path, was = ROOT / rel, kept.get(rel)
+        try:
+            mark = [path.stat().st_size, path.stat().st_mtime_ns]
+            if was and (was[:2] == mark or was[2] == "leave"):
+                seen[rel] = was
+            else:
+                with open(path, encoding="utf8", errors="replace") as f:
+                    of = made_from(f.read(20000))
+                if not of or Path(of[0]).suffix.lower() not in CAN_RAISE:
+                    seen[rel] = [*mark, "fine", ""]
+                elif "/".join(of) in refused:
+                    seen[rel] = [*mark, "leave", "/".join(of)]
+                elif time.monotonic() < until:
+                    lost = any(lost_in(path.read_text(encoding="utf8", errors="replace")))
+                    seen[rel] = [*mark, "wrong" if lost else "fine", "/".join(of)]
+        except (OSError, LookupError):                   # can't be checked now, so it's looked at again next time
+            unread.append(rel)
+            continue
+        if rel in seen and seen[rel][2] in ("wrong", "leave" if left_too else "wrong"):
+            wrong.append(rel)
+    if seen != kept:
+        keep(seen)
+    return wrong, unread, seen
+
+
+def keep(seen):
+    new = REREAD.with_name(f"{REREAD.name}.{os.getpid()}")
+    try:
+        new.write_text(json.dumps(seen, ensure_ascii=False) + "\n", encoding="utf8")
+        os.replace(new, REREAD)
+        return True
+    except OSError:
+        with contextlib.suppress(OSError):
+            new.unlink()
+        return False
+
+
+def lost_numbers():
+    """One line for the AI when notes still have a raised number that was lost, or ""."""
+    wrong, _, _ = look_again(seconds=2)
+    if not wrong:
+        return ""
+    more = f" and {len(wrong) - 5} more" if len(wrong) > 5 else ""
+    return (f"ASK THE STUDENT: an older version of Lacuna lost raised numbers when it made {len(wrong)} of their notes, so 10^9 may read as 109: "
+            f"{', '.join(wrong[:5])}{more}. Until it's fixed, check any number from there. Offer to correct them from the original files; in notes the student has edited, it only shows which lines to check. "
+            f"On a yes, run: {vault.command('ingest')} reread --yes  On a no: {vault.command('ingest')} reread --no")
+
+
+def reread(argv):
+    wrong, unread, seen = look_again(left_too="--no" not in argv)
+    for rel in unread:
+        print(f"COULDN'T CHECK: {rel}. The file it was made from isn't in Library/, or can't be read")
+    if not wrong:
+        print("No other note has a line that lost a raised number." if unread else "No note has a line that lost a raised number.")
+        return 0
+    if "--no" in argv:
+        ok = keep({k: [*v[:2], "leave", v[3]] if k in wrong else v for k, v in seen.items()})
+        print(f"Left as they are: {', '.join(wrong)}. " + ("I won't ask about them again." if ok else "This couldn't be written down, so I'll ask again."))
+        return 0
+    yes, left = "--yes" in argv, 0
+    for rel in wrong:
+        path = (ROOT / rel).resolve()                    # a note can be a link to a file kept elsewhere
+        try:
+            text = path.read_bytes().decode("utf8", errors="surrogateescape")
+            todo, by_hand = lost_in(text)
+        except (OSError, LookupError):
+            print(f"PROBLEM: {rel} or its original can't be read now")
+            continue
+        lines = re.split(r"(\r\n|\r|\n)", text)          # every other one is how the line ends
+        left += len(todo)
+        if yes and todo:
+            for n, right in todo.items():
+                lines[2 * n] = lines[2 * n].replace(lines[2 * n].strip(), right, 1)
+            new = path.with_name(f".{path.name}.{os.getpid()}")
+            try:
+                new.write_bytes("".join(lines).encode("utf8", errors="surrogateescape"))
+                shutil.copymode(path, new)
+                os.replace(new, path)
+            except OSError as e:
+                with contextlib.suppress(OSError):
+                    new.unlink()
+                print(f"PROBLEM: {rel} couldn't be changed ({e.strerror or e})")
+                continue
+            print(f"Fixed {len(todo)} line{'s' if len(todo) != 1 else ''} in {rel}")
+        elif todo:
+            print(f"{rel}: {len(todo)} line(s)")
+            for n in sorted(todo)[:3]:
+                print(f"  line {n + 1}: {show(lines[2 * n])}\n    should be: {show(todo[n])}")
+        for n, right in by_hand:
+            print(f"CHECK BY HAND: {rel} line {n + 1}: {show(lines[2 * n])}\n    the original has: {show(right)}")
+        if yes and by_hand:                              # they've been told, so it isn't raised every session
+            seen[rel] = [path.stat().st_size, path.stat().st_mtime_ns, "leave", seen[rel][3]]
+            keep(seen)
+    if left and not yes:
+        print(f"Nothing is changed yet. If the student says yes, run: {vault.command('ingest')} reread --yes")
+    return 0
+
+
+def show(line):
+    return line.strip().encode("utf8", "replace").decode("utf8")[:160]
+
+
 def clean_up_plans(added):
     for d in added:
         head, pages = clean.split((ROOT / d).read_text(encoding="utf8", errors="ignore"))
@@ -109,10 +311,12 @@ def clean_up_plans(added):
                 print("\n".join(clean.describe(d, pages, drop, found, example)))
 
 
-def main():
+def main(argv=()):
     if vault.not_a_vault():
         print(vault.not_a_vault())
         return 1
+    if argv[:1] == ["reread"]:
+        return reread(argv[1:])
     inbox = ROOT / "Inbox"
     subs, batch = organize.subjects(), organize.new_batch()
     done, left, unsure = [], [], []
@@ -157,4 +361,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

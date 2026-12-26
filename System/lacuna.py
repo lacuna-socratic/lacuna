@@ -1161,7 +1161,8 @@ def build(cfg):
 
     if exams:
         L += ["## Practice and real scores", "", "| Date | Exam | Kind | Score | Conditions |", "|---|---|---|---|---|"]
-        L += [f"| {short(e['d'])} | {cell(e['exam'])} | {e['kind']} | {e['s']:g} | {cell(e.get('conditions') or '')} |"
+        alike = collections.Counter((e["d"], str(e["exam"]).lower()) for e in exams)      # two subjects can each have a "Quiz 1"
+        L += [f"| {short(e['d'])} | {cell(e['exam'])}{' (' + cell(e['subject']) + ')' if alike[e['d'], str(e['exam']).lower()] > 1 and e.get('subject') else ''} | {e['kind']} | {e['s']:g} | {cell(e.get('conditions') or '')} |"
               for e in sorted(exams, key=lambda e: e["d"], reverse=True)[:10]]
         drops = []
         for e in [x for x in exams if x["kind"] == "real"]:
@@ -1386,6 +1387,10 @@ def main(argv):
         print(f"Built: {len(misses)} misses, {len(cs)} topics, {len(ss)} sessions." + (f" Next exam: {nxt['name']} {nxt['date']}." if nxt else ""))
         if unfiled:
             print(f"{unfiled} note(s) aren't filed yet. When the student isn't mid-session, offer to organize them (lacuna-organize skill).")
+        import ingest
+        lost = ingest.lost_numbers()
+        if lost:
+            print(lost)
     for e in errors:
         print("PROBLEM:", e)
     return 1 if errors else 0
