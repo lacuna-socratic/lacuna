@@ -239,7 +239,9 @@ def keep_names(code, a, R):
 
 
 def ask_about(code, R, rules, system):
-    """Note that a new topic hasn't been compared yet, and return the topics to compare it with."""
+    """Note that a new topic hasn't been compared yet, and return the topics to compare it with. A linked basic was compared when it was linked."""
+    if code in R.basics:
+        return None
     names, systems = closest(code, rules.get(code, ""), rules, also=R.also), dict(systems_of(R), **{code: system})
     ask = offer(code, names, rules, systems)
     if not names and "also_there" not in ask:
@@ -373,7 +375,7 @@ def answer(cfg, R, a):
         out["ignored"] = f"unknown field(s): {', '.join(odd)}"
     if warn:
         out["check"] = warn
-    if new and topic not in R.basics:                    # a linked basic was compared when it was linked
+    if new:
         rules = dict(rules_of(R), **{topic: bar(a.get("rule"))})
         ask = ask_about(topic, R, rules, line.split(" | ")[2])
         if ask:
@@ -441,7 +443,7 @@ def builds_on(cfg, R, a):
         return dict(saved=True, topic=code, note="It won't be suggested again")
     sent = a.get("supports") or []
     sent = sent.split(",") if isinstance(sent, str) else sent if isinstance(sent, list) else []
-    sent = list(dict.fromkeys(lacuna.one_name(code_of(x), R.same) for x in sent if code_of(x)))
+    sent = list(dict.fromkeys(lacuna.one_name(code_of(x), R.same) for x in sent if code_of(x)))        # one that's missing or mistyped is refused below
     supports = list(dict.fromkeys([*(old["supports"] if old else []), *sent]))
     system, rule = system_of(a.get("system") or (old or {}).get("system"), cfg), bar(a.get("rule")) or (old or {}).get("rule", "")
     every = {c["slug"]: c["status"] for c in lacuna.concepts(cfg, R.misses, R.results, R.seen)}
@@ -461,7 +463,9 @@ def builds_on(cfg, R, a):
     if basics.rests_on_itself(code, supports, R.basics):
         problems.append(f"'{code}' would rest on itself")
     for x in sent:
-        if x != code and x not in every:
+        if not lacuna.CODE.match(x):
+            problems.append(f"'{x}' must be a short code in plain letters, lowercase-with-dashes")
+        elif x != code and x not in every:
             problems.append(f"'{x}' isn't a topic")
         elif x != code and every[x] not in basics.OPEN and x not in (old or {}).get("supports", []):
             problems.append(f"{x} is {every[x].lower()}, and only open topics can be linked")

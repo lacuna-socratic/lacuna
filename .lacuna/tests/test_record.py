@@ -704,6 +704,23 @@ class StrayQuoteTest(RecordCase):
         self.assertNotIn("misses.csv line", out)
         self.assertEqual(got, [("Open", 0, 1)] * 5)
 
+    def test_a_big_file_with_a_stray_quote(self):
+        """Python stops at a cell over 128 KB, and a stray quote turns the rest of the file into one."""
+        self.ledger('"a → b,rule 2')
+        p = self.v.dir / "System/misses.csv"
+        extra = "".join(f"x{n},2026-12-01,im,Form 2,{n},cardio,topic-1,a → b,{'long rule ' * 8},knowledge,student,1.0\r\n" for n in range(1500))
+        p.write_bytes(p.read_bytes() + extra.encode("utf8"))
+        out, got = self.check()
+        self.assertIn("misses.csv line 3", out)
+        self.assertNotIn("can't be read", out)
+        self.assertEqual((got[1], got[4]), (("Open", 0, 1), ("Open", 0, 1)))
+
+    def test_a_line_in_a_cell_that_starts_with_a_date(self):
+        self.ledger('"picked\n2026-01-01, then b",rule 2')
+        out, got = self.check()
+        self.assertNotIn("misses.csv line", out)
+        self.assertEqual(got, [("Open", 0, 1)] * 5)
+
     def test_an_exam_that_cannot_be_read_back_is_not_saved(self):
         before = (self.v.dir / "System/misses.csv").read_bytes()
         out = subprocess.run([sys.executable, "-c", (

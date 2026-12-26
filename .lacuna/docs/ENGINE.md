@@ -50,7 +50,7 @@ Each result line starts with a word the engine knows. Lines that start with anyt
 
 ## What each script reads and writes
 
-Sixteen Python scripts, about 6,500 lines, no packages to install. Each command prints plain text for the AI to act on.
+Sixteen Python scripts, about 6,600 lines, no packages to install. Each command prints plain text for the AI to act on.
 
 | Script | Reads | Writes |
 |---|---|---|
@@ -167,7 +167,7 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 3. **Saving rebuilds everything.** `record.py` runs the full rebuild after each save. In a test vault of 300 long notes that took 0.7 seconds, down from 1.3 at v0.7.1; with 1,500, 3.4 seconds, down from 6.6.
 4. **The hooks' commands look odd.** Python has a different name on many Windows computers, and Claude Code runs hooks in Git Bash or PowerShell there. One line has to work in all of them: `sh` runs the first half and PowerShell the second. Tested by running the commands on Windows, not inside the Claude app.
 5. **Search matches words, not meaning.** It knows abbreviations the notes spell out and the student's own synonym list.
-6. **File types.** PDFs need `pdftotext` or `pypdf`. Pictures, scans, recordings and older `.doc`, `.ppt` and `.xls` files aren't read; the student is told what to do instead. Pictures inside a file don't carry over; charts are named at the top of the note. In a PDF, raised numbers are worked out from where text sits and its size. In test PDFs about 85% were kept and most of the rest were named for checking. Text in Word or RTF that was only moved up by hand, not made superscript, still loses its raised part.
+6. **File types.** PDFs need `pdftotext` or `pypdf`. Pictures, scans, recordings and older `.doc`, `.ppt` and `.xls` files aren't read; the student is told what to do instead. Pictures inside a file don't carry over; charts in PowerPoint and Word are named at the top of the note. In a PDF, raised numbers are worked out from where text sits and its size. In test PDFs more than 80% were kept and many of the rest were named for checking. Text in Word or RTF that was only moved up by hand, not made superscript, still loses its raised part.
 7. **An older version sees less.** v0.6.2 can open a v0.7.0 vault, but it skips right answers on never-missed topics, follow-ups, corrections and joins, and says "no results found" for a log that holds only those.
 8. **Whether two topics are the same is the AI's call.** In a v0.7.0 test, it matched 48 of 50 renamed topics and kept all 40 different ones apart. Harder renames, with no word in common, are only found by the other names a tutor gives: 120 of 120 were listed with them and 19 without, in made-up pairs. Topics from before v0.8.0 have no other names yet.
 9. **Root Gaps are the AI's suggestions.** In made-up records the tutor found all five planted basics in each of nine tries and suggested none already known. A second AI marked 27 of 30 law and statistics suggestions useful, but found a topic that didn't belong, or loose wording, in 12 of those 27. No one has tested whether it raises scores.
@@ -191,7 +191,7 @@ The sample vault in `.lacuna/samples` gives a fixed result to compare. Copy its 
 
 For each upgrade, answer these before merging:
 
-1. Do the tests still pass (359 at v0.8.0), and does the sample vault give the same table? If not, was the change intended?
+1. Do the tests still pass (378 at v0.8.0), and does the sample vault give the same table? If not, was the change intended?
 2. Does a vault made with v0.7.0 or later open and keep its full history?
 3. Which rules above moved from code to instruction, or the other way?
 4. Does it add an install, an account, a network call or a paid plan?

@@ -8,6 +8,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from test_engine import REPO, Vault
@@ -89,6 +90,14 @@ class IndexTest(unittest.TestCase):
             self.file.write_bytes(bad)
             self.assertEqual(self.ask(engine, q), good)
             self.assertEqual(self.file.read_bytes(), made)
+        whole = json.loads(zlib.decompress(made))
+        for wrong in ([], {}, "x", 5, {"a": 1}, [[], []], [["x"], []], [[["a", "b"]], [1]], [[["a", 1]], ["x"]]):
+            self.file.write_bytes(zlib.compress(json.dumps(dict(whole, notes={k: wrong for k in whole["notes"]})).encode()))
+            self.assertEqual(self.ask(engine, q), good, wrong)
+            self.file.write_bytes(zlib.compress(json.dumps(dict(whole, notes=wrong)).encode()))
+            self.assertEqual(self.ask(engine, q), good, wrong)
+        self.file.write_bytes(zlib.compress(b"[" * 200000))
+        self.assertEqual(self.ask(engine, q), good)
         self.file.unlink()
         self.file.mkdir()                                # it can't be written: the search still works
         self.assertEqual(self.ask(engine, q), good)
@@ -104,6 +113,9 @@ class IndexTest(unittest.TestCase):
         self.assertGreater(self.file.stat().st_size, size)
 
     def test_it_is_a_private_file(self):
+        if os.name == "posix":
+            self.ask(self.v.dir / "System/find.py", [["sodium", None]])
+            self.assertEqual(self.file.stat().st_mode & 0o077, 0)            # it holds the words of their notes
         self.assertIn("System/.search-index", (REPO / ".gitignore").read_text(encoding="utf8"))
         import migrate
         import update

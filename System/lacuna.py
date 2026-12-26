@@ -521,6 +521,7 @@ def read_csv(path):
     return rows, problem, columns, (how, mark)
 
 
+csv.field_size_limit(2 ** 31 - 1)     # Python stops at a cell over 128 KB, which a stray quote mark makes of a long file
 ROW_START = re.compile(r"\n(?:[^,;\t\n]*[,;\t])?\"?(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\"?[,;\t]")
 
 
@@ -528,7 +529,13 @@ def left_open(text, table, mark):
     """Whether a quote mark with no partner has swallowed rows: a cell holds what looks like one, or the file ends inside a cell."""
     if '"' not in text:
         return False
-    if any("\n" in c and ROW_START.search(c) for r in table for c in r):
+    def a_row(r, i):
+        """Whether a line inside a cell is a row that got swallowed. One that only starts with a date has too few columns after it."""
+        lines, width = r[i].split("\n"), len(table[0])
+        rest = sum(c.count(mark) + 1 for c in r[i + 1:])
+        return any(ROW_START.match("\n" + x) and x.count(mark) + (rest if n == len(lines) else 0) >= width - 1 for n, x in enumerate(lines[1:], 2))
+
+    if any("\n" in c and ROW_START.search(c) and (len(r) != len(table[0]) or a_row(r, i)) for r in table for i, c in enumerate(r)):
         return True
     end = list(csv.reader(io.StringIO(text.rstrip("\r\n") + "\n\x01", newline=""), delimiter=mark))
     return bool(end) and end[-1] != ["\x01"]
@@ -727,7 +734,9 @@ def read(cfg):
         errors.append(problem)
     path = ROOT / basics.FILE
     text = read_text(path) if path.exists() else ""
-    R.basics, R.looked = basics.read(text or "", lambda x: one_name(code_of(x), R.same))
+    R.basics, R.looked, odd = basics.read(text or "", lambda x: one_name(code_of(x), R.same), lambda x: re.sub(r"^\\*[-*]\s*", "", clean_line(x)))
+    if odd:
+        errors.append(f"{basics.FILE} line {', '.join(map(str, odd))} can't be read, so what it says isn't used")
     if text is None:
         errors.append(f"{basics.FILE} can't be opened, so your study paths don't show")
     errors += cfg.get("bad_dates", [])
@@ -823,7 +832,7 @@ def read(cfg):
             if f["concept"] not in known:
                 wrong[p].append((e["n"], f"Sessions/{log_name(p)}.md line {e['n']}: '{f['concept']}' isn't a topic yet (use NEW to add it)"))
             else:
-                results.append(dict(d=day, kind=kind, concept=f["concept"], conf=f["conf"]))
+                results.append(dict(d=day, kind=kind, concept=f["concept"], conf=f["conf"], code=e["code"]))
         errors += [text for _, text in sorted(wrong[p])]
         if not entries and p not in emptied and not (p.stem.endswith(" form") and "\nHabit to change next time: " in text_by[p]):
             errors.append(f"Sessions/{log_name(p)}.md: no results found in this log")
@@ -864,7 +873,7 @@ STRESSED = set("a all always and any at before by do first if in is it must neve
 def title(slug, cfg, rules=()):
     """A topic's name on the pages: "av-node" is "AV node" when its rule writes AV in capitals."""
     if slug in cfg.get("names", {}):
-        return cfg["names"][slug]
+        return str(cfg["names"][slug])
     caps = {w.lower() for r in rules if any(x.islower() for x in r) for w in re.findall(r"\b[A-Z][A-Z0-9]+\b", r)} - STRESSED
     words = [w.upper() if w in caps or w in cfg.get("acronyms", []) else w for w in slug.split("-")]
     return (words[0] if words[0].isupper() else words[0].capitalize()) + "".join(" " + w for w in words[1:])
@@ -910,11 +919,11 @@ def concepts(cfg, misses, results, seen=None):
                 wait = 0
             if kind == "MISS":
                 moved = moved or (src == "form" and streak >= 1)
-                streak, formok, last_day = 0, False, None
+                streak, formok, last_day, checks = 0, False, None, 0
                 if conf == "sure":
                     sure_wrong.append(day)
             elif kind in ("WRONG", "HINT", "GUESSED"):     # a lucky guess earns no credit: it isn't knowing
-                streak, formok, last_day = 0, False, None
+                streak, formok, last_day, checks = 0, False, None, 0
                 extra += 0.7 if kind == "WRONG" else 0.3
                 if kind == "WRONG" and conf == "sure":
                     sure_wrong.append(day)
@@ -1331,7 +1340,8 @@ def build(cfg):
         write_page(ws / f"{page(v[0])}.md", "\n".join(o))
     first = {}
     for r in [*misses, *results]:
-        first[r["concept"]] = min(r["d"], first.get(r["concept"], r["d"]))
+        for x in {r["concept"], r.get("code", r["concept"])}:
+            first[x] = min(r["d"], first.get(x, r["d"]))
     roots = basics.for_brief(R.basics, R.looked, every, live, {k for k, d in first.items() if d == today()}, today(),
                              lambda c: pick(c)[0] + (f" (picked: {pick(c)[1].split('→')[0].strip()})" if "→" in pick(c)[1] else ""), short)
     write_brief(cfg, nxt, live, due, right, check, roots)

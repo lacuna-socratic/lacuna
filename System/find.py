@@ -143,8 +143,8 @@ def ready_notes(blocks, subject=None):
         rules, found = fingerprint(Path(__file__).read_text(encoding="utf8")), {}
         try:
             made = json.loads(zlib.decompress(INDEX.read_bytes()))
-            found = made["notes"] if made["rules"] == rules else {}
-        except (OSError, ValueError, KeyError, TypeError, zlib.error):
+            found = made["notes"] if made["rules"] == rules and isinstance(made["notes"], dict) else {}
+        except (OSError, ValueError, KeyError, TypeError, RecursionError, MemoryError, zlib.error):
             pass
         _cache["index file"] = rules, found
     rules, found = _cache["index file"]
@@ -153,7 +153,7 @@ def ready_notes(blocks, subject=None):
     for rel, texts in blocks.items():
         whole = _cache["texts"][rel]
         k = fingerprint(whole)
-        if k not in found:
+        if not usable(found.get(k), len(texts)):
             found[k], new = [list(spelled_out(whole)), [" ".join(["", *sorted({stem(w) for w in words(t)}), ""]) for t in texts]], True
         out[rel] = keep[k] = found[k]
         spelled[rel] = found[k][0]
@@ -165,12 +165,20 @@ def ready_notes(blocks, subject=None):
     return out
 
 
+def usable(note, passages):
+    """Whether what the index holds for one note has the right form."""
+    if not isinstance(note, list) or len(note) != 2 or not all(isinstance(x, list) for x in note) or len(note[1]) != passages:
+        return False
+    return all(isinstance(x, list) and len(x) == 2 and all(isinstance(y, str) for y in x) for x in note[0]) and all(isinstance(x, str) for x in note[1])
+
+
 def save_index(made):
     """Written beside the old one, then swapped in, so a search running at the same time never reads half a file."""
     part = INDEX.with_name(f"{INDEX.name}-{os.getpid()}")
     try:
         if CONFIG.exists():                              # only in a folder that's set up as a vault
-            part.write_bytes(zlib.compress(json.dumps(made, separators=(",", ":")).encode("ascii"), 1))
+            with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:     # it holds the words of their notes
+                f.write(zlib.compress(json.dumps(made, separators=(",", ":")).encode("ascii"), 1))
             os.replace(part, INDEX)
     except OSError:
         try:

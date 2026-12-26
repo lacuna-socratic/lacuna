@@ -50,6 +50,12 @@ class FixedComesBackTest(unittest.TestCase):
             c = topic(*FIX, (69, kind))
             self.assertEqual((c["status"], c["streak"], c["checked"]), ("Open", 0, day(69)))
 
+    def test_after_it_reopens_the_wait_starts_over(self):
+        again = [(d + 70, k) for d, k in FIX]
+        for kind in ("WRONG", "HINT"):
+            c = topic(*FIX, (69, "CORRECT"), (70, kind), *again)
+            self.assertEqual((c["status"], (c["due"] - c["last"]).days, c["checks"]), ("Fixed", 60, 0), kind)
+
     def test_one_a_day_the_longest_overdue(self):
         os.environ["LACUNA_TODAY"] = day(400).isoformat()
         self.addCleanup(os.environ.pop, "LACUNA_TODAY")
@@ -254,6 +260,65 @@ class PathTest(BasicsCase):
         picture = self.v.read("Dashboard.md").split("```mermaid")[1].split("```")[0]
         self.assertNotIn('The "AV"', picture)
         self.assertNotIn("<b>", picture)
+
+
+    def test_two_joined_basics_keep_what_rests_on_either(self):
+        self.miss("svt-care")
+        self.link(["av-block", "avnrt"])
+        self.link(["avnrt", "digoxin-effect"], topic="vagal-tone")
+        self.link(["svt-care"], topic="vagal-tone")
+        for code in ("av-node", "vagal-tone"):
+            self.answer(code, "WRONG", picked="a → b", reason="knowledge", **DONE)
+        self.save(dict(action="topic", new="av-node", same_as="vagal-tone"))
+        self.assertEqual(self.v.read("Dashboard.md").count(" --> "), 4)
+
+    def test_a_no_to_one_of_two_joined_basics_counts(self):
+        import basics
+        def names(x):
+            return {"old": "new"}.get(x, x)
+        no, yes = "- NO | old", "- BUILDS-ON | new | cardio | r | a, b"
+        for text in (f"{no}\n{yes}", f"{yes}\n{no}"):
+            self.assertTrue(basics.read(text, names)[0]["new"]["no"], text)
+        self.assertFalse(basics.read(f"- NO | new\n{yes}", names)[0]["new"]["no"])      # the last line about one basic counts
+
+    def test_a_basic_missed_on_an_exam_or_typed_is_not_compared(self):
+        self.link()
+        got = self.save(dict(action="exam", subject="im", exam="Form 9", date=TODAY, timed=True, looked_up=False, score=70,
+                             misses=[dict(q=1, topic="av-node", system="cardio", picked="a → b", rule="The AV node slows conduction", reason="knowledge")]))
+        self.assertTrue(got["saved"], got)
+        self.assertNotIn("same_or_different", got)
+
+    def test_lines_typed_by_hand(self):
+        path = self.v.dir / "Sessions/_builds-on.md"
+        path.write_text("* BUILDS-ON |av-node|cardio|The AV node|av-block,  avnrt\n\\- BUILDS-ON | vagal-tone | cardio\n", encoding="utf8")
+        out = self.v.run("lacuna.py").stdout
+        self.assertIn("[av-node] The AV node", self.brief("CHECK THIS BASIC COLD FIRST"))
+        self.assertIn("_builds-on.md line 2", out)
+
+    def test_only_topics_that_are_still_there_are_named(self):
+        self.link()
+        path = self.v.dir / "Sessions/_builds-on.md"
+        path.write_text(self.v.read("Sessions/_builds-on.md").replace("av-block,", "gone-now,"), encoding="utf8")
+        self.v.run("lacuna.py")
+        self.assertNotIn("gone-now", self.brief("CHECK THIS BASIC COLD FIRST"))
+
+    def test_no_second_basic_the_day_two_were_joined(self):
+        self.link(["av-block", "avnrt"])
+        self.link(["avnrt", "digoxin-effect"], topic="vagal-tone")
+        self.answer("av-node", "CORRECT", **DONE)
+        self.save(dict(action="topic", new="av-node", same_as="syncope-head-ct"))
+        self.assertIsNone(self.brief("CHECK THIS BASIC COLD FIRST"))
+
+    def test_a_support_must_be_one_code(self):
+        self.refused("must be a short code", ["avnrt", "av-block", "a,b"])
+
+    def test_a_name_that_is_not_text(self):
+        p = self.v.dir / "System/config.json"
+        cfg = json.loads(p.read_text(encoding="utf8"))
+        cfg["names"] = {"av-node": 5}
+        p.write_text(json.dumps(cfg), encoding="utf8")
+        self.missed_basic()
+        self.assertIn("## Root Gaps", self.v.read("Dashboard.md"))
 
 
 class LookTest(BasicsCase):

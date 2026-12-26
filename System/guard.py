@@ -42,12 +42,13 @@ def blocks(entry):
 
 
 def was_saved(result):
-    """Whether what record.py or log.py printed says that everything it was given is saved."""
+    """Whether what record.py or log.py printed says that an answer or an exam was saved, and nothing was refused. Settling
+    a topic or a link is saved too, but says nothing about the answers."""
     said = result.get("content")
     if isinstance(said, list):
         said = "\n".join(str(b.get("text", "")) for b in said if isinstance(b, dict))
     said = str(said or "")
-    return bool(re.search(r'"saved":\s*true|^SAVED \d', said, re.M)) and not re.search(r'"saved":\s*false', said)
+    return bool(re.search(r'"saved":\s*true[^{}]*?"(?:id|misses)":|^SAVED \d', said, re.M)) and not re.search(r'"saved":\s*false', said)
 
 
 def events(transcript):

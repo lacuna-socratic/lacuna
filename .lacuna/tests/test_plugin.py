@@ -404,6 +404,12 @@ class Plugin(unittest.TestCase):
             self.assertIn("answered 3 times", self.guard(self.transcript("refused", *tried), vault), said)
         kept = quiz + answers[:3] + [("bash", "python3 System/record.py", '{\n "saved": true,\n "id": "x:5"}')] + answers[3:]
         self.assertIsNone(self.guard(self.transcript("kept", *kept), vault))
+        # Settling a topic or a link saves no answer.
+        for said in ('{"saved": true, "topic": "av-node"}', '{"saved": true}'):
+            other = quiz + answers[:3] + [("bash", "python3 System/record.py", said)] + answers[3:]
+            self.assertIn("answered 3 times", self.guard(self.transcript("other", *other), vault), said)
+        exam = quiz + answers[:3] + [("bash", "python3 System/record.py", '{"saved": true, "misses": 2, "score": true}')] + answers[3:]
+        self.assertIsNone(self.guard(self.transcript("exam", *exam), vault))
         # It asks once: when Claude is already continuing because of it, it lets the stop through.
         self.assertIsNone(self.guard(self.transcript("unsaved", *quiz, *answers), vault, active=True))
         # No tutoring, or not a Lacuna vault: never in the way.
