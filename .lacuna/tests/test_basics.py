@@ -290,10 +290,10 @@ class PathTest(BasicsCase):
 
     def test_lines_typed_by_hand(self):
         path = self.v.dir / "Sessions/_builds-on.md"
-        path.write_text("* BUILDS-ON |av-node|cardio|The AV node|av-block,  avnrt\n\\- BUILDS-ON | vagal-tone | cardio\n", encoding="utf8")
+        path.write_text("* BUILDS-ON |av-node|cardio|The AV node|av-block,  avnrt |\n\\- BUILDS-ON | vagal-tone | cardio\n- BUILDS-ON | x | cardio | rule | \n", encoding="utf8")
         out = self.v.run("lacuna.py").stdout
         self.assertIn("[av-node] The AV node", self.brief("CHECK THIS BASIC COLD FIRST"))
-        self.assertIn("_builds-on.md line 2", out)
+        self.assertIn("_builds-on.md line 2, 3", out)
 
     def test_only_topics_that_are_still_there_are_named(self):
         self.link()

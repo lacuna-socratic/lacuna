@@ -696,17 +696,20 @@ def real_tags(t):
     a name web pages use, or one that is closed somewhere on the page."""
     closed = {x.lower() for x in re.findall(r"</([A-Za-z][\w:.-]*)\s*>", t)}
 
-    def step(m):
-        name, more = (m.group(2) or m.group(5) or "").lower(), m.group(3) or m.group(6) or ""
-        if not name:
-            return m.group(0) if len(m.group(0)) > 1 else "&lt;"
+    out, at = [], 0
+    while m := OPENS.search(t, at):
+        out.append(t[at:m.start()])
+        name, more, at = (m.group(2) or m.group(5) or "").lower(), m.group(3) or m.group(6) or "", m.end()
         known = name in TAGS or name in closed or ":" in name or "-" in name
+        if not name and len(m.group(0)) > 1:
+            out.append(m.group(0))
         # "a <b and c> d" is a comparison: real settings have an =, or the tag has none.
-        if not known or (len(name) == 1 and more.strip(" /\r\n\t") and "=" not in more):
-            return "&lt;" + m.group(0)[1:]
-        return "<" + m.group(0)[1:-1].replace("<", "&lt;").replace(">", "&gt;") + ">"
-
-    return OPENS.sub(step, t)
+        elif not known or (len(name) == 1 and more.strip(" /\r\n\t") and "=" not in more):
+            out.append("&lt;")
+            at = m.start() + 1                           # what follows is text, and can hold a tag of its own
+        else:
+            out.append("<" + m.group(0)[1:-1].replace("<", "&lt;").replace(">", "&gt;") + ">")
+    return "".join(out) + t[at:]
 
 
 def from_html_text(t, up=()):

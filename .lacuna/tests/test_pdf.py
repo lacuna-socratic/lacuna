@@ -16,13 +16,14 @@ UP, LOW = (8, 4.5), (8, -2)                               # (size, how far above
 
 
 def pdf(*pages, rise=False):
-    """A PDF in Courier, where every sign is 0.6 wide. A page is a list of lines, and a line is a list of texts or (text, (size, height))."""
+    """A PDF in Courier, where every sign is 0.6 wide. A page is a list of lines, or a tuple of
+    columns that are, and a line is a list of texts or (text, (size, height))."""
     objs, kids = ["<< /Type /Catalog /Pages 2 0 R >>", ""], []
     objs.append("<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>")
     for lines in pages:
-        ops, y = ["BT"], 740
-        for line in lines:
-            x = 60.0
+        ops = ["BT"]
+        for left, top, line in [(60.0 + 260 * c, 740 - (14 if isinstance(lines, tuple) else 24) * n, line) for c, column in enumerate(lines if isinstance(lines, tuple) else (lines,)) for n, line in enumerate(column)]:
+            x, y = left, top
             if rise:
                 ops.append(f"1 0 0 1 {x} {y} Tm")
             for part in line if isinstance(line, list) else [line]:
@@ -30,7 +31,6 @@ def pdf(*pages, rise=False):
                 safe = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
                 ops.append(f"/F1 {size} Tf {high} Ts ({safe}) Tj" if rise else f"/F1 {size} Tf 1 0 0 1 {x:.2f} {y + high} Tm ({safe}) Tj")
                 x += 0.6 * size * len(text)
-            y -= 24
         stream = "\n".join(ops + ["ET"])
         objs.append(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
         objs.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents {len(objs)} 0 R >>")
@@ -110,6 +110,26 @@ class RaisedPdfTest(unittest.TestCase):
         if "pdftotext" in READERS:
             page = [["Platelets 10", ("9", UP), "/L low          Sodium 140 is fine"], ["Second line here          Room 12 is closed"]]
             self.assertIn("10^9/L", self.read(page, reader="pdftotext")[0][0])
+
+    def test_two_columns_with_the_same_words_beside_a_number(self):
+        """pdftotext gives the places column by column and the text row by row, so the word before a number differs."""
+        page = (["Dose of heparin", "105 units per day", "then recheck"], ["Positive urine culture", ["10", ("5", UP), " units per mL"], "clean catch"])
+        for reader in READERS:
+            with self.subTest(reader=reader):
+                got, _ = self.read(page, reader=reader)
+                self.assertIn("105 units per day", got[0])
+                self.assertIn("10^5 units per mL", got[0])
+        for page in ([["Culture of 10", (" ", (1.5, 0)), ("9", UP), (" ", (1.5, 0)), "/L now"], "of 109 beds"], ["of 109 beds", ["of 10", (" ", (1.5, 0)), ("9", UP), " beds"]]):
+            for reader in READERS:
+                self.assertIn("of 109 beds", self.read(page, reader=reader)[0][0])
+
+    def test_a_raised_fraction_in_pieces(self):
+        for parts in (("1", "/", "2"), ("1/", "2"), ("1", "/2")):
+            for reader in READERS:
+                with self.subTest(reader=reader, parts=parts):
+                    got, left = self.read([["Give 1", *((x, UP) for x in parts), " cups"]], reader=reader)
+                    self.assertNotIn("^", got[0])
+                    self.assertEqual(left, [(1, "11/2")])
 
     def test_a_fraction_raised_whole_is_named_not_made_a_power(self):
         for reader in READERS:
