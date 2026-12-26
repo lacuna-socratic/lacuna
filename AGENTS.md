@@ -32,7 +32,7 @@ When the student attaches a file in the chat (notes, a practice exam export, a h
 - **Every name is searched:** `find.py` also tries each topic's other names ("DKA" finds "diabetic ketoacidosis", and back) and prints them on its "Also searched:" line. They come from abbreviations their notes spell out, like "diabetic ketoacidosis (DKA)", and from `System/synonyms.txt` if the student has one. Plurals, apostrophes and hyphens match too. When the line lacks a name you know, add it after ` | `: `python3 System/find.py "DKA | diabetic ketoacidosis"`. If a note turns up only under that added name, the student needs a synonym list: add the line (`DKA | diabetic ketoacidosis`) to `System/synonyms.txt`, creating it if needed, and tell them once that you started one so searches find it by themselves next time. Don't create it for any other reason.
 - **Your own notes come first:** `find.py` shows the student's outlines before practice forms, misses and pattern guides, and those before raw books and premade decks (marked `[your notes]` and `[reference]`). Every note is still searched: a fact only in a book still turns up, and its "Also matches:" line names the best match from any layer the shown passages left out. Prefer citing their own notes when they cover it. Folder names decide this (`Outlines`, `Books`); others can be added under `layers` in `System/config.json`.
 - **Nothing found:** only when every name misses, say "that's not in your notes", and only then teach from standard knowledge, marked as such. Save the gap with every name on the line `find.py` prints: `GAP | DKA | diabetic ketoacidosis`.
-- **"What should I study?"** Read `System/brief.md`.
+- **"What should I study?"** Read `System/brief.md`. If it has STUDY PATHS, show the path: the basic, the topics that rest on it, and what's next.
 - Before tutoring, a sync or a review, run `python3 System/lacuna.py`. If it prints PROBLEM, fix that first.
 - Save every graded answer the moment it's graded, with `python3 System/record.py`. The `lacuna-tutor` skill shows how; `python3 System/record.py -h` lists every field. It checks the answer, keeps it, and updates the Dashboard. It's also how practice exams, corrected grades and joined topics are saved. Never write `Sessions/`, `misses.csv` or `exams.csv` by hand, except to correct a wrong exam row once the student confirms it.
 
@@ -74,7 +74,7 @@ Never mid-quiz. An update never touches the student's notes, misses, scores or s
 | `System/tidy-report.md` | Housekeeping list | `System/tidy.py`; settled by `lacuna-tidy` |
 | `System/organize-log.csv`, `System/organize-plan.csv` | Every move, so it can be undone, and the plan waiting for a yes | `System/organize.py` only |
 | `System/update.py`, `System/release-history.json` | The updater, and the files each release shipped (how it tells Lacuna's files from yours) | Each Lacuna release |
-| `Sessions/` | Every graded answer, by day. `_topics.md` holds which topics are the same | `System/record.py` (or `System/log.py`, for lines pasted as text) |
+| `Sessions/` | Every graded answer, by day. `_topics.md` holds which topics are the same, and `_builds-on.md` which basics sit under which topics | `System/record.py` (or `System/log.py`, for lines pasted as text) |
 | `Tutor/` | Rules, error types, playbook, plan, coach log, status docs (`tutor-status-<subject>.md`) | `lacuna-coach`; the tutor writes status docs |
 
 ## Hard rules

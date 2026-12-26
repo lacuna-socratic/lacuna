@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vault  # noqa: E402
+import basics  # noqa: E402
 from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
 CONFIG = ROOT / "System/config.json"
 MISSES = ROOT / "System/misses.csv"
@@ -25,6 +26,7 @@ MISS_FIELDS = ["id", "date", "subject", "source", "q", "system", "concept", "pic
 EXAM_FIELDS = ["date", "subject", "exam", "kind", "score", "conditions"]
 
 GAPS = [0, 3, 10, 30]          # days to the next cold retest after 0, 1, 2, 3+ cold-correct answers in a row
+FIXED_GAPS = [60, 120, 180]    # and to the next check of a Fixed topic, after 0, 1, 2+ checks it passed
 HALF_LIFE = 180                # a miss counts half as much after this many days
 STATUS_MULT = {"Didn't transfer": 1.5, "Open": 1.0, "Retesting": 0.6, "Holding": 0.3, "Fixed": 0.05}
 ERRORS = {"knowledge": "Didn't know it", "misread": "Misread the stem or took the bait",
@@ -701,16 +703,22 @@ DETAIL = re.compile(r"^\s+(Q|Said|Note): (.*)$")
 
 class Record:
     """Everything the student's record says, read once: see read()."""
+    basics, looked = {}, {}
 
 
 def read(cfg):
     """The whole record: misses, results, sessions, gaps, exams, errors, plus seen (topics never missed), notes (the
-    passages the tutor used), same/different/waiting (one name per topic) and ledger_ok (misses.csv could be opened)."""
+    passages the tutor used), basics/looked (Root Gaps, see basics.py), same/different/waiting (one name per topic) and ledger_ok (misses.csv could be opened)."""
     R = Record()
     R.same, R.different, R.waiting, problem = topic_choices()
     errors, results, sessions, gaps = [], [], [], []
     if problem:
         errors.append(problem)
+    path = ROOT / basics.FILE
+    text = read_text(path) if path.exists() else ""
+    R.basics, R.looked = basics.read(text or "", lambda x: one_name(code_of(x), R.same))
+    if text is None:
+        errors.append(f"{basics.FILE} can't be opened, so your study paths don't show")
     errors += cfg.get("bad_dates", [])
     systems = cfg["systems"]
     misses, problem, R.columns, R.saved_as = read_csv(MISSES)
@@ -839,10 +847,15 @@ def load(cfg):
 
 # ---------------------------------------------------------------- the model
 
-def title(slug, cfg):
+STRESSED = set("a all always and any at before by do first if in is it must never no not on only or stop the then to until with".split())
+
+
+def title(slug, cfg, rules=()):
+    """A topic's name on the pages: "av-node" is "AV node" when its rule writes AV in capitals."""
     if slug in cfg.get("names", {}):
         return cfg["names"][slug]
-    words = [w.upper() if w in cfg.get("acronyms", []) else w for w in slug.split("-")]
+    caps = {w.lower() for r in rules if any(x.islower() for x in r) for w in re.findall(r"\b[A-Z][A-Z0-9]+\b", r)} - STRESSED
+    words = [w.upper() if w in caps or w in cfg.get("acronyms", []) else w for w in slug.split("-")]
     return (words[0] if words[0].isupper() else words[0].capitalize()) + "".join(" " + w for w in words[1:])
 
 
@@ -869,9 +882,14 @@ def concepts(cfg, misses, results, seen=None):
         if not ev:                                       # its only answer was taken back
             continue
         streak, last_day, moved, formok, extra, sure_wrong = 0, None, False, False, 0.0, []
+        checks, checked = 0, None                        # how often a Fixed topic was right again when due, and the last day it was asked
         off_day, wait = None, 0                          # the last day it was missed; 1 if it was then answered right that day
         form_missed = {r["d"] for r in rows if r["from"] == "form"}
         for day, _, kind, src, conf in ev:
+            if formok and day != last_day:
+                checked = day
+                if kind in ("CORRECT", "FORM-OK") and (day - last_day).days >= FIXED_GAPS[min(checks, 2)]:
+                    checks += 1
             if kind in ("MISS", "WRONG", "HINT", "GUESSED"):
                 off_day, wait = day, 0
             elif day == off_day:                         # right again the day it was missed isn't cold: it was just taught
@@ -898,17 +916,26 @@ def concepts(cfg, misses, results, seen=None):
                     streak, last_day = streak + 1, day
                     moved = moved and streak < 2
         status = "Didn't transfer" if moved else "Fixed" if formok else ["Open", "Retesting", "Holding"][min(streak, 2)]
+        checks = checks if formok else 0
         if not rows and not extra:                       # answered right and never missed
             status = "No miss yet"
         system = collections.Counter(r["system"] for r in rows).most_common(1)[0][0] if rows else first["system"]
         evidence = sum(r["w"] * 0.5 ** (max(0, (today() - r["d"]).days) / HALF_LIFE) for r in rows) + extra
         srcs = {r["source"] for r in rows}
         base = evidence ** 0.5 * STATUS_MULT.get(status, 0) * (1.25 if len(srcs) > 1 else 1)   # sqrt: the 6th miss adds less than the 1st
-        out.append(dict(slug=slug, name=title(slug, cfg), base=base, score=base * weight(cfg, system) / mean_w, system=system, status=status,
-                        streak=streak, last=ev[-1][0], due=ev[-1][0] + dt.timedelta(days=GAPS[min(streak, 3)] + wait), sources=srcs, sure_wrong=sure_wrong,
+        out.append(dict(slug=slug, name=title(slug, cfg, [first.get("rule", ""), *(r.get("rule", "") for r in rows)]), base=base, score=base * weight(cfg, system) / mean_w, system=system, status=status,
+                        streak=streak, last=ev[-1][0], due=ev[-1][0] + dt.timedelta(days=FIXED_GAPS[min(checks, 2)] if status == "Fixed" else GAPS[min(streak, 3)] + wait),
+                        checks=checks, checked=checked, sources=srcs, sure_wrong=sure_wrong,
                         rows=sorted(rows, key=lambda r: r["d"], reverse=True), subjects={r["subject"] for r in rows} or {first["subject"]},
                         rule=first.get("rule", ""), wrong=any(k == "WRONG" for _, _, k, _, _ in ev)))
     return sorted(out, key=lambda c: -c["score"])
+
+
+def fixed_check(cs):
+    """The one Fixed topic to ask again today, or None: the longest overdue, and one a day, so a long break doesn't bring a pile."""
+    if any(c["checked"] == today() for c in cs):
+        return None
+    return min((c for c in cs if c["status"] == "Fixed" and c["due"] <= today()), key=lambda c: (c["due"], -c["score"]), default=None)
 
 
 def pick(c):
@@ -1189,13 +1216,16 @@ def build(cfg):
         write_brief(cfg, nxt, [], [], [])
         return misses, cs, sessions, errors
 
-    live = [c for c in cs if c["status"] != "Fixed"]
+    live = basics.in_order([c for c in cs if c["status"] != "Fixed"], R.basics, cs)
     due = sorted([c for c in live if c["due"] <= today()], key=lambda c: (c["due"], -c["score"]))
+    check = fixed_check(cs)
     L = ["---", "cssclasses: [dashboard]", "---", "# Lacuna", "", f"*Updated {nice(today())}. This page rebuilds itself; don't edit it.*", ""]
     L += countdown(ahead) + attention
     L += ["## Do this next" + (f": {nxt['name']}" if nxt else ""), "", "Your biggest gaps, weighted by how much of the exam they cover.", ""] + (targets(live[:8], cfg) if live else ["No misses logged yet."]) + [""]
+    L += basics.section(R.basics, cs, live, lambda c: link(c, cfg, False), short)
     L += ["## Retest cold today", ""]
     L += ([f"- **{link(c, cfg, False)}**: {c['status'].lower()}, {c['streak']} cold in a row" for c in due[:6]]
+          + ([f"- **{link(check, cfg, False)}**: fixed, and due a check that it still holds"] if check else [])
           or ["Nothing due. Retests come back 3, 10 and 30 days after each cold right answer."]) + [""]
 
     sure = [c for c in live if c["sure_wrong"]]
@@ -1270,7 +1300,8 @@ def build(cfg):
     L += ["", "---", "[[Start Here]] · [[Tutor/Plan|Plan]] · [[Tutor/Rules|Rules]] · [[Tutor/Playbook|Playbook]] · [[Tutor/Error Types|Error types]]"]
     write_own("Dashboard.md", L)
 
-    where = in_your_notes(cs, R.notes)
+    where, by = in_your_notes(cs, R.notes), {c["slug"]: c for c in cs}
+    on = basics.shown(R.basics, cs)
     for k, v in cfg["systems"].items():
         g = [c for c in cs if c["system"] == k]
         if not g:
@@ -1279,13 +1310,20 @@ def build(cfg):
         for c in g:
             o += [f"## {c['name']}", "", f"**{c['status']}** · {', '.join(sorted(c['subjects']))} · code `{c['slug']}` · next cold retest {short(c['due'])}", "",
                   where[c["slug"]], "", f"> {pick(c)[0]}", ""]
+            for label, codes in (("Rests on: ", [b for b in on if c["slug"] in on[b]]), ("Under: ", on.get(c["slug"], []))):
+                o += [label + " · ".join(link(by[x], cfg, False) for x in codes), ""] if codes else []
             if not c["rows"]:
                 o += ["Missed in tutoring. What you picked wasn't kept." if c["wrong"] else "Guessed or needed a hint, but not missed.", ""]
                 continue
             o += ["| You picked → answer | Rule | Why missed | From |", "|---|---|---|---|"]
             o += [f"| {cell(r['picked_to_answer'])} | {cell(r['rule'])} | {r['error'] or '?'} | {cell(r['source'])}{' Q' + r['q'] if r['q'] else ''} |" for r in c["rows"]] + [""]
         write_page(ws / f"{page(v[0])}.md", "\n".join(o))
-    write_brief(cfg, nxt, live, due, right)
+    first = {}
+    for r in [*misses, *results]:
+        first[r["concept"]] = min(r["d"], first.get(r["concept"], r["d"]))
+    roots = basics.for_brief(R.basics, R.looked, every, live, {k for k, d in first.items() if d == today()}, today(),
+                             lambda c: pick(c)[0] + (f" (picked: {pick(c)[1].split('→')[0].strip()})" if "→" in pick(c)[1] else ""), short)
+    write_brief(cfg, nxt, live, due, right, check, roots)
     return misses, cs, sessions, errors
 
 
@@ -1363,12 +1401,15 @@ def write_subject_pages(cfg, cs):
     return pages
 
 
-def write_brief(cfg, nxt, live, due, right=()):
+def write_brief(cfg, nxt, live, due, right=(), check=None, roots=()):
     """Plain-text brief any AI tool can read: what to retest, what to drill, and the codes to log with."""
     b = [f"Lacuna brief, {today().isoformat()}", ""]
     b.append(f"NEXT EXAM: {nxt['name']}, {nxt['date']}, {(dt.date.fromisoformat(nxt['date']) - today()).days} days." if nxt else "NEXT EXAM: no date set (edit System/config.json).")
     b += ["", "RETEST COLD FIRST (2 or 3 per session, no warning, trap in the choices)"]
     b += [f"- [{c['slug']}] {pick(c)[0]}" for c in due[:8]] or ["- Nothing due."]
+    if check:
+        b += ["", "CHECK ONE FIXED TOPIC (after the retests)", f"- [{check['slug']}] {pick(check)[0]}"]
+    b += roots
     b += ["", "DRILL THESE (most important first). Log with the code in [brackets]."]
     for i, c in enumerate(live[:12], 1):
         rule, swap = pick(c)

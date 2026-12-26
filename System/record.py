@@ -18,6 +18,8 @@ Text is all it needs, so quotes and symbols in an answer are safe. Leave out wha
            result GAP: topic is every name you searched for, split by " | ".
   topic    {"new": code, "same_as": code} or {"new": code, "same_as": null}. Settles whether a new topic is one that's already there.
            "different_from": code, with "same_as": null, for one older code in particular.
+  builds_on  {"topic": basic, "system", "rule", "supports": [codes]}: a basic that 2 or more of their open topics rest on.
+           {"topic": basic, "no": true}: the student doesn't want it. {"looked": system}: looked, and there's nothing to suggest.
   topics   lists the new topics still to settle, with the closest ones.
   fix      {"topic": code, "result": the right grade}, plus "id" for an older answer. "result": "VOID" takes an answer back.
            The first line stays in the log; the correction is added under it.
@@ -31,11 +33,13 @@ import collections, contextlib, csv, datetime as dt, hashlib, io, json, math, re
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import lacuna, organize, vault  # noqa: E402
+import basics, lacuna, organize, vault  # noqa: E402
 
 LOG_HEAD = "# Session {date} {subject}\n\nwhere: {where}\n\n"
 TOPICS_HEAD = ("# Topic names\n\nWhich new topics are the same as one you already had. Lacuna reads the last line about each topic, "
                "so a join can be undone. Nothing in your logs is changed.\n\n")
+BASICS_HEAD = ("# Root Gaps\n\nBasics that several of your open topics rest on. Lacuna reads the last line about each one. "
+               "Nothing in your logs or scores is changed.\n\n")
 CLOSEST = 8                          # how many topics a new one is compared with, by code and rule
 MORE = 60                            # and how many others in its system, by code only
 QUESTION_LIMIT = 400                 # the tutor's question is kept short; the student's answer is kept whole
@@ -258,7 +262,7 @@ def system_of(x, cfg):
 def result_line(cfg, R, a, topic, result):
     """The log line for one graded answer, or NotSaved with what's missing. A miss on a topic with no miss yet starts it."""
     missed = {r["concept"] for r in R.misses}
-    first = R.seen.get(topic, {})
+    first = R.seen.get(topic) or R.basics.get(topic, {})     # a linked basic's system and rule are known already
     get = {k: bar(a.get(k)) for k in ("subject", "picked", "rule", "reason", "detail")}
     system = system_of(a.get("system") or first.get("system"), cfg)
     subject, rule = get["subject"] or first.get("subject", ""), get["rule"] or first.get("rule", "")
@@ -349,7 +353,7 @@ def answer(cfg, R, a):
     if warn:
         out["check"] = warn
     if new:
-        rules = dict(rules_of(R), **{topic: bar(a.get("rule"))})
+        rules = dict(rules_of(R), **{topic: bar(a.get("rule")) or R.basics.get(topic, {}).get("rule", "")})
         ask = ask_about(topic, R, rules, line.split(" | ")[2])
         if ask:
             out["same_or_different"] = ask
@@ -389,6 +393,75 @@ def topic(cfg, R, a):
     return dict(saved=True, topic=end, note=f"{new} now counts as {end}. Use {end} from now on")
 
 
+def builds_on(cfg, R, a):
+    """Root Gaps: link a basic to the open topics that rest on it, note that the student said no to one, or note that a
+    system was looked through and nothing was found."""
+    day, path = lacuna.today(), lacuna.ROOT / basics.FILE
+
+    def looked(systems):
+        return "".join(f"- LOOKED | {day} | {s}\n" for s in systems if R.looked.get(s) != day)
+
+    if flat(a.get("looked")):
+        system = system_of(a["looked"], cfg)
+        if system not in cfg["systems"]:
+            raise NotSaved(f"unknown system '{system}' (use one of: {', '.join(cfg['systems'])})")
+        if not looked([system]):
+            return dict(saved=True, already=True)
+        append(path, looked([system]), BASICS_HEAD)
+        return dict(saved=True)
+    code = lacuna.one_name(code_of(a.get("topic")), R.same)
+    old = R.basics.get(code)
+    if flag(a, "no"):
+        if not old:
+            raise NotSaved(f"'{code}' isn't linked to anything, so there's nothing to say no to")
+        if old["no"]:
+            return dict(saved=True, already=True)
+        append(path, f"- NO | {code}\n", BASICS_HEAD)
+        return dict(saved=True, topic=code, note="It won't be suggested again")
+    sent = a.get("supports") or []
+    sent = sent.split(",") if isinstance(sent, str) else sent if isinstance(sent, list) else []
+    sent = list(dict.fromkeys(lacuna.one_name(code_of(x), R.same) for x in sent if code_of(x)))
+    supports = list(dict.fromkeys([*(old["supports"] if old else []), *sent]))
+    system, rule = system_of(a.get("system") or (old or {}).get("system"), cfg), bar(a.get("rule")) or (old or {}).get("rule", "")
+    every = {c["slug"]: c["status"] for c in lacuna.concepts(cfg, R.misses, R.results, R.seen)}
+    problems = []
+    if not lacuna.CODE.match(code):
+        problems.append(f"topic '{code}' must be a short code in plain letters, lowercase-with-dashes")
+    if old and old["no"]:
+        problems.append(f"the student said no to '{code}'. If they changed their mind, take the NO line about it out of {basics.FILE}")
+    if every.get(code, "Open") not in basics.OPEN:
+        problems.append(f"they already get '{code}' right cold, so it isn't what's missing")
+    if system not in cfg["systems"]:
+        problems.append(f"unknown system '{system}' (use one of: {', '.join(cfg['systems'])})")
+    if not rule or len(rule) > QUESTION_LIMIT:
+        problems.append("rule is " + ("too long" if rule else "missing") + ": one line on what the basic says")
+    if len(supports) < 2:
+        problems.append("supports needs at least 2 of their open topics")
+    if basics.rests_on_itself(code, supports, R.basics):
+        problems.append(f"'{code}' would rest on itself")
+    for x in sent:
+        if x != code and x not in every:
+            problems.append(f"'{x}' isn't a topic")
+        elif x != code and every[x] not in basics.OPEN and x not in (old or {}).get("supports", []):
+            problems.append(f"{x} is {every[x].lower()}, and only open topics can be linked")
+    if problems:
+        raise NotSaved(*problems)
+    if old and (old["system"], old["rule"], old["supports"]) == (system, rule, supports):
+        return dict(saved=True, already=True, topic=code)
+    near = dict.fromkeys([system, *(s for x, s in systems_of(R).items() if x in sent)])
+    append(path, f"- BUILDS-ON | {code} | {system} | {rule} | {', '.join(supports)}\n" + looked(near), BASICS_HEAD)
+    out = dict(saved=True, topic=code)
+    if code in every:
+        return dict(out, note="They've missed this already, so its path is on the Dashboard now")
+    rules = rules_of(R)
+    names = [k for k in closest(code, rule, rules, 4 + len(supports)) if k not in supports][:4]
+    if names:
+        out["closest"] = [dict(topic=k, tests=rules[k][:160], status=every.get(k, "").lower()) for k in names]
+        out["check"] = f"If one of these is the same basic under another name, send no: true for {code} and use that one"
+    out["next"] = "Ask it cold, one question, before saying what rests on it"
+    return out
+
+
 def topics(cfg, R, a):
     return dict(saved=True, still_to_settle=unsettled(R, rules_of(R)))
 
@@ -420,7 +493,7 @@ def fix(cfg, R, a):
         # by the code in the log, not the topic it was joined to, because a join can be undone later.
         own = e["code"]
         rest = lacuna.Record()
-        rest.ledger_ok = R.ledger_ok
+        rest.ledger_ok, rest.basics = R.ledger_ok, R.basics
         rest.misses = [dict(r, concept=own) for r in R.misses if r["code"] == own and r["id"] != f"{lacuna.log_name(path)}-{e['n']}"]
         others = [x for _, _, es in R.logs for x in es if x is not e and x.get("code") == own]
         rest.seen = {own: R.seen.get(code, {})} if any(x["kind"] == "SEEN" for x in others) else {}
@@ -651,7 +724,7 @@ def exam(cfg, R, a):
 
 # ---------------------------------------------------------------- the door every AI comes in by
 
-ACTIONS = {"answer": answer, "topic": topic, "topics": topics, "fix": fix, "exam": exam, "habit": habit}
+ACTIONS = {"answer": answer, "topic": topic, "builds_on": builds_on, "topics": topics, "fix": fix, "exam": exam, "habit": habit}
 
 
 def save(entries):
