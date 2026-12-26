@@ -15,7 +15,8 @@ Website: https://lacunamethod.net · Method: [METHOD.md](.lacuna/docs/METHOD.md)
 - **Your notes become the textbook.** Drop your notes in `Inbox/`, in any mess. Lacuna files them by subject (for Step, by body system or clerkship, your choice), shows you every move first, and links each one to the topics you've missed. The tutor teaches only from them, cites the file and line, and tells you when something isn't there.
 - **Every miss is tagged with why.** Didn't know it, misread it, right idea but wrong next step, missed a cutoff, or switched after asking an AI.
 - **The Dashboard picks what's next.** Your biggest gaps, weighted by how much of the exam each system covers.
-- **Cold retests, spaced out.** A topic only counts as fixed after two cold right answers on different days and a right answer on a later practice exam.
+- **Root Gaps: the gap under your gaps.** When several misses rest on one basic, Lacuna checks that basic and draws a path: the basic, the topics that rest on it, and what to do next.
+- **Cold retests, spaced out.** A topic only counts as fixed after two cold right answers on different days and a right answer on a later practice exam. Fixed topics still come back for a check.
 - **Honest about guesses.** A lucky guess earns no credit, and topics you were *sure* about and got wrong get their own list.
 - **Shows what's untested.** Systems with no evidence yet are listed, so silence isn't mistaken for strength.
 
