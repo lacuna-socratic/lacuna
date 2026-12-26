@@ -82,7 +82,10 @@ def to_check(links, every, live, asked_today):
 
 
 def to_look(links, looked, cs, today):
-    """The system most worth looking through for a shared basic, as (system, its open topics), or None."""
+    """The system most worth looking through for a shared basic, as (system, its open topics), or None.
+    One a day: a session that just looked isn't sent to look again."""
+    if today in looked.values():
+        return None
     linked = {x for b, v in links.items() if not v["no"] for x in (b, *v["supports"])}
     by = {}
     for c in cs:

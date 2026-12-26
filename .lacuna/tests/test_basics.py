@@ -160,6 +160,13 @@ class PathTest(BasicsCase):
         got = self.answer("av-node", "WRONG", picked="ventricle → AV node", reason="knowledge", **DONE)      # system and rule come from the link
         self.assertTrue(got["saved"], got)
 
+    def test_a_basic_is_not_compared_with_its_own_topics(self):
+        """Asked "would one lesson fix both?", a tutor joined a basic to the topic resting on it. The link already says they differ."""
+        self.link()
+        got = self.answer("av-node", "WRONG", picked="a → b", reason="knowledge", **DONE)
+        self.assertNotIn("same_or_different", got)
+        self.assertNotIn("| av-node |", self.v.read("Sessions/_topics.md"))
+
     def test_checked_cold_first_and_dropped_when_right(self):
         self.link()
         self.assertIn("- [av-node] The AV node slows", self.brief("CHECK THIS BASIC COLD FIRST"))
@@ -262,6 +269,14 @@ class LookTest(BasicsCase):
             return self.brief(self.HEAD)
         self.assertIsNone(on("2026-12-19"))
         self.assertIsNotNone(on("2026-12-20"))
+
+    def test_one_system_a_day(self):
+        for code in ("one-more", "two-more", "three-more"):
+            self.miss(code, system="neuro")
+        self.save(dict(action="builds_on", looked="cardio"))
+        self.assertNotIn("LOOK FOR A SHARED BASIC", self.v.read("System/brief.md"))
+        subprocess.run([sys.executable, "System/lacuna.py"], cwd=self.v.dir, env=dict(os.environ, LACUNA_TODAY="2026-12-14"), capture_output=True)
+        self.assertIn("LOOK FOR A SHARED BASIC in neuro", self.v.read("System/brief.md"))
 
     def test_a_link_counts_as_having_looked(self):
         self.link(["avnrt", "av-block"])

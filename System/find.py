@@ -462,7 +462,7 @@ def main(argv):
     hits = every[:n]
     if not hits:
         print(f'NOT IN YOUR NOTES: "{query}"' + (f" (also searched: {', '.join(also)})" if also else "") + ".")
-        print(f"Say so plainly, teach from standard sources only if the user asks, and log:  GAP | {' | '.join(names(query) + also)}")
+        print(f"Say so plainly, teach it from standard sources marked as such, and log:  GAP | {' | '.join(names(query) + also)}")
         return 1
     if also:
         print("Also searched: " + ", ".join(also) + "\n")

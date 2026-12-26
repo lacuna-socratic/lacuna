@@ -39,7 +39,7 @@ Save each one you'd stand behind, up to 5, the one under the most topics first. 
 `{"action": "builds_on", "topic": "av-node-conduction", "system": "cardio", "rule": "The AV node slows conduction, and vagal tone, adenosine and digoxin slow it further", "supports": ["av-block-atropine", "avnrt-adenosine"]}`
 Nothing worth it: `{"action": "builds_on", "looked": "cardio"}`. Read what it prints: `closest` lists topics that may be the same basic under another name.
 
-**CHECK THIS BASIC COLD FIRST:** ask one question that tests only the basic, without saying why you're asking or what rests on it. Save it like any other answer. Right means it isn't the gap: move on. Missed means you found one: teach it, then tell them which of their topics rest on it, and ask the next question on one of those. If they say it isn't the problem, or don't want it: `{"action": "builds_on", "topic": "<code>", "no": true}`.
+**CHECK THIS BASIC COLD FIRST:** ask one question that tests only the basic, without saying why you're asking or what rests on it. Save it like any other answer. Right means it isn't the gap: move on. Missed means you found one: teach it, then tell them which of their topics rest on it, and ask the next question on one of those, saved with `"follow_up": true` because it was just taught. If they say it isn't the problem, or don't want it: `{"action": "builds_on", "topic": "<code>", "no": true}`.
 
 **STUDY PATHS:** when they ask what to study or where they stand, show the path as a small tree in the chat, the basic first and its topics indented under it, each with its status, and mark the one that's next. The Dashboard draws the same path. Topics under one basic don't rest on each other, so never show them as a chain. A right answer on a basic never counts for the topics on it: each is still asked itself.
 
@@ -73,7 +73,7 @@ JSON
 |---|---|
 | Right, cold, with the right reason, even if they feel unsure | `CORRECT` |
 | Right, but they said they guessed, or hedged between two | `GUESSED` |
-| Right letter but wrong reason, partly right, or needed a prompt | `HINT` |
+| Right letter but wrong reason or none, partly right, or needed a prompt | `HINT` |
 | Wrong | `WRONG`, at once, even while you keep probing. Add `picked` |
 | Not in their notes under any name | `GAP` |
 
