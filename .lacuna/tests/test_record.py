@@ -785,6 +785,38 @@ class SmallLimitsTest(RecordCase):
         self.assertEqual(self.status("odd-number"), ("Open", 0, 1))
 
 
+class OtherNamesTest(RecordCase):
+    def new(self, code, **more):
+        return self.answer(code, "WRONG", **{**DONE, **NEW, "question": code, **more})
+
+    def test_other_names_find_a_renamed_topic(self):
+        self.new("aortic-stenosis-severity", rule="Crescendo murmur with syncope: refer for valve replacement")
+        got = self.new("tight-outflow-fainting", rule="Slow-rising carotids, collapse climbing stairs: TAVR", also_called=["aortic stenosis", "AS"])
+        self.assertEqual(got["same_or_different"]["closest"][0]["topic"], "aortic-stenosis-severity")
+        self.assertIn("- ALSO | tight-outflow-fainting | aortic stenosis, AS", self.v.read("Sessions/_topics.md"))
+
+    def test_the_names_are_kept_for_the_next_topic(self):
+        self.new("tight-outflow-fainting", rule="Slow-rising carotids, collapse climbing stairs: TAVR", also_called="aortic stenosis, AS")
+        got = self.new("aortic-stenosis-severity", rule="Crescendo murmur with syncope: refer for valve replacement")
+        self.assertEqual(got["same_or_different"]["closest"][0]["topic"], "tight-outflow-fainting")
+        self.assertNotIn("AS", got["same_or_different"]["closest"][0]["tests"])      # shown as what it tests, not a pile of names
+
+    def test_names_can_come_later_and_are_asked_for_once(self):
+        got = self.new("tight-outflow-fainting")
+        self.assertIn("also_called", got["missing"])
+        self.answer("tight-outflow-fainting", "CORRECT", also_called=["aortic stenosis", "aortic | stenosis", "", 7], **DONE)
+        self.assertIn("- ALSO | tight-outflow-fainting | aortic stenosis, aortic / stenosis, 7", self.v.read("Sessions/_topics.md"))
+        got = self.answer("tight-outflow-fainting", "CORRECT", today="2026-12-15", **DONE)
+        self.assertNotIn("also_called", got.get("missing", []))
+
+    def test_an_exam_miss_can_have_them(self):
+        self.new("tight-outflow-fainting", also_called=["aortic stenosis"])
+        entry = dict(EXAM, misses=[dict(EXAM["misses"][0], topic="aortic-valve-narrow", also_called=["aortic stenosis"])], right=[])
+        got = self.save(entry)
+        self.assertTrue(got["saved"], got)
+        self.assertEqual(got["same_or_different"][0]["closest"][0]["topic"], "tight-outflow-fainting")
+
+
 class OlderVersionTest(RecordCase):
     def test_the_last_release_still_opens_it(self):
         """Every new kind of line is skipped by v0.6.2: no problems, the same misses, and no file of the student's changed."""

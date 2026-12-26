@@ -14,7 +14,7 @@ Text is all it needs, so quotes and symbols in an answer are safe. Leave out wha
 
   answer   result CORRECT, GUESSED, HINT or WRONG. "follow_up": true for a second question on the same point: kept, not scored.
            Always: subject, topic, result, question, answer, why, note, graded_by; sure if the settings ask for it.
-           Also, on a new topic: system, rule. On a topic's first miss: system, picked, rule, reason.
+           Also, on a new topic: system, rule, also_called (2 or 3 other names for it). On a topic's first miss: system, picked, rule, reason.
            result GAP: topic is every name you searched for, split by " | ".
   topic    {"new": code, "same_as": code} or {"new": code, "same_as": null}. Settles whether a new topic is one that's already there.
            "different_from": code, with "same_as": null, for one older code in particular.
@@ -24,7 +24,7 @@ Text is all it needs, so quotes and symbols in an answer are safe. Leave out wha
   fix      {"topic": code, "result": the right grade}, plus "id" for an older answer. "result": "VOID" takes an answer back.
            The first line stays in the log; the correction is added under it.
   exam     a practice exam, quiz or real score: subject, exam, date, kind (form, quiz or real), score, timed, looked_up, conditions,
-           habit, misses [{q, system, topic, picked, rule, reason, reason_by}], right [codes]. All of it is saved, or none.
+           habit, misses [{q, system, topic, picked, rule, reason, reason_by, also_called}], right [codes]. All of it is saved, or none.
   habit    {"text": "the one habit to change next time"}
 
 Any other program can call save() with the same entries and gets the same answers back, so every AI follows the same rules.
@@ -105,10 +105,12 @@ def marks(*texts):
     return {f" {w} " for w in ws} | {f" {w} "[i:i + 3] for w in ws for i in range(len(w))}
 
 
-def closest(code, rule, rules, n=CLOSEST):
+def closest(code, rule, rules, n=CLOSEST, also=None):
     """The topics most like this one, nearest first. Rare words count for more. Nothing here decides that two are the
-    same: a renamed topic and a new one can score alike, so the AI compares what each one tests."""
-    known = {k: marks(k, v) for k, v in rules.items() if k != code}
+    same: a renamed topic and a new one can score alike, so the AI compares what each one tests. `also` holds the other
+    names topics were given: two tutors rarely word a topic alike, but both know what the textbook calls it."""
+    also = also or {}
+    known = {k: marks(k, v, *also.get(k, [])) for k, v in rules.items() if k != code}
     share = collections.Counter(m for s in known.values() for m in s)
 
     def size(s):
@@ -117,7 +119,7 @@ def closest(code, rule, rules, n=CLOSEST):
     def worth(m):
         return math.log(1 + len(known) / max(1, share[m])) ** 2
 
-    mine = marks(code, rule)
+    mine = marks(code, rule, *also.get(code, []))
     ranked = sorted(((sum(worth(m) for m in mine & s) / (size(mine) * size(s)), k) for k, s in known.items()), key=lambda x: (-x[0], x[1]))
     return [k for score, k in ranked[:n] if score > 0]
 
@@ -220,9 +222,25 @@ def add_topic_line(line):
     append(lacuna.ROOT / lacuna.TOPICS, line + "\n", TOPICS_HEAD)
 
 
+def names_given(a):
+    """The other names sent for a topic, as a list or as text."""
+    x = a.get("also_called")
+    x = x if isinstance(x, list) else re.split(r"[,|]", flat(x))
+    return list(dict.fromkeys(y for y in (bar(n).replace(",", " ") for n in x) if y))[:6]
+
+
+def keep_names(code, a, R):
+    """Note a topic's other names, so it's found when it comes back under one of them."""
+    new = [x for x in names_given(a) if x.lower() not in (y.lower() for y in R.also.get(code, []))]
+    if new:
+        with contextlib.suppress(OSError):               # only a help in finding topics: never report the answer as lost over this
+            add_topic_line(f"- ALSO | {code} | {', '.join(new)}")
+        R.also.setdefault(code, []).extend(new)
+
+
 def ask_about(code, R, rules, system):
     """Note that a new topic hasn't been compared yet, and return the topics to compare it with."""
-    names, systems = closest(code, rules.get(code, ""), rules), dict(systems_of(R), **{code: system})
+    names, systems = closest(code, rules.get(code, ""), rules, also=R.also), dict(systems_of(R), **{code: system})
     ask = offer(code, names, rules, systems)
     if not names and "also_there" not in ask:
         return None
@@ -281,7 +299,7 @@ def result_line(cfg, R, a, topic, result):
             need.update(picked=get["picked"], reason=get["reason"])
         gone = [k for k, v in need.items() if not v]
         if gone:
-            like = closest(topic, " ".join(get.values()), rules_of(R), 5) if topic not in R.known else []
+            like = closest(topic, " ".join(get.values()), rules_of(R), 5, {**R.also, topic: names_given(a)}) if topic not in R.known else []
             why = "hasn't been missed before" if topic in R.known else "is a new topic"
             problems.append(f"'{topic}' {why}, so this also needs: {', '.join(gone)}."
                             + (f" Or use the code of one that's already there: {', '.join(like)}" if like else ""))
@@ -342,12 +360,15 @@ def answer(cfg, R, a):
     if not subject:
         raise NotSaved("subject is missing")
     path, n = write_log(subject, f"{line}\n{kept}")
+    if new and not names_given(a) and topic not in R.also:
+        missing.append("also_called")
     out = dict(saved=True, id=f"{lacuna.log_name(path)}:{n}", topic=topic)
     if topic != typed:
         out["note"] = f"{typed} was joined to {topic}, so it's saved there"
     if missing:
         out["missing"] = missing
-    odd = unknown(a, "action subject topic result question answer why note graded_by sure system picked rule reason detail follow_up followup follow-up followUp")
+    keep_names(topic, a, R)
+    odd = unknown(a, "action subject topic result question answer why note graded_by sure system picked rule reason detail also_called follow_up followup follow-up followUp")
     if odd:
         out["ignored"] = f"unknown field(s): {', '.join(odd)}"
     if warn:
@@ -450,11 +471,12 @@ def builds_on(cfg, R, a):
         return dict(saved=True, already=True, topic=code)
     near = dict.fromkeys([system, *(s for x, s in systems_of(R).items() if x in sent)])
     append(path, f"- BUILDS-ON | {code} | {system} | {rule} | {', '.join(supports)}\n" + looked(near), BASICS_HEAD)
+    keep_names(code, a, R)
     out = dict(saved=True, topic=code)
     if code in every:
         return dict(out, note="They've missed this already, so its path is on the Dashboard now")
     rules = rules_of(R)
-    names = [k for k in closest(code, rule, rules, 4 + len(supports)) if k not in supports][:4]
+    names = [k for k in closest(code, rule, rules, 4 + len(supports), R.also) if k not in supports][:4]
     if names:
         out["closest"] = [dict(topic=k, tests=rules[k][:160], status=every.get(k, "").lower()) for k in names]
         out["check"] = f"If one of these is the same basic under another name, send no: true for {code} and use that one"
@@ -593,7 +615,7 @@ def exam(cfg, R, a):
     known = "action subject exam source date kind score timed looked_up conditions habit misses right"
     problems += [f"unknown field '{k}' (use {', '.join(known.split())})" for k in unknown(a, known)]
     misses = [dict({k: v for k, v in m.items() if k != "picked_to_answer"}, picked=m.get("picked") or m.get("picked_to_answer")) for m in misses]
-    known = "q system topic picked rule reason reason_by"
+    known = "q system topic picked rule reason reason_by also_called"
     problems += [f"miss {i}: unknown field '{k}' (use {', '.join(known.split())})" for i, m in enumerate(misses, 1) for k in unknown(m, known)]
     for file, dates in (("misses.csv", R.unclear), ("exams.csv", R.exams_unclear)):
         if dates:
@@ -714,6 +736,8 @@ def exam(cfg, R, a):
 
     if skipped:
         notes.append(("they looked things up, so right answers don't count: " if looked else "no credit, because it was also missed on this exam or never missed before: ") + ", ".join(skipped))
+    for m in misses:
+        keep_names(lacuna.one_name(code_of(m.get("topic")), R.same), m, R)
     asks = [x for x in (ask_about(c, R, rules, next(r["system"] for r in rows if r["concept"] == c)) for c in dict.fromkeys(new)) if x]
     if asks:
         out["same_or_different"] = asks

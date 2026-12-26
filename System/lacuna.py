@@ -644,6 +644,16 @@ def topic_choices():
     return same, different, waiting, "" if text is not None else f"{TOPICS} can't be opened, so topics you joined show separately"
 
 
+def other_names(same):
+    """{topic code: the other names it was given}, for finding a topic that comes back under one of them."""
+    path, out = ROOT / TOPICS, {}
+    for line in ((read_text(path) if path.exists() else "") or "").splitlines():
+        m = re.match(r"- ALSO \| ([^|]+) \| (.+)$", clean_line(line))
+        if m:
+            out.setdefault(one_name(m.group(1).strip(), same), []).extend(x.strip() for x in m.group(2).split(",") if x.strip())
+    return out
+
+
 def flat(x):
     """One line of clean text, whatever was sent: no line breaks, control characters or broken emoji."""
     text = "" if x is None else str(x)
@@ -703,7 +713,7 @@ DETAIL = re.compile(r"^\s+(Q|Said|Note): (.*)$")
 
 class Record:
     """Everything the student's record says, read once: see read()."""
-    basics, looked = {}, {}
+    basics, looked, also = {}, {}, {}
 
 
 def read(cfg):
@@ -711,6 +721,7 @@ def read(cfg):
     passages the tutor used), basics/looked (Root Gaps, see basics.py), same/different/waiting (one name per topic) and ledger_ok (misses.csv could be opened)."""
     R = Record()
     R.same, R.different, R.waiting, problem = topic_choices()
+    R.also = other_names(R.same)
     errors, results, sessions, gaps = [], [], [], []
     if problem:
         errors.append(problem)
