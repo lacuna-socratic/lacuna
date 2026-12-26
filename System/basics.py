@@ -14,24 +14,32 @@ SHOWN = 3                           # paths on the Dashboard
 IN_ONE = 12                         # topics in one picture
 
 
-def read(text, name):
-    """({basic: dict(system, rule, supports, no)}, {system: the last day someone looked}), with today's name for every topic."""
-    links, looked = {}, {}
-    for line in text.splitlines():
-        kind, *f = [x.strip() for x in line.strip().lstrip("-*").split(" | ")]
-        if kind == "BUILDS-ON" and len(f) >= 4:
-            code = name(f[0])
-            old = links.get(code) if f[0] != code else None               # two basics that were joined: keep what rests on either
-            rests = [name(x.strip()) for x in f[3].split(",") if x.strip()]
-            links[code] = dict(system=f[1], rule=f[2], no=False, supports=[x for x in dict.fromkeys([*(old["supports"] if old else []), *rests]) if x != code])
-        elif kind == "NO" and f:
-            links.setdefault(name(f[0]), dict(system="", rule="", supports=[]))["no"] = True
+def read(text, name, clean=str.strip):
+    """({basic: dict(system, rule, supports, no, codes)}, {system: the last day someone looked}, [lines that can't be read]),
+    with today's name for every topic. The last line about a code counts. Two basics that were joined later are one: it keeps
+    what rests on either, and a no to one is a no."""
+    said, looked, odd = {}, {}, []
+    for n, line in enumerate(text.splitlines(), 1):
+        kind, *f = [x.strip() for x in clean(line).lstrip("-* ").split("|")]
+        if kind == "BUILDS-ON" and len(f) >= 4 and f[0]:
+            said[f[0]] = dict(system=f[1], rule=" | ".join(f[2:-1]), no=False, supports=[x.strip() for x in f[-1].split(",") if x.strip()])
+        elif kind == "NO" and f and f[0]:
+            said[f[0]] = dict(said.get(f[0]) or dict(system="", rule="", supports=[]), no=True)
         elif kind == "LOOKED" and len(f) >= 2:
             try:
                 looked[f[1]] = max(dt.date.fromisoformat(f[0]), looked.get(f[1], dt.date.min))
             except ValueError:
-                pass
-    return links, looked
+                odd.append(n)
+        elif kind in ("BUILDS-ON", "NO", "LOOKED"):
+            odd.append(n)
+    links = {}
+    for raw, v in said.items():
+        code = name(raw)
+        old = links.get(code) or dict(system="", rule="", supports=[], no=False, codes=[])
+        own = v if name(raw) == raw or not old["rule"] else old                              # the name it goes by now says what it is
+        links[code] = dict(system=own["system"], rule=own["rule"], no=old["no"] or v["no"], codes=[*old["codes"], raw],
+                           supports=[x for x in dict.fromkeys([*old["supports"], *(name(x) for x in v["supports"])]) if x != code])
+    return links, looked, odd
 
 
 def rests_on_itself(basic, supports, links):
@@ -72,8 +80,9 @@ def in_order(live, links, cs):
 
 
 def to_check(links, every, live, asked_today):
-    """The one new basic to ask cold today, or None. The one under the student's most important gap comes first."""
-    if any(b in asked_today for b in links):
+    """The one new basic to ask cold today, or None. The one under the student's most important gap comes first.
+    `asked_today` holds the codes as they were saved, so a basic joined to another topic since still counts."""
+    if any(x in asked_today for b, v in links.items() for x in (b, *v["codes"])):
         return None
     known, rank = {c["slug"] for c in every}, {c["slug"]: i for i, c in enumerate(live) if c["status"] in (*OPEN, "Retesting")}
     waiting = [(min(rank[x] for x in v["supports"] if x in rank), b) for b, v in links.items()
@@ -174,7 +183,7 @@ def for_brief(links, looked, every, live, asked_today, today, tests, nice):
     if code:
         v = links[code]
         b += ["", "CHECK THIS BASIC COLD FIRST (one question, no warning, and don't say what rests on it until it's saved)",
-              f"- [{code}] {v['rule']} UNDER: {', '.join(v['supports'])}."]
+              f"- [{code}] {v['rule']} UNDER: {', '.join(x for x in v['supports'] if any(c['slug'] == x for c in cs))}."]
     found = paths(links, cs, live)
     if found:
         b += ["", "STUDY PATHS (tell the student where they are on one, and draw it when they ask what to study)"]

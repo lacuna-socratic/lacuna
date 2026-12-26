@@ -149,14 +149,19 @@ def lost_in(text):
     end = len(mine)
     while end > top and not mine[end - 1]:
         end -= 1
+    whole = [[x.strip() for x in as_now(p).strip().split("\n")] for p in files]
+    if mine[top:end] in whole and not any(old == mine[top:end] != now for now, old in got):      # made by this version, which keeps every raised number
+        return {}, []
     exact = [now for now, old in got if old == mine[top:end]]
     if exact and all(now == exact[0] for now in exact):
         return {top + i: b for i, (a, b) in enumerate(zip(mine[top:end], exact[0])) if a != b}, []
-    return {}, suspects(mine, max(got, key=lambda g: (len(set(mine) & {*g[0], *g[1]}), g[0] != g[1])))
+    near = max(range(len(got)), key=lambda i: (len(set(mine) & {*got[i][0], *got[i][1]}), got[i][0] != got[i][1]))
+    return {}, suspects(mine, got[near], set(whole[near]))
 
 
-def suspects(mine, read):
-    """[(line, what the original has)] for lines of an edited note that may have lost a raised number."""
+def suspects(mine, read, right):
+    """[(line, what the original has)] for lines of an edited note that may have lost a raised number. `right` are the lines
+    as this version reads them, footnotes and diagrams included."""
     def numbers(x):
         return set(re.findall(r"(?<!\d)(?:\d+[-\u2212\u2013]\d+|\d{2,})(?!\d)", x))
 
@@ -172,6 +177,8 @@ def suspects(mine, read):
                 lost.setdefault(x, []).append((set(re.findall(r"[^\W\d_]{2,}", a)), b))
     out = []
     for n, x in enumerate(mine):
+        if x in right and x not in whole:
+            continue
         words = set(re.findall(r"[^\W\d_]{2,}", x))
         # The same line, or one of theirs with that number: not when it also stands in the original as it is, unless the words fit.
         found = whole.get(x) or next((b for d in sorted(numbers(x) & set(lost)) for ws, b in lost[d][:50] if d not in fine or ws & words), None)
@@ -185,6 +192,14 @@ def read_both(p):
     try:
         return both(p)
     except Exception as e:                               # locked or damaged since
+        raise LookupError(p.name) from e
+
+
+def as_now(p):
+    """What this version makes of a file."""
+    try:
+        return CONVERT[p.suffix.lower()](p) or ""
+    except Exception as e:
         raise LookupError(p.name) from e
 
 

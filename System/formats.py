@@ -64,7 +64,7 @@ def opened(path):
 
 def tree(z, name):
     raw = z.read(name)
-    if b"<!ENTITY" in raw[:4000]:                        # no Office file has these; one that does is a trap
+    if b"<!ENTITY" in raw:                        # no Office file has these; one that does is a trap
         raise ValueError("unexpected XML")
     root = ET.fromstring(raw)
     for e in list(root.iter()):                          # a second copy of the same words, kept for older programs
@@ -200,6 +200,10 @@ def is_raised(run):
         return False
 
 
+def whole_number(x):
+    return int(x) if x.isdecimal() and len(x) < 10 else 0
+
+
 def line_of(e, up):
     """The text of one paragraph of a slide, with a fraction written (a)/(b). `up` holds the pieces that are raised."""
     if tag(e) == "t":
@@ -217,24 +221,21 @@ def diagram(root):
     """The text of a SmartArt diagram, each point under the one it hangs from."""
     points = {attr(p, "modelId"): p for p in root.iter() if tag(p) == "pt" and attr(p, "type") in ("", "node", "asst", "doc")}
     under, inside = {}, set()
-    for c in sorted((c for c in root.iter() if tag(c) == "cxn" and attr(c, "type") in ("", "parOf")), key=lambda c: int(attr(c, "srcOrd") or 0)):
+    for c in sorted((c for c in root.iter() if tag(c) == "cxn" and attr(c, "type") in ("", "parOf")), key=lambda c: whole_number(attr(c, "srcOrd"))):
         if attr(c, "srcId") in points and attr(c, "destId") in points:
             under.setdefault(attr(c, "srcId"), []).append(attr(c, "destId"))
             inside.add(attr(c, "destId"))
     out, seen = [], set()
-
-    def walk(k, depth):
+    todo = [(k, 0) for k in reversed([*(k for k in points if k not in inside), *points])]
+    while todo:
+        k, depth = todo.pop()
         if k in seen:
-            return
+            continue
         seen.add(k)
         said = " ".join(t for _, t in paragraphs(points[k])) if attr(points[k], "type") != "doc" else ""
         if said:
             out.append("  " * min(depth, 6) + "- " + said)
-        for x in under.get(k, []):
-            walk(x, depth + bool(said))
-
-    for k in [*(k for k in points if k not in inside), *points]:
-        walk(k, 0)
+        todo += [(x, depth + bool(said)) for x in reversed(under.get(k, []))]
     return "\n".join(out)
 
 
@@ -243,7 +244,10 @@ def frame(e, z, rels, n, lost):
     for x in e.iter():
         if tag(x) == "relIds":
             part = rels.get(attr(x, "dm"), ("",))[0]
-            said = diagram(tree(z, part)) if part in z.namelist() else ""
+            try:
+                said = diagram(tree(z, part)) if part in z.namelist() else ""
+            except (ValueError, ET.ParseError):          # a damaged diagram mustn't cost them the slides
+                said = ""
             if not said:
                 lost.append(f"a diagram on slide {n}")
             return said
@@ -260,8 +264,11 @@ def paragraphs(shape):
     for p in shape.iter():
         if tag(p) == "p":
             up = {t for run in p.iter() if tag(run) == "sup" or (tag(run) in ("r", "fld") and is_raised(run)) for t in run.iter() if tag(t) == "t"}
-            text = settle(line_of(p, up)).strip()
-            level = next((int(attr(x, "lvl") or 0) for x in p if tag(x) == "pPr"), 0)
+            try:
+                text = settle(line_of(p, up)).strip()
+            except RecursionError:                       # only a damaged file nests this deep
+                text = settle("".join(UP + (t.text or "") + DOWN if t in up else t.text or "" for t in p.iter() if tag(t) == "t")).strip()
+            level = next((whole_number(attr(x, "lvl")) for x in p if tag(x) == "pPr"), 0)
             if text:
                 out.append((level, text))
     return out
@@ -380,7 +387,7 @@ def inherited(high, based):
 
 
 WORD_FRACTION = re.compile(r"<m:f>|</m:f>|<m:type m:val=[\"']noBar[\"'] ?/>|</?m:num>|</?m:den>")
-WORD_NOTE = re.compile(r"<w:(foot|end)noteReference (?:[^>]*? )?w:id=[\"'](-?\d+)[\"'][^>]*>")
+WORD_NOTE = re.compile(r"<w:(foot|end)noteReference (?:[^<>]*? )?w:id=[\"'](-?\d+)[\"'][^<>]*>")
 
 
 def fractions(xml):
@@ -402,13 +409,25 @@ def fractions(xml):
     return WORD_FRACTION.sub(step, xml) if "<m:num>" in xml else xml
 
 
+def word_notes(xml, kind):
+    """{a footnote's or endnote's number in the file: what it says}."""
+    out = {}
+    for x in xml.split(f"<w:{kind}note ")[1:]:
+        head, _, body = x.partition(">")
+        name = re.search(r"(?:^|\s)w:id=[\"'](-?\d+)[\"']", head)
+        said, end, _ = body.partition(f"</w:{kind}note>")
+        if name and end:
+            out[name.group(1)] = said
+    return out
+
+
 def from_docx(path):
     with opened(path) as z:
         def part(name):
             return z.read(f"word/{name}.xml").decode("utf8", errors="ignore") if f"word/{name}.xml" in z.namelist() else ""
 
         xml, looks = z.read("word/document.xml").decode("utf8", errors="ignore"), part("styles")
-        kept = {kind: dict(re.findall(rf"<w:{kind}note (?:[^>]*? )?w:id=[\"'](-?\d+)[\"'][^>]*>(.*?)</w:{kind}note>", part(f"{kind}notes"), re.S)) for kind in ("foot", "end")}
+        kept = {kind: word_notes(part(f"{kind}notes"), kind) for kind in ("foot", "end")}
     styles = raising_styles(looks) if "superscript" in looks else set()
     if only_raised:
         return word_text(xml, styles)
@@ -421,7 +440,7 @@ def from_docx(path):
         return f" [{'end ' if m.group(1) == 'end' else ''}{n}]"
 
     # A note's number is raised on the page. Here it's in brackets, so it can't pass for a power.
-    xml = WORD_NOTE.sub(mark, re.sub(r"<w:rPr>(?:(?!</w:rPr>).)*</w:rPr>\s*(?=<w:(?:foot|end)noteReference )", "", xml, flags=re.S))
+    xml = WORD_NOTE.sub(mark, re.sub(r"<w:rPr>(?:(?!</?w:rPr>).)*</w:rPr>\s*(?=<w:(?:foot|end)noteReference )", "", xml, flags=re.S))
     text = word_text(fractions(xml), styles)
     said = [f"{'Footnote' if kind == 'foot' else 'Endnote'} {n}: " + " ".join(word_text(fractions(kept[kind][k]), styles).split()) for kind in order for k, n in order[kind].items()]
     lost = [what for sign, what in (("<c:chart ", "a chart"), ("<o:OLEObject ", "an embedded object"), ("<dgm:relIds ", "a diagram")) if sign in xml]
@@ -479,7 +498,7 @@ def from_odt(path):
         for c in e:
             t = tag(c)
             if t == "h":
-                out.append("#" * min(6, int(attr(c, "outline-level") or 1) + 1) + " " + settle(words(c)).strip())
+                out.append("#" * min(6, (whole_number(attr(c, "outline-level")) or 1) + 1) + " " + settle(words(c)).strip())
             elif t == "p":
                 out.append(("  " * (depth - 1) + "- " if depth else "") + settle(words(c)).strip())
             elif t == "table":
@@ -667,7 +686,9 @@ TAGS = set("""html head body title meta link base script style noscript template
     path g rect circle ellipse line polyline polygon text tspan defs use symbol image desc clippath lineargradient radialgradient stop marker
     math mi mn mo ms mtext mspace mrow mfrac msqrt mroot msup msub msubsup munder mover munderover mtable mtr mtd mstyle mpadded mphantom
     menclose mfenced merror semantics annotation""".split())
-OPENS = re.compile(r"""<(?:[!?]|(/?)([A-Za-z][\w:.-]*)((?:[^<>"']|"[^"<]*"|'[^'<]*')*)>|(/?)([A-Za-z][\w:.-]*)([^<>]*)>)?""")
+# A name is matched whole or not at all (?!...), so a long run of letters is quick. A setting's text may hold a "<", up to a length.
+SETTING = r"""=\s*"[^"]{0,2000}"|=\s*'[^']{0,2000}'|=(?!\s*["'])|[^<>"'=]|"[^"<]*"|'[^'<]*'"""
+OPENS = re.compile(r"<(?:[!?]|(/?)([A-Za-z][\w:.-]*)(?![\w:.-])((?:" + SETTING + r")*)>|(/?)([A-Za-z][\w:.-]*)(?![\w:.-])([^<>]*)>)?")
 
 
 def real_tags(t):
@@ -683,7 +704,7 @@ def real_tags(t):
         # "a <b and c> d" is a comparison: real settings have an =, or the tag has none.
         if not known or (len(name) == 1 and more.strip(" /\r\n\t") and "=" not in more):
             return "&lt;" + m.group(0)[1:]
-        return "<" + m.group(0)[1:-1].replace(">", "&gt;") + ">"
+        return "<" + m.group(0)[1:-1].replace("<", "&lt;").replace(">", "&gt;") + ">"
 
     return OPENS.sub(step, t)
 
