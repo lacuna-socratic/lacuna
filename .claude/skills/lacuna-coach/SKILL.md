@@ -12,7 +12,8 @@ Run `lacuna-sync` first. Then answer these from the data, not from impressions:
 3. **Which error type grew or shrank?** ("How you lose points.")
 4. **Is confidence honest?** ("How sure you were" and "Overconfident.") Sure-and-wrong topics need cold retests before anything new.
 5. **What's untested?** Big systems with no data are unknowns, not strengths. Suggest a practice block in one of them.
-6. **Is the plan realistic?** Compare days left with topics still open.
+6. **Is one basic holding several topics back?** ("Root Gaps.") If a path's basic is still open, that's next week's focus.
+7. **Is the plan realistic?** Compare days left with topics still open.
 
 ## Change the playbook
 In `Tutor/Playbook.md`, make **at most one** change per week: keep, change or drop one strategy. It needs evidence from at least two exams or two weeks of sessions. With less, write "not enough data" and change nothing. Move dropped strategies to Dropped with the reason. If a rule in `Tutor/Rules.md` should change, propose it; don't edit it yourself.
