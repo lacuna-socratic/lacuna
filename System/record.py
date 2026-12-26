@@ -352,8 +352,8 @@ def answer(cfg, R, a):
         out["ignored"] = f"unknown field(s): {', '.join(odd)}"
     if warn:
         out["check"] = warn
-    if new:
-        rules = dict(rules_of(R), **{topic: bar(a.get("rule")) or R.basics.get(topic, {}).get("rule", "")})
+    if new and topic not in R.basics:                    # a linked basic was compared when it was linked
+        rules = dict(rules_of(R), **{topic: bar(a.get("rule"))})
         ask = ask_about(topic, R, rules, line.split(" | ")[2])
         if ask:
             out["same_or_different"] = ask
