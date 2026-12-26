@@ -715,6 +715,12 @@ class StrayQuoteTest(RecordCase):
         self.assertNotIn("can't be read", out)
         self.assertEqual((got[1], got[4]), (("Open", 0, 1), ("Open", 0, 1)))
 
+    def test_swallowed_rows_with_the_last_cell_missing(self):
+        rows = ['m1,2026-12-01,im,Form 1,1,cardio,topic-1,a → b,rule 1,knowledge,student,"1.0', "m2,2026-12-02,im,Form 1,2,cardio,topic-2,a → b,rule 2,knowledge,student",
+                'm3,2026-12-03,im,Form 1,3,cardio,topic-3,a → b,rule 3,knowledge,student"', "m4,2026-12-04,im,Form 1,4,cardio,topic-4,a → b,rule 4,knowledge,student,1.0"]
+        (self.v.dir / "System/misses.csv").write_bytes((self.HEAD + "\r\n".join(rows) + "\r\n").encode("utf8"))
+        self.assertIn("misses.csv line 2", self.check()[0])
+
     def test_a_line_in_a_cell_that_starts_with_a_date(self):
         self.ledger('"picked\n2026-01-01, then b",rule 2')
         out, got = self.check()

@@ -61,9 +61,18 @@ def that_count(texts, up):
 
 
 def not_halves(texts, up):
-    """(which raised pieces are left to mark, those that are a fraction): 1 with a raised 1/2 could be 1\u00bd or a power."""
-    half = [i for i, high in enumerate(up) if high and HALF.fullmatch(texts[i].strip())]
-    return [high and i not in half for i, high in enumerate(up)], half
+    """(which raised pieces are left to mark, {where a raised fraction starts: its text}): 1 with a raised 1/2 could be 1\u00bd
+    or a power. The fraction can come in pieces."""
+    left, half, i = list(up), {}, 0
+    while i < len(up):
+        end = i
+        while end < len(up) and up[end]:
+            end += 1
+        said = "".join(texts[i:end]).strip()
+        if HALF.fullmatch(said):
+            left[i:end], half[i] = [False] * (end - i), said
+        i = max(end, i + 1)
+    return left, half
 
 
 def fraction(texts, small, up):
@@ -91,16 +100,16 @@ def with_places(pages, places):
         return pages, []
     out, unsure = [], []
     for n, (text, words) in enumerate(zip(pages, found), 1):
-        words, halves = joined(words)
-        text, odd = place(text, words)
+        rows, halves = joined(words)
+        text, odd = place(text, rows)
         out.append(text)
         unsure += [(n, x) for x in halves + odd]
     return out, unsure
 
 
 def joined(words):
-    """([(a word as the reader joins it, the same with its raised parts marked)], [words that end in a raised fraction]).
-    pdftotext gives 10, 9 and /L as three."""
+    """([[(a word as the reader joins it, the same with its raised parts marked)] for each line across the page], [words that
+    end in a raised fraction]). pdftotext gives 10, 9 and /L as three."""
     band = max(0.05, statistics.median(w[3] - w[1] for w in words)) if words else 1
 
     def rows(w):
@@ -126,9 +135,16 @@ def joined(words):
         while chain[-1] in after and after[chain[-1]] not in chain:
             chain.append(after[chain[-1]])
         right, half = marked([words[j] for j in chain])
-        out.append(("".join(words[j][4] for j in chain), right))
-        halves += [out[-1][0]] if half else []
-    return out, halves
+        tall = max((words[j] for j in chain), key=lambda w: w[3] - w[1])
+        out.append((tall[3], tall[3] - tall[1], words[i][0], ("".join(words[j][4] for j in chain), right)))
+        halves += [out[-1][3][0]] if half else []
+    lines, foot = [], None
+    for low, high, x, word in sorted(out):               # by where its foot is, so two columns side by side are one line
+        if foot is None or low - foot > 0.3 * high:
+            lines.append([])
+            foot = low
+        lines[-1].append((x, word))
+    return [[word for _, word in sorted(line)] for line in lines], halves
 
 
 def marked(chain):
@@ -140,24 +156,37 @@ def marked(chain):
         if size >= BIGGEST:
             base = w
     small = [w[3] - w[1] < BIGGEST * (base[3] - base[1]) for w in chain]
+    up, half = not_halves([w[4] for w in chain], up)
     up = [high and not fraction([w[4] for w in chain[i:i + 3]], small[i:i + 3], up[i:i + 3]) for i, high in enumerate(up)]
     up = that_count([w[4] for w in chain], up)
-    up, half = not_halves([w[4] for w in chain], up)
     return settle("".join(UP + w[4] + DOWN if high else w[4] for w, high in zip(chain, up))), bool(half)
 
 
-def place(text, words):
-    """(the page's text with each raised number written in, those that couldn't be placed). A word that also stands on the page
-    without anything raised is changed only where the words beside it tell the two apart. The reader can also split the raised
-    one and glue a sign to a real one (10 9, and 109%), so the numbers of each can match by chance: then the words beside decide too."""
+def with_starts(text):
+    """[(where it starts, a line)]."""
+    at, out = 0, []
+    for line in text.split("\n"):
+        out.append((at, line))
+        at += len(line) + 1
+    return out
+
+
+def place(text, rows):
+    """(the page's text with each raised number written in, those that couldn't be placed). `rows` are the lines across the
+    page, from joined(). A word that also stands on the page without anything raised is changed only where the whole line
+    tells the two apart. The reader can also split the raised one and glue a sign to a real one (10 9, and 109%), so the
+    numbers of each can match by chance: then the line decides too."""
+    words = [w for row in rows for w in row]
     if all(plain == right for plain, right in words):
         return text, []
-    readings, beside = collections.defaultdict(collections.Counter), collections.defaultdict(set)
-    for i, (plain, right) in enumerate(words):
+    readings, same = collections.defaultdict(collections.Counter), collections.defaultdict(list)
+    for plain, right in words:
         readings[plain][right] += 1
-        beside[words[i - 1][0] if i else "", plain, words[i + 1][0] if i + 1 < len(words) else ""].add(right)
-    tokens = list(re.finditer(r"\S+", text))
-    there, done = collections.Counter(m.group(0) for m in tokens), collections.Counter()
+    for row in rows:
+        same[tuple(plain for plain, _ in row)].append([right for _, right in row])
+    lines = [[(at + m.start(), m.group(0)) for m in re.finditer(r"\S+", line)] for at, line in with_starts(text)]
+    there, done = collections.Counter(x for line in lines for _, x in line), collections.Counter()
+    printed = collections.Counter(tuple(x for _, x in line) for line in lines)
     ours = collections.Counter(plain for plain, _ in words)
     extra = set(ours - there) | set(there - ours)        # what the two readings don't have in common
     glued = "\n".join(extra)
@@ -167,18 +196,19 @@ def place(text, words):
         return there[plain] == ours[plain] and len(plain) < 40 and plain not in glued and not any(x in extra for x in pieces)
 
     out, at = [], 0
-    for i, m in enumerate(tokens):
-        plain = m.group(0)
-        ways = readings.get(plain)
-        if not ways or set(ways) == {plain}:
-            continue
-        if len(ways) > 1 or not certain(plain):
-            ways = beside.get((tokens[i - 1].group(0) if i else "", plain, tokens[i + 1].group(0) if i + 1 < len(tokens) else ""), ())
-        if len(ways) == 1:
-            right = next(iter(ways))
-            done[right] += 1
-            out += [text[at:m.start()], right]
-            at = m.end()
+    for line in lines:
+        key = tuple(x for _, x in line)
+        whole = same.get(key, [])
+        sure = whole and len(whole) == printed[key] and all(x == whole[0] for x in whole)
+        for i, (start, plain) in enumerate(line):
+            ways = readings.get(plain)
+            if not ways or set(ways) == {plain}:
+                continue
+            right = next(iter(ways)) if len(ways) == 1 and certain(plain) else whole[0][i] if sure else None
+            if right:
+                done[right] += 1
+                out += [text[at:start], right]
+                at = start + len(plain)
     odd = [right for plain, ways in readings.items() for right, n in ways.items() if right != plain and done[right] < n]
     return "".join(out) + text[at:], odd
 
@@ -212,7 +242,8 @@ def by_piece(page):
             base = (said, *(base[1:] if less else (y, size)))
         elif said and base:                              # only a space or a new line
             base = (said, *base[1:])
+    ups, half = not_halves([p[0] for p in pieces], ups)
+    odd += [re.split(r"\s", pieces[i - 1][0])[-1] + said for i, said in half.items()]
     ups = [up and not fraction([p[0] for p in pieces[i:i + 3]], small[i:i + 3], ups[i:i + 3]) for i, up in enumerate(ups)]
-    ups, half = not_halves([p[0] for p in pieces], that_count([p[0] for p in pieces], ups))
-    odd += [re.split(r"\s", pieces[i - 1][0])[-1] + pieces[i][0].strip() for i in half]
+    ups = that_count([p[0] for p in pieces], ups)
     return settle("".join(UP + p[0].rstrip() + DOWN + p[0][len(p[0].rstrip()):] if up else p[0] for p, up in zip(pieces, ups))), odd

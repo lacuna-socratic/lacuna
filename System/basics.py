@@ -20,9 +20,9 @@ def read(text, name, clean=str.strip):
     what rests on either, and a no to one is a no."""
     said, looked, odd = {}, {}, []
     for n, line in enumerate(text.splitlines(), 1):
-        kind, *f = [x.strip() for x in clean(line).lstrip("-* ").split("|")]
-        if kind == "BUILDS-ON" and len(f) >= 4 and f[0]:
-            said[f[0]] = dict(system=f[1], rule=" | ".join(f[2:-1]), no=False, supports=[x.strip() for x in f[-1].split(",") if x.strip()])
+        kind, *f = [x.strip() for x in clean(line).lstrip("-* ").rstrip("| ").split("|")]
+        if kind == "BUILDS-ON" and len(f) == 4 and all(f):
+            said[f[0]] = dict(system=f[1], rule=f[2], no=False, supports=[x.strip() for x in f[3].split(",") if x.strip()])
         elif kind == "NO" and f and f[0]:
             said[f[0]] = dict(said.get(f[0]) or dict(system="", rule="", supports=[]), no=True)
         elif kind == "LOOKED" and len(f) >= 2:

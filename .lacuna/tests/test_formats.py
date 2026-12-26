@@ -259,6 +259,7 @@ class LeftOutTest(FileCase):
                            ("<p>a<my-tag>b</my-tag> c<o:p></o:p></p>", "ab c"), ("<p>pH < 7.1 and HCO3 <10</p>", "pH < 7.1 and HCO3 <10"),
                            ("<p title='a > b'>text</p><img alt='x>y' src=1>", "text"),
                            ('<p title="K <3.5 mEq/L">text</p><img alt="Na <120 & <b>K</b>" src=1> end', "text\n end"), ("<abbr title = 'a<b>c'>x</abbr>", "x"),
+                           ('<p>HR <age = "<120 bpm" and RR >20 end</p>', 'HR <age = "<120 bpm" and RR >20 end'),
                            ('<p>say "Na <120" and K <3 or "x"</p>', 'say "Na <120" and K <3 or "x"')):
             self.assertEqual(formats.from_html_text(page), want, page)
 

@@ -530,10 +530,10 @@ def left_open(text, table, mark):
     if '"' not in text:
         return False
     def a_row(r, i):
-        """Whether a line inside a cell is a row that got swallowed. One that only starts with a date has too few columns after it."""
+        """Whether a line inside a cell is a row that got swallowed. One that only starts with a date has few columns after it."""
         lines, width = r[i].split("\n"), len(table[0])
         rest = sum(c.count(mark) + 1 for c in r[i + 1:])
-        return any(ROW_START.match("\n" + x) and x.count(mark) + (rest if n == len(lines) else 0) >= width - 1 for n, x in enumerate(lines[1:], 2))
+        return any(ROW_START.match("\n" + x) and x.count(mark) + (rest if n == len(lines) else 0) >= 0.7 * (width - 1) for n, x in enumerate(lines[1:], 2))
 
     if any("\n" in c and ROW_START.search(c) and (len(r) != len(table[0]) or a_row(r, i)) for r in table for i, c in enumerate(r)):
         return True
