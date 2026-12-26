@@ -496,7 +496,7 @@ class SafetyTest(RecordCase):
             self.assertTrue(json.loads(p.communicate()[0])["saved"])
         self.assertEqual(self.log().count("- WRONG | hcm-preload"), 8)
         self.assertIn("8 wrong", self.v.read("Dashboard.md"))
-        self.assertEqual([p.name for p in (self.v.dir / "System").iterdir() if p.name.startswith(".")], [])
+        self.assertEqual([p.name for p in (self.v.dir / "System").iterdir() if p.name.startswith(".")], [".search-index"])     # nothing half-written is left
 
     @unittest.skipIf(os.name == "nt", "file size limits are for Mac and Linux")
     def test_a_full_disk_says_not_saved_and_changes_nothing(self):

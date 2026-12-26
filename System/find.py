@@ -26,13 +26,14 @@ in it, is on a list: "Psych Outlines" is "own".
 The tutor answers from what this prints and cites the file:line. When no name matches, it says
 "not in your notes" instead of answering from memory, and logs the topic as a GAP.
 """
-import collections, functools, json, math, re, sys
+import collections, functools, hashlib, json, math, os, re, sys, zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
 SYNONYM_FILES = (ROOT / "System" / "synonyms.txt",)
 CONFIG = ROOT / "System" / "config.json"
+INDEX = ROOT / "System" / ".search-index"     # what each note's words come down to, so a search needn't work it out again. Safe to delete
 # Folder names for each layer. Setup copies these into config.json, where the student can add their own.
 DEFAULT_LAYERS = {
     "own": ["outline", "outlines", "my notes", "my outlines", "own notes"],
@@ -130,6 +131,54 @@ def unreadable():
     return [rel for rel, text in _cache.get("texts", {}).items() if text is None]
 
 
+def fingerprint(text):
+    return hashlib.sha256(text.encode("utf8", "surrogatepass")).hexdigest()[:32]
+
+
+def ready_notes(blocks, subject=None):
+    """{note's path: [the names it spells out, the stems of each passage]}, for {note's path: the text of each passage}.
+    Kept in INDEX by what a note says, not by its name or date, so an old answer is never used for a changed note. The file
+    is only for speed: if it's missing, broken, or from another version of this script, it is made again."""
+    if "index file" not in _cache:
+        rules, found = fingerprint(Path(__file__).read_text(encoding="utf8")), {}
+        try:
+            made = json.loads(zlib.decompress(INDEX.read_bytes()))
+            found = made["notes"] if made["rules"] == rules else {}
+        except (OSError, ValueError, KeyError, TypeError, zlib.error):
+            pass
+        _cache["index file"] = rules, found
+    rules, found = _cache["index file"]
+    spelled = _cache.setdefault("spelled", {})
+    out, keep, new = {}, {}, False
+    for rel, texts in blocks.items():
+        whole = _cache["texts"][rel]
+        k = fingerprint(whole)
+        if k not in found:
+            found[k], new = [list(spelled_out(whole)), [" ".join(["", *sorted({stem(w) for w in words(t)}), ""]) for t in texts]], True
+        out[rel] = keep[k] = found[k]
+        spelled[rel] = found[k][0]
+    gone = not subject and len(keep) < len(found)        # after a look at every note, what's left over is from old ones
+    if gone:
+        _cache["index file"] = rules, keep
+    if new or gone:
+        save_index(dict(rules=rules, notes=keep if gone else found))
+    return out
+
+
+def save_index(made):
+    """Written beside the old one, then swapped in, so a search running at the same time never reads half a file."""
+    part = INDEX.with_name(f"{INDEX.name}-{os.getpid()}")
+    try:
+        if CONFIG.exists():                              # only in a folder that's set up as a vault
+            part.write_bytes(zlib.compress(json.dumps(made, separators=(",", ":")).encode("ascii"), 1))
+            os.replace(part, INDEX)
+    except OSError:
+        try:
+            part.unlink()
+        except OSError:
+            pass
+
+
 def layers():
     """{layer: [folder names]} from config.json, or the defaults for a vault set up before layers existed."""
     try:
@@ -160,7 +209,7 @@ def passages(subject=None):
     for rel, text in notes(subject):
         heading, block, start, page, block_page = Path(rel).stem, [], 1, None, None
         for n, line in enumerate(text.splitlines(), 1):
-            m = PAGE.match(line.strip())
+            m = "<!--" in line and PAGE.match(line.strip())
             if m:                                    # a page marker is never part of a passage
                 page = int(m.group(1))
                 if not block:
@@ -264,8 +313,9 @@ def name_groups():
         groups = read_lists()
         known = {(key(a), key(b)) for g in groups for a in g for b in g if is_abbreviation(a)}
         learned = {}
-        for _, text in notes():
-            for short, long in spelled_out(text):
+        documents()                                      # every note, from the index where it can be
+        for rel, _ in notes():
+            for short, long in _cache["spelled"].get(rel, ()):
                 k = key(long)
                 if not k or (key(short), k) in known:
                     continue
@@ -352,14 +402,17 @@ def also_searched(query):
 # ---------------------------------------------------------------- searching
 
 def documents(subject=None):
+    """Every passage: (path, line, heading, text, its stems with a space around each, the stems of its heading and note, layer, page)."""
     k = ("docs", (subject or "").lower())
     if k not in _cache:
-        table, layer, out = layers(), {}, []
-        for rel, line, heading, text, page in passages(subject):
-            if rel not in layer:
-                layer[rel] = layer_of(rel, table)
-            out.append((rel, line, heading, text, {stem(w) for w in words(text)},
-                        title_key(heading, rel), layer[rel], page))
+        table, blocks, out = layers(), {rel: [] for rel, _ in notes(subject)}, []
+        for p in passages(subject):
+            blocks[p[0]].append(p)
+        ready = ready_notes({rel: [p[3] for p in ps] for rel, ps in blocks.items()}, subject)
+        for rel, ps in blocks.items():
+            layer = layer_of(rel, table)
+            out += [(rel, line, heading, text, stems, title_key(heading, rel), layer, page)
+                    for (_, line, heading, text, page), stems in zip(ps, ready[rel][1])]
         _cache[k] = out
     return _cache[k]
 
@@ -377,7 +430,7 @@ def holding(parts, need=1.0):
     if "index" not in _cache:                            # {stem: the passages it's in}, worked out once
         index = _cache["index"] = collections.defaultdict(set)
         for i, d in enumerate(docs):
-            for t in d[4] | d[5]:
+            for t in d[5].union(d[4].split()):
                 index[t].add(i)
     index = _cache["index"]
     n = collections.Counter()
@@ -394,27 +447,26 @@ def search(query, subject=None, n=3):
         return []
     docs = documents(subject)
     total = max(1, len(docs))
-    df = {}
+    body, near, idf = {}, {}, {}                         # for each stem: the passages with it, those with it only in a heading
     for t in {t for p in parts for k in p for t in k}:
-        df[t] = sum(1 for d in docs if t in d[4] or t in d[5])
+        spaced = f" {t} "
+        body[t] = {i for i, d in enumerate(docs) if spaced in d[4]}
+        near[t] = {i for i, d in enumerate(docs) if t in d[5]} - body[t]
+        idf[t] = math.log(1 + total / (1 + len(body[t]) + len(near[t])))
+    there = [[(k, set.intersection(*(body[t] | near[t] for t in k))) for k in p] for p in parts]
     phrases = [query.lower()] + [a.lower() for part in expanded for a in part[1:] if " " in a]
     hits = []
-    for rel, line, heading, text, terms, head, layer, page in docs:
+    for i in sorted(set().union(*(have for p in there for _, have in p))):
+        rel, line, heading, text, _, _, layer, page = docs[i]
         score, found = 0.0, 0
-        for p in parts:
+        for p in there:
             best = 0.0
-            for k in p:
-                s = 0.0
-                for t in k:
-                    idf = math.log(1 + total / (1 + df[t]))
-                    if t in terms:
-                        s += idf
-                    elif t in head:
-                        s += 0.8 * idf
-                    else:
-                        s = 0.0
-                        break
-                best = max(best, s)
+            for k, have in p:
+                if i in have:
+                    s = 0.0
+                    for t in k:
+                        s += idf[t] if i in body[t] else 0.8 * idf[t]
+                    best = max(best, s)
             if best:
                 score, found = score + best, found + 1
         if found:
