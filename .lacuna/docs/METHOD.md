@@ -57,13 +57,13 @@ Each topic you've missed, guessed or needed help on (a short code like `siadh-wo
 - Retests come back 0, 3, 10 and 30 days after each cold right answer.
 - **A Fixed topic comes back too:** after 60 days, then 120, then every 180. At most one is asked a day, the longest overdue first. Right when it's due moves it to the next wait. Right before then only starts the same wait again. Anything else opens it.
 
-## Root Gaps: the basic under several gaps
+## Missing Link: the one concept behind several misses
 
 Several misses can come from one basic, like how the AV node slows conduction under missed questions on heart block, AVNRT and digoxin.
 
 1. **Look.** When a system has three or more open topics not on a path yet, the tutor reads their rules side by side and asks what one fact would have got them all right. It looks at one system a day, and at the same one at most once a week. Finding nothing is a fine answer.
 2. **Check it cold.** The basic is asked once, with no hint of what rests on it. One new basic a day. Right means it isn't the gap, and it's dropped.
-3. **Show the path.** Missed means it's a gap like any other, listed just above the most important topic that rests on it. The Dashboard draws the basic, the topics on it, where each stands, and what's next. Next is the basic while it's open, then the most important open topic on it.
+3. **Show the path.** Missed means it's your missing link: a gap like any other, listed just above the most important topic that rests on it. The Dashboard draws the basic, the topics on it, where each stands, and what's next. Next is the basic while it's open, then the most important open topic on it.
 
 - The topics on a basic rest on the basic, not on each other, so a path branches. A basic can itself rest on another.
 - **A link changes the order only.** It never changes a score, a status or a date, and a right answer on a basic earns nothing for the topics on it.

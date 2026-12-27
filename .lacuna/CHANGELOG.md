@@ -4,10 +4,10 @@ All notable changes to Lacuna. Versions follow [semantic versioning](https://sem
 
 ## [0.8.0] - 2026-12-26
 
-**Root Gaps: find the gap under your gaps.** Several misses can come from one basic you never got. Lacuna now looks for it, checks it, and shows the path from it. Your scores stay the same. One date changes: a Fixed topic now comes back after 60 days.
+**Missing Link: find the one concept behind several of your misses.** Several misses can come from one basic you never got. Lacuna now looks for it, checks it, and shows the path from it. Your scores stay the same. One date changes: a Fixed topic now comes back after 60 days.
 
 ### Added
-- **Root Gaps.** When several of your open topics rest on one basic, your tutor suggests it and asks you about it cold. Get it right and it's dropped. Miss it and it goes on your list just above the topics that rest on it. Don't want it? Say so, and it isn't suggested again. A right answer on a basic never counts for the topics above it: each is still asked itself.
+- **Missing Link.** When several of your open topics rest on one basic, your tutor suggests it and asks you about it cold. Get it right and it's dropped. Miss it and it goes on your list just above the topics that rest on it. Don't want it? Say so, and it isn't suggested again. A right answer on a basic never counts for the topics above it: each is still asked itself.
 - **A study path you can see.** The Dashboard draws the basic, the topics that rest on it, where each one stands, and what to do next. Ask "what should I study?" and your tutor shows it in the chat.
 - **Fixed topics come back.** A topic you've fixed is asked again after 60 days, then 120, then every 180. There's at most one a day, so a long break doesn't bring a pile. Miss it and it's open again.
 - **Diagrams and footnotes from your files.** Text in PowerPoint's SmartArt diagrams and in Word and OpenDocument footnotes now comes into your notes. A chart or an embedded object in PowerPoint or Word can't be read, so it's named at the top of the note. So is a SmartArt diagram in Word.

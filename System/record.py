@@ -38,7 +38,7 @@ import basics, lacuna, organize, vault  # noqa: E402
 LOG_HEAD = "# Session {date} {subject}\n\nwhere: {where}\n\n"
 TOPICS_HEAD = ("# Topic names\n\nWhich new topics are the same as one you already had. Lacuna reads the last line about each topic, "
                "so a join can be undone. Nothing in your logs is changed.\n\n")
-BASICS_HEAD = ("# Root Gaps\n\nBasics that several of your open topics rest on. Lacuna reads the last line about each one. "
+BASICS_HEAD = ("# Missing Link\n\nBasics that several of your open topics rest on. Lacuna reads the last line about each one. "
                "Nothing in your logs or scores is changed.\n\n")
 CLOSEST = 8                          # how many topics a new one is compared with, by code and rule
 MORE = 60                            # and how many others in its system, by code only
@@ -417,7 +417,7 @@ def topic(cfg, R, a):
 
 
 def builds_on(cfg, R, a):
-    """Root Gaps: link a basic to the open topics that rest on it, note that the student said no to one, or note that a
+    """Missing Link: link a basic to the open topics that rest on it, note that the student said no to one, or note that a
     system was looked through and nothing was found."""
     day, path = lacuna.today(), lacuna.ROOT / basics.FILE
 

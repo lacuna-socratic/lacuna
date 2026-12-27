@@ -46,7 +46,7 @@ Each result line starts with a word the engine knows. Lines that start with anyt
 
 `Sessions/_topics.md` holds which topics are the same (`ASK`, `SAME`, `DIFFERENT`) and, since v0.8.0, the other names a topic was given (`ALSO`). The last line about a topic counts. Joins are applied when the record is read, so no log is ever rewritten.
 
-`Sessions/_builds-on.md` (v0.8.0) holds Root Gaps: `BUILDS-ON | basic | system | rule | topics`, `NO | basic` when the student doesn't want it, and `LOOKED | date | system`. The last line about a basic counts. Older versions skip the file. `basics.py` works out the order, the paths and what to ask from it on every rebuild; nothing about a path is stored.
+`Sessions/_builds-on.md` (v0.8.0) holds the Missing Link records: `BUILDS-ON | basic | system | rule | topics`, `NO | basic` when the student doesn't want it, and `LOOKED | date | system`. The last line about a basic counts. Older versions skip the file. `basics.py` works out the order, the paths and what to ask from it on every rebuild; nothing about a path is stored.
 
 ## What each script reads and writes
 
@@ -170,7 +170,7 @@ Some rules are enforced by code, so they hold every time. Others are only instru
 6. **File types.** PDFs need `pdftotext` or `pypdf`. Pictures, scans, recordings and older `.doc`, `.ppt` and `.xls` files aren't read; the student is told what to do instead. Pictures inside a file don't carry over; charts in PowerPoint and Word are named at the top of the note. In a PDF, raised numbers are worked out from where text sits and its size. In test PDFs about 80% were kept and many of the rest were named for checking. Text in Word or RTF that was only moved up by hand, not made superscript, still loses its raised part.
 7. **An older version sees less.** v0.6.2 can open a v0.7.0 vault, but it skips right answers on never-missed topics, follow-ups, corrections and joins, and says "no results found" for a log that holds only those.
 8. **Whether two topics are the same is the AI's call.** In a v0.7.0 test, it matched 48 of 50 renamed topics and kept all 40 different ones apart. Harder renames, with no word in common, are only found by the other names a tutor gives: 120 of 120 were listed with them and 19 without, in made-up pairs. Topics from before v0.8.0 have no other names yet.
-9. **Root Gaps are the AI's suggestions.** In made-up records the tutor found all five planted basics in each of nine tries and suggested none already known. A second AI marked 27 of 30 law and statistics suggestions useful, but found a topic that didn't belong, or loose wording, in 12 of those 27. No one has tested whether it raises scores.
+9. **Missing Link suggestions come from the AI.** In made-up records the tutor found all five planted basics in each of nine tries and suggested none already known. A second AI marked 27 of 30 law and statistics suggestions useful, but found a topic that didn't belong, or loose wording, in 12 of those 27. No one has tested whether it raises scores.
 10. **Medicine is still in the engine.** The Step 2 systems, subject nicknames and the tutor's board-exam style are built in. Other exams work through setup, but the tutor's examples are clinical.
 
 ## Comparing an upgrade with this baseline

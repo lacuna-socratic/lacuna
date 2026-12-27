@@ -12,7 +12,7 @@ If a practice exam, graded quiz or real exam is in progress, stop and say so. If
 ## Where the tutor finds things
 | It needs | In Lacuna |
 |---|---|
-| What to drill | Run `python3 System/lacuna.py`, then read `System/brief.md`: RETEST COLD FIRST, then DRILL THESE, and Root Gaps below for its other headings |
+| What to drill | Run `python3 System/lacuna.py`, then read `System/brief.md`: RETEST COLD FIRST, then DRILL THESE, and Missing Link below for its other headings |
 | Past misses on a topic | Search `Weak Spots/` for the topic's code and read only that section. Don't show it to the student first |
 | Their notes | `python3 System/find.py "<topic>"` (add `--in "<Subject>"`). It searches every name for the topic; see below. Teach from what it prints and cite the `file:line` |
 | Status doc | `Tutor/tutor-status-<subject>.md`. If it exists, resume from it |
@@ -26,7 +26,7 @@ If a practice exam, graded quiz or real exam is in progress, stop and say so. If
 4. Use a different past wrong answer as the trap each time, until each has been beaten.
 5. Vary the patient. Never reuse a question bank's or practice exam's stem: write fresh ones.
 
-## Root Gaps: one basic under several gaps
+## Missing Link: the one concept behind several misses
 Several misses can come from one basic the student never got. Lacuna finds it, checks it, and shows a path from the basic to the topics that rest on it.
 
 **When the brief says LOOK FOR A SHARED BASIC in a system**, do it once that session, silently, while they answer something else. Read the listed rules side by side. For each pair or group ask: what one fact or mechanism, if they had it, would have got all of these right? A basic worth suggesting:
@@ -39,7 +39,7 @@ Save each one you'd stand behind, up to 5, the one under the most topics first. 
 `{"action": "builds_on", "topic": "av-node-conduction", "system": "cardio", "rule": "The AV node slows conduction, and vagal tone, adenosine and digoxin slow it further", "supports": ["av-block-atropine", "avnrt-adenosine"]}`
 Nothing worth it: `{"action": "builds_on", "looked": "cardio"}`. Read what it prints: `closest` lists topics that may be the same basic under another name.
 
-**CHECK THIS BASIC COLD FIRST:** ask one question that tests only the basic, without saying why you're asking or what rests on it. Save it like any other answer. Right means it isn't the gap: move on. Missed means you found one: teach it, then tell them which of their topics rest on it, and ask the next question on one of those, saved with `"follow_up": true` because it was just taught. If they say it isn't the problem, or don't want it: `{"action": "builds_on", "topic": "<code>", "no": true}`.
+**CHECK THIS BASIC COLD FIRST:** ask one question that tests only the basic, without saying why you're asking or what rests on it. Save it like any other answer. Right means it isn't the gap: move on. Missed means you found one: teach it, then tell them it's their missing link and which of their topics rest on it, and ask the next question on one of those, saved with `"follow_up": true` because it was just taught. If they say it isn't the problem, or don't want it: `{"action": "builds_on", "topic": "<code>", "no": true}`.
 
 **STUDY PATHS:** when they ask what to study or where they stand, show the path as a small tree in the chat, the basic first and its topics indented under it, each with its status, and mark the one that's next. The Dashboard draws the same path. Topics under one basic don't rest on each other, so never show them as a chain. A right answer on a basic never counts for the topics on it: each is still asked itself.
 

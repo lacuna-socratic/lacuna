@@ -1,4 +1,4 @@
-"""Tests for Root Gaps ("builds on" links), the study path they make, and the checks that bring Fixed topics back."""
+"""Tests for Missing Link ("builds on" links), the study path it makes, and the checks that bring Fixed topics back."""
 import datetime as dt
 import json
 import os
@@ -180,7 +180,7 @@ class PathTest(BasicsCase):
         self.answer("av-node", "CORRECT", **DONE)
         self.assertIsNone(self.brief("CHECK THIS BASIC COLD FIRST"))
         self.assertIsNone(self.brief("STUDY PATHS"))
-        self.assertNotIn("Root Gaps", self.v.read("Dashboard.md"))
+        self.assertNotIn("Missing Link", self.v.read("Dashboard.md"))
 
     def test_missed_it_is_listed_just_above_what_rests_on_it(self):
         before = self.brief("DRILL THESE")
@@ -207,14 +207,14 @@ class PathTest(BasicsCase):
 
     def test_the_path_the_student_sees(self):
         self.missed_basic()
-        page = self.v.read("Dashboard.md").split("## Root Gaps")[1].split("\n## ")[0]
+        page = self.v.read("Dashboard.md").split("## Missing Link")[1].split("\n## ")[0]
         self.assertIn("```mermaid\nflowchart LR\n", page)
         self.assertEqual(page.count(" --> "), 3)                             # one arrow to each topic: they rest on the basic, not on each other
         self.assertIn("**Next:** [[Weak Spots/Cardiovascular#AV node|AV node]]", page)
         self.assertIn("AV node (open) is under: Av block (open)", self.brief("STUDY PATHS"))
         for n in (15, 19):
             self.answer("av-node", "CORRECT", today=f"2026-12-{n}", **dict(DONE, question=str(n)))
-        page = self.v.read("Dashboard.md").split("## Root Gaps")[1].split("\n## ")[0]
+        page = self.v.read("Dashboard.md").split("## Missing Link")[1].split("\n## ")[0]
         self.assertIn("2 cold right", page)
         self.assertNotIn("**Next:** [[Weak Spots/Cardiovascular#AV node|", page)
         self.assertIn("Rests on: [[Weak Spots/Cardiovascular#AV node|AV node]]", self.v.read("Weak Spots/Cardiovascular.md"))
@@ -224,7 +224,7 @@ class PathTest(BasicsCase):
         self.miss("svt-care")
         self.assertTrue(self.link(["av-node", "svt-care"], topic="action-potential", rule="Phases")["saved"])
         self.answer("action-potential", "WRONG", today="2026-12-14", picked="a → b", reason="knowledge", **DONE)
-        page = self.v.read("Dashboard.md").split("## Root Gaps")[1].split("\n## ")[0]
+        page = self.v.read("Dashboard.md").split("## Missing Link")[1].split("\n## ")[0]
         self.assertEqual((page.count("```mermaid"), page.count(" --> ")), (1, 5))
         order = [x.split("]")[0].split("[")[1] for x in self.brief("DRILL THESE").splitlines()[1:]]
         self.assertLess(order.index("action-potential"), order.index("av-node"))
@@ -318,7 +318,7 @@ class PathTest(BasicsCase):
         cfg["names"] = {"av-node": 5}
         p.write_text(json.dumps(cfg), encoding="utf8")
         self.missed_basic()
-        self.assertIn("## Root Gaps", self.v.read("Dashboard.md"))
+        self.assertIn("## Missing Link", self.v.read("Dashboard.md"))
 
 
 class LookTest(BasicsCase):

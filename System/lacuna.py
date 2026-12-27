@@ -725,7 +725,7 @@ class Record:
 
 def read(cfg):
     """The whole record: misses, results, sessions, gaps, exams, errors, plus seen (topics never missed), notes (the
-    passages the tutor used), basics/looked (Root Gaps, see basics.py), same/different/waiting (one name per topic) and ledger_ok (misses.csv could be opened)."""
+    passages the tutor used), basics/looked (Missing Link, see basics.py), same/different/waiting (one name per topic) and ledger_ok (misses.csv could be opened)."""
     R = Record()
     R.same, R.different, R.waiting, problem = topic_choices()
     R.also = other_names(R.same)

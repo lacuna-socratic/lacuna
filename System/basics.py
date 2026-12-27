@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Root Gaps: a basic that several of the student's open topics rest on, and the study path that makes.
+"""Missing Link: a basic that several of the student's open topics rest on, and the study path that makes.
 
 The tutor suggests a basic, the student is asked it cold, and only a wrong, guessed or hinted answer makes it a gap. A link
 changes the order topics are listed in, never a score: a right answer on a basic says nothing about the topics above it.
@@ -165,11 +165,11 @@ def picture(p):
 
 
 def section(links, cs, live, link, nice):
-    """The Dashboard's Root Gaps part."""
+    """The Dashboard's Missing Link part."""
     found = paths(links, cs, live)
     if not found:
         return []
-    L = ["## Root Gaps", "", "One basic can sit under several of your gaps. Fix the left side first; the topics on the right rest on it.", ""]
+    L = ["## Missing Link", "", "One concept can sit behind several of your misses. Fix the left side first; the topics on the right rest on it.", ""]
     for p in found[:SHOWN]:
         L += picture(p) + ["", f"**Next:** {link(p['next'])}. {why(p, nice)}", ""]
         L += [f"*{p['more']} more topic{'s' if p['more'] != 1 else ''} on this path.*", ""] if p["more"] else []
