@@ -231,7 +231,8 @@ def names_given(a):
 
 def keep_names(code, a, R):
     """Note a topic's other names, so it's found when it comes back under one of them."""
-    new = [x for x in names_given(a) if x.lower() not in (y.lower() for y in R.also.get(code, []))]
+    old = R.also.get(code, [])                          # "ROSC" is worth noting after "rosc": the pages copy its capitals
+    new = [x for x in names_given(a) if x.lower() not in (y.lower() for y in old) or (x not in old and re.search(r"[A-Z]\w*[A-Z]", x))]
     if new:
         with contextlib.suppress(OSError):               # only a help in finding topics: never report the answer as lost over this
             add_topic_line(f"- ALSO | {code} | {', '.join(new)}")

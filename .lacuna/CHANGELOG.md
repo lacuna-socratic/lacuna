@@ -19,7 +19,7 @@ All notable changes to Lacuna. Versions follow [semantic versioning](https://sem
 ### Fixed
 - **Raised numbers in PDFs keep their raised part.** "10⁹/L" came in as "109/L". It's now "10^9/L". Where Lacuna can't be sure, it leaves the number alone and usually names it at the top of the note, so you can check the page. PDFs you already imported are checked too, and nothing is changed without your yes.
 - A stray quote mark in `misses.csv` no longer hides the misses after it. The Dashboard names the line.
-- "SIADH" and "siadh" are one topic. Names show abbreviations in capitals, like "AVNRT" and "AV node", where they used to say "Avnrt". A name you set yourself in `System/config.json` still wins.
+- "SIADH" and "siadh" are one topic. Names show common abbreviations in capitals, like "AVNRT" and "AV node", where they used to say "Avnrt". A name you set yourself in `System/config.json` still wins.
 - A weight typed as "1,5" is read as 1.5.
 - An exam is only called saved once it can be read back.
 - The save reminder no longer counts a refused save as saved.

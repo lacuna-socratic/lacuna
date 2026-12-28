@@ -867,10 +867,10 @@ def load(cfg):
 
 # ---------------------------------------------------------------- the model
 
-STRESSED = set("a all always and any at before by do first if in is it must never no not on only or stop the then to until with".split())
+STRESSED = set("a all always and any as at before by do first if in is it must never no not on only or stop the then to until who with".split())
 # Letters with no vowel are an abbreviation (SVT, TMP, CD4), except units, short forms, and p53, q6h and x2. These have a vowel, or odd capitals.
 NO_VOWEL = re.compile(r"(?![pqx]\d)[b-df-hj-np-tv-xz][b-df-hj-np-tv-xz0-9]{1,4}")
-SHORT_FORMS = set("cm dr dx ft hr hrs hx kg km lb lbs mcg mg ml mm mmhg mmol mr mrs ms ng nth pm pt pts rx sx tbsp tsp tx vs wk wks yr yrs".split())
+SHORT_FORMS = set("ch cm dr dx ft hr hrs hx hz jr kg kj km kw lb lbs ln ltd mcg mg ml mm mmhg mmol mr mrs ms ng nth pm pt pts ptr rx sq sr src std str sx tbsp tsp tx vs wk wks yr yrs".split())
 ABBREVIATIONS = {x.lower(): x for x in """AAA ABG ABGs ACD ACEi ACTH ADH ADHD ADPKD AF AFib AFP AIHA ALS AML ANCA ANOVA APAP ARB ARBs ARDS ASD AST AV AVNRT AVRT CAD DIC EBV ECMO ECT EEG EF EKG EMG EPO
 ERCP ESR ESRD FAP GCA GI HELLP HFpEF HFrEF HUS IBS ICP ICU IgA IgE IgG IgM INR IUD IUDs IUGR IUP MAOI MAOIs MODY MRSA NAAT NAC NSAID NSAIDs OCD OCP OCPs OSA PCOS pH PID
 PPROM PUD SAH SBO SIRS SNRI SNRIs SSRIs STI STIs TCA TCAs UA UTIs VUR""".split()}
@@ -886,9 +886,11 @@ def title(slug, cfg, texts=()):
     def cased(w):
         if w in seen and w not in STRESSED:
             return seen[w]
-        if w in cfg.get("acronyms", []) or (NO_VOWEL.fullmatch(w) and w not in SHORT_FORMS):
-            return w.upper()
-        return ABBREVIATIONS.get(w, w)
+        if w in ABBREVIATIONS or w in cfg.get("acronyms", []):
+            return ABBREVIATIONS.get(w, w.upper())
+        one = w[:-1] if len(w) > 3 and w.endswith("s") else w         # "dvts" is "DVTs"
+        known = one in ABBREVIATIONS or one in cfg.get("acronyms", []) or (NO_VOWEL.fullmatch(one) and one not in SHORT_FORMS)
+        return ABBREVIATIONS.get(one, one.upper()) + w[len(one):] if known else w
     words = [cased(w) for w in slug.split("-")]
     return (words[0].capitalize() if words[0].islower() else words[0]) + "".join(" " + w for w in words[1:])
 

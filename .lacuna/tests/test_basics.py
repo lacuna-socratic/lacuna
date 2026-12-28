@@ -261,6 +261,23 @@ class PathTest(BasicsCase):
                            ("dry-cough-why", "Dry cough why"), ("p-value", "P value"), ("mr-dr-rank", "Mr dr rank"), ("20th-week-10mg", "20th week 10mg"), ("rhythm", "Rhythm")):
             self.assertEqual(lacuna.title(code, CFG, ["Lower case only"]), name)
 
+    def test_names_the_review_found(self):
+        for code, name in (("ph-scale", "pH scale"), ("std-dev", "Std dev"), ("ltd-company", "Ltd company"), ("sq-root", "Sq root"), ("kj-per-mol", "Kj per mol"),
+                           ("dvts-risk", "DVTs risk"), ("svts", "SVTs"), ("ards", "ARDS"), ("hits-target", "Hits target")):
+            self.assertEqual(lacuna.title(code, CFG, []), name)
+        self.assertEqual(lacuna.title("mris", dict(CFG, acronyms=["mri"]), []), "MRIs")
+        self.assertEqual(lacuna.title("aids-care", dict(CFG, acronyms=["aids"]), []), "AIDS care")
+        self.assertEqual(lacuna.title("murmur-same-as-hcm", CFG, ["Aortic stenosis or not", "AS"]), "Murmur same as HCM")
+
+    def test_a_later_name_can_add_the_capitals(self):
+        extra = dict(system="cardio", rule="Cool them after arrest", picked="a → b", reason="knowledge")
+        self.answer("rosc-care", "WRONG", also_called=["rosc", "after arrest"], **extra, **DONE)
+        self.answer("rosc-care", "WRONG", also_called=["ROSC", "After arrest"], **dict(DONE, question="another"))
+        self.assertIn("ROSC care", self.v.read("Dashboard.md"))
+        self.answer("rosc-care", "WRONG", also_called=["rosc"], **dict(DONE, question="a third"))
+        self.assertEqual([x for x in self.v.read("Sessions/_topics.md").splitlines() if x.startswith("- ALSO")],
+                         ["- ALSO | rosc-care | rosc, after arrest", "- ALSO | rosc-care | ROSC"])          # nothing is noted twice
+
     def test_a_name_keeps_the_capitals_it_was_written_with(self):
         self.assertEqual(lacuna.title("mrna-vaccine", CFG, ["How an mRNA vaccine works"]), "mRNA vaccine")
         self.assertEqual(lacuna.title("latex-tables", CFG, ["Tables in LaTeX"]), "LaTeX tables")
