@@ -796,7 +796,7 @@ class SmallLimitsTest(RecordCase):
             for n in range(times):
                 self.answer(code, "CORRECT", today=f"2026-12-{int(day[-2:]) + n:02}", system="cardio", rule="A rule", **dict(DONE, question=f"q{n}"))
         page = self.v.read("Dashboard.md")
-        self.assertLess(page.index("Bbb"), page.index("Aaa"))
+        self.assertLess(page.index("BBB"), page.index("AAA"))
 
     def test_scores_without_a_kind_and_odd_question_numbers(self):
         (self.v.dir / "System/exams.csv").write_text("date,subject,exam,score\n2026-12-01,im,Form 1,70\n", encoding="utf8")

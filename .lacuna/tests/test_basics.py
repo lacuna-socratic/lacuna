@@ -211,7 +211,7 @@ class PathTest(BasicsCase):
         self.assertIn("```mermaid\nflowchart LR\n", page)
         self.assertEqual(page.count(" --> "), 3)                             # one arrow to each topic: they rest on the basic, not on each other
         self.assertIn("**Next:** [[Weak Spots/Cardiovascular#AV node|AV node]]", page)
-        self.assertIn("AV node (open) is under: Av block (open)", self.brief("STUDY PATHS"))
+        self.assertIn("AV node (open) is under: AV block (open)", self.brief("STUDY PATHS"))
         for n in (15, 19):
             self.answer("av-node", "CORRECT", today=f"2026-12-{n}", **dict(DONE, question=str(n)))
         page = self.v.read("Dashboard.md").split("## Missing Link")[1].split("\n## ")[0]
@@ -250,6 +250,26 @@ class PathTest(BasicsCase):
         self.assertEqual(lacuna.title("aspirin-first-not-tpa", cfg, ["Aspirin FIRST, NOT the lysis. ECG next"]), "Aspirin first not tpa")
         self.assertEqual(lacuna.title("vagal-tone", cfg, ["VAGAL TONE SLOWS THE NODE"]), "Vagal tone")      # someone typing in capitals
         self.assertEqual(lacuna.title("t4-low", cfg, ["Low T4 with TSH up"]), "T4 low")
+
+    def test_abbreviations_the_rule_never_writes(self):
+        for code, name in (("avnrt-adenosine", "AVNRT adenosine"), ("av-block", "AV block"), ("svt-care", "SVT care"), ("warfarin-tmp-smx", "Warfarin TMP SMX"),
+                           ("lithium-nsaids", "Lithium NSAIDs"), ("pcp-prophylaxis-cd4", "PCP prophylaxis CD4"), ("residual-sd", "Residual SD"),
+                           ("hfpef-fast-afib", "HFpEF fast AFib"), ("gca-steroids-first", "GCA steroids first"), ("als-mixed-signs", "ALS mixed signs"),
+                           ("acetaminophen-nac-window", "Acetaminophen NAC window"), ("cdiff-first-line", "C. diff first line"), ("iga-vasculitis", "IgA vasculitis")):
+            self.assertEqual(lacuna.title(code, CFG, ["Lower case only"]), name)
+        for code, name in (("hit-next-step", "Hit next step"), ("cohort-vs-case-control", "Cohort vs case control"), ("give-5-mg-by-24-hrs", "Give 5 mg by 24 hrs"),
+                           ("dry-cough-why", "Dry cough why"), ("p-value", "P value"), ("mr-dr-rank", "Mr dr rank"), ("20th-week-10mg", "20th week 10mg"), ("rhythm", "Rhythm")):
+            self.assertEqual(lacuna.title(code, CFG, ["Lower case only"]), name)
+
+    def test_a_name_keeps_the_capitals_it_was_written_with(self):
+        self.assertEqual(lacuna.title("mrna-vaccine", CFG, ["How an mRNA vaccine works"]), "mRNA vaccine")
+        self.assertEqual(lacuna.title("latex-tables", CFG, ["Tables in LaTeX"]), "LaTeX tables")
+        self.assertEqual(lacuna.title("avnrt", dict(CFG, names={"avnrt": "My name"}), []), "My name")
+
+    def test_capitals_come_from_the_other_names_too(self):
+        self.answer("hit-next-step", "WRONG", system="cardio", rule="Platelets halve on day 7 of heparin", picked="a → b", reason="knowledge",
+                    also_called=["heparin-induced thrombocytopenia", "HIT"], **DONE)
+        self.assertIn("HIT next step", self.v.read("Dashboard.md"))
 
     def test_names_that_would_break_the_picture(self):
         p = self.v.dir / "System/config.json"

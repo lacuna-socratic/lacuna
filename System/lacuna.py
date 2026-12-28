@@ -868,15 +868,29 @@ def load(cfg):
 # ---------------------------------------------------------------- the model
 
 STRESSED = set("a all always and any at before by do first if in is it must never no not on only or stop the then to until with".split())
+# Letters with no vowel are an abbreviation (SVT, TMP, CD4), except units, short forms, and p53, q6h and x2. These have a vowel, or odd capitals.
+NO_VOWEL = re.compile(r"(?![pqx]\d)[b-df-hj-np-tv-xz][b-df-hj-np-tv-xz0-9]{1,4}")
+SHORT_FORMS = set("cm dr dx ft hr hrs hx kg km lb lbs mcg mg ml mm mmhg mmol mr mrs ms ng nth pm pt pts rx sx tbsp tsp tx vs wk wks yr yrs".split())
+ABBREVIATIONS = {x.lower(): x for x in """AAA ABG ABGs ACD ACEi ACTH ADH ADHD ADPKD AF AFib AFP AIHA ALS AML ANCA ANOVA APAP ARB ARBs ARDS ASD AST AV AVNRT AVRT CAD DIC EBV ECMO ECT EEG EF EKG EMG EPO
+ERCP ESR ESRD FAP GCA GI HELLP HFpEF HFrEF HUS IBS ICP ICU IgA IgE IgG IgM INR IUD IUDs IUGR IUP MAOI MAOIs MODY MRSA NAAT NAC NSAID NSAIDs OCD OCP OCPs OSA PCOS pH PID
+PPROM PUD SAH SBO SIRS SNRI SNRIs SSRIs STI STIs TCA TCAs UA UTIs VUR""".split()}
+ABBREVIATIONS["cdiff"] = "C. diff"
 
 
-def title(slug, cfg, rules=()):
-    """A topic's name on the pages: "av-node" is "AV node" when its rule writes AV in capitals."""
+def title(slug, cfg, texts=()):
+    """A topic's name on the pages: "av-node" is "AV node". Capitals come from its rule and other names, then from what's plainly an abbreviation."""
     if slug in cfg.get("names", {}):
         return str(cfg["names"][slug])
-    caps = {w.lower() for r in rules if any(x.islower() for x in r) for w in re.findall(r"\b[A-Z][A-Z0-9]+\b", r)} - STRESSED
-    words = [w.upper() if w in caps or w in cfg.get("acronyms", []) else w for w in slug.split("-")]
-    return (words[0] if words[0].isupper() else words[0].capitalize()) + "".join(" " + w for w in words[1:])
+    seen = {w.lower(): w for t in texts if any(x.islower() for x in t) or " " not in t for w in re.findall(r"\b(?:[A-Z][A-Z0-9]+|\w*[A-Z]\w*[A-Z]\w*)\b", t)}
+
+    def cased(w):
+        if w in seen and w not in STRESSED:
+            return seen[w]
+        if w in cfg.get("acronyms", []) or (NO_VOWEL.fullmatch(w) and w not in SHORT_FORMS):
+            return w.upper()
+        return ABBREVIATIONS.get(w, w)
+    words = [cased(w) for w in slug.split("-")]
+    return (words[0].capitalize() if words[0].islower() else words[0]) + "".join(" " + w for w in words[1:])
 
 
 def weight(cfg, system):
@@ -884,9 +898,9 @@ def weight(cfg, system):
     return (float(s[1]) + float(s[2])) / 2
 
 
-def concepts(cfg, misses, results, seen=None):
-    """Every topic with its status and score. `seen` holds the topics that have answers but no miss: {code: subject, system, rule}."""
-    seen = seen or {}
+def concepts(cfg, misses, results, seen=None, also=None):
+    """Every topic with its status and score. `seen` holds the topics that have answers but no miss: {code: subject, system, rule}, `also` their other names."""
+    seen, also = seen or {}, also or {}
     by, res = collections.defaultdict(list), collections.defaultdict(list)
     for r in misses:
         by[r["concept"]].append(r)
@@ -943,7 +957,7 @@ def concepts(cfg, misses, results, seen=None):
         evidence = sum(r["w"] * 0.5 ** (max(0, (today() - r["d"]).days) / HALF_LIFE) for r in rows) + extra
         srcs = {r["source"] for r in rows}
         base = evidence ** 0.5 * STATUS_MULT.get(status, 0) * (1.25 if len(srcs) > 1 else 1)   # sqrt: the 6th miss adds less than the 1st
-        out.append(dict(slug=slug, name=title(slug, cfg, [first.get("rule", ""), *(r.get("rule", "") for r in rows)]), base=base, score=base * weight(cfg, system) / mean_w, system=system, status=status,
+        out.append(dict(slug=slug, name=title(slug, cfg, [first.get("rule", ""), *(r.get("rule", "") for r in rows), *also.get(slug, [])]), base=base, score=base * weight(cfg, system) / mean_w, system=system, status=status,
                         streak=streak, last=ev[-1][0], due=ev[-1][0] + dt.timedelta(days=FIXED_GAPS[min(checks, 2)] if status == "Fixed" else GAPS[min(streak, 3)] + wait),
                         checks=checks, checked=checked, sources=srcs, sure_wrong=sure_wrong,
                         rows=sorted(rows, key=lambda r: r["d"], reverse=True), subjects={r["subject"] for r in rows} or {first["subject"]},
@@ -1197,7 +1211,7 @@ def build(cfg):
     R = read(cfg)
     misses, results, sessions, gaps, exams, errors = R.misses, R.results, R.sessions, R.gaps, R.exams, R.errors
     errors += [f"{rel} can't be read, so search and links leave it out. Is it locked, or a link to a file that's gone?" for rel in find.unreadable()]
-    every = concepts(cfg, misses, results, R.seen)
+    every = concepts(cfg, misses, results, R.seen, R.also)
     cs = [c for c in every if c["status"] != "No miss yet"]
     right = [c for c in every if c["status"] == "No miss yet"]
     ahead, nxt = next_exam(cfg)

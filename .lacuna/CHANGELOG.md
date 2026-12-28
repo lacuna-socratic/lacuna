@@ -2,7 +2,7 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
-## [0.8.0] - 2026-12-26
+## [0.8.0] - 2026-12-28
 
 **Missing Link: find the one concept behind several of your misses.** Several misses can come from one basic you never got. Lacuna now looks for it, checks it, and shows the path from it. Your scores stay the same. One date changes: a Fixed topic now comes back after 60 days.
 
@@ -13,13 +13,13 @@ All notable changes to Lacuna. Versions follow [semantic versioning](https://sem
 - **Diagrams and footnotes from your files.** Text in PowerPoint's SmartArt diagrams and in Word and OpenDocument footnotes now comes into your notes. A chart or an embedded object in PowerPoint or Word can't be read, so it's named at the top of the note. So is a SmartArt diagram in Word.
 
 ### Changed
-- **Search is faster.** With 300 long notes, a search took 0.9 seconds and now takes about 0.2. It finds the same passages. The first search after an update takes as long as before.
+- **Search is faster.** With 300 long notes, a search took 1.5 seconds and now takes about 0.3. It finds the same passages. The first search after an update takes as long as before.
 - **A renamed topic is easier to spot.** Your tutor now keeps two or three other names for each new topic, so it's found when it comes back under one of them.
 
 ### Fixed
 - **Raised numbers in PDFs keep their raised part.** "10⁹/L" came in as "109/L". It's now "10^9/L". Where Lacuna can't be sure, it leaves the number alone and usually names it at the top of the note, so you can check the page. PDFs you already imported are checked too, and nothing is changed without your yes.
 - A stray quote mark in `misses.csv` no longer hides the misses after it. The Dashboard names the line.
-- "SIADH" and "siadh" are one topic, and names show the capitals your rules use, like "AV node".
+- "SIADH" and "siadh" are one topic. Names show abbreviations in capitals, like "AVNRT" and "AV node", where they used to say "Avnrt". A name you set yourself in `System/config.json` still wins.
 - A weight typed as "1,5" is read as 1.5.
 - An exam is only called saved once it can be read back.
 - The save reminder no longer counts a refused save as saved.
