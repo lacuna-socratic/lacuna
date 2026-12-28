@@ -2,6 +2,11 @@
 
 All notable changes to Lacuna. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+- **"Needs attention" stops asking about files that are done.** Every new note stayed listed as "Filed but not logged yet", even one with nothing to log, and a practice exam came back when its file was moved out of Inbox after logging. Your tutor now settles plain notes as it adds them, and a logged file stays settled.
+
 ## [0.8.0] - 2026-12-28
 
 **Missing Link: find the one concept behind several of your misses.** Several misses can come from one basic you never got. Lacuna now looks for it, checks it, and shows the path from it. Your scores stay the same. One date changes: a Fixed topic now comes back after 60 days.

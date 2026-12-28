@@ -19,7 +19,7 @@ The script finds what isn't there, guesses from names, and does the moving. You 
 
    Set them all in one call: `python3 System/organize.py set "Inbox/notes (3).md" "Torts/Outlines" "Inbox/Lecture 4.pdf" "Evidence/Books"`. The subject alone is enough when the kind isn't clear. If a file is about something they study that isn't on the list, ask, then `organize.py add-subject "Name"`. If you can't tell what a file is, leave it out and ask. `"leave"` in place of the subject and kind keeps a file where it is for good: use it for anything that isn't study material.
 3. **Show the plan and ask.** Give the student the plan in plain words: how many go where, each file you placed yourself and why, and what stays put. Offer the full list (`--all`). Wait for a clear yes.
-4. **Move.** Run `python3 System/organize.py apply --yes`. It also rebuilds the Dashboard and every link. If it prints a CLEAN-UP PLAN for a PDF, follow **New files** in `AGENTS.md`.
+4. **Move.** Run `python3 System/organize.py apply --yes`. It also rebuilds the Dashboard and every link. If it prints a CLEAN-UP PLAN for a PDF or NO RESULTS IN IT?, follow **New files** in `AGENTS.md`.
 5. **Tell them** what moved in a line or two, and that "undo the last organize" puts it back.
 
 **Undo:** `python3 System/organize.py undo` puts the last batch back. Run it again for the batch before.

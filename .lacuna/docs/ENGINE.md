@@ -59,9 +59,9 @@ Sixteen Python scripts, about 6,700 lines, no packages to install. Each command 
 | `lacuna.py check`, `hello` | Settings; `check` also reads the record | Nothing |
 | `find.py` | Notes in `Sources/`, `synonyms.txt`, the search order in settings | `System/.search-index`: each note's words, by a fingerprint of what the note says |
 | `basics.py` (used by `lacuna.py` and `record.py`) | The links and topic statuses it is given | Nothing; it returns the order, the paths and the brief's lines |
-| `record.py` | JSON on standard input or in a file; the record | Adds to `Sessions/`, `misses.csv`, `exams.csv`, `Sessions/_topics.md`, `Sessions/_builds-on.md`; a copy in `Archive/` before it turns a CSV saved another way back to UTF-8; then a rebuild |
+| `record.py` | JSON on standard input or in a file; the record | Takes a logged exam's file off the review queue and adds it to `System/.settled.json`; adds to `Sessions/`, `misses.csv`, `exams.csv`, `Sessions/_topics.md`, `Sessions/_builds-on.md`; a copy in `Archive/` before it turns a CSV saved another way back to UTF-8; then a rebuild |
 | `log.py` | Typed result lines, the record | Adds lines to today's file in `Sessions/`, all or none; then a rebuild |
-| `ingest.py` | `Inbox/` | A note in `Sources/`, the original in `Library/`, the move log, the review queue |
+| `ingest.py` | `Inbox/` | A note in `Sources/`, the original in `Library/`, the move log, the review queue. Every new note goes on the queue, except one that was settled first (`plain`, or its exam logged). `System/.settled.json`: which files were settled, by a fingerprint of what each says |
 | `ingest.py reread` (the check is run by `lacuna.py`, not by a save) | Notes made from a file, and that file in `Library/` | `System/.reread.json`: what was checked. With `--yes`, the lines that lost a raised number, in notes nobody has edited |
 | `formats.py` (used by `ingest.py`) | One file: slides, documents, spreadsheets, e-books, transcripts | Nothing; it returns the text, with raised text written as `10^9` |
 | `pdftext.py` (used by `ingest.py`) | One PDF, with where its text sits and how big it is | Nothing; it returns the text, with raised numbers written as `10^9`, and the numbers it isn't sure of |
@@ -83,7 +83,7 @@ An upgrade can throw away and rebuild the views. It must never lose or reinterpr
 |---|---|---|
 | Record | `Sources/`, `Library/`, `Sessions/`, `misses.csv`, `exams.csv`, `config.json`, `synonyms.txt`, `Tutor/` | Gone, unless the student has a backup |
 | Rebuilt views | `Dashboard.md`, Lacuna's pages in `Weak Spots/`, `brief.md` | Back on the next run of `lacuna.py` or save |
-| Housekeeping | `review-queue.md`, `organize-log.csv`, `organize-plan.csv`, `tidy-report.md`, `tidy-keep.txt`, `.search-index` | Notes survive, and the search index is made again; undo, pending plans or "already reviewed" marks are lost |
+| Housekeeping | `review-queue.md`, `organize-log.csv`, `organize-plan.csv`, `tidy-report.md`, `tidy-keep.txt`, `.settled.json`, `.search-index` | Notes survive, and the search index is made again; undo, pending plans or "already reviewed" marks are lost |
 
 Topic status and score are never stored. They are worked out from the misses and session lines on every rebuild, so a formula change re-scores a student's whole history.
 

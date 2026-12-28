@@ -10,7 +10,8 @@ Bring the student's files into the vault. Lacuna's rules are in `AGENTS.md` (in 
 2. Run `ingest.py`. It files what it can by name.
 3. For each NEEDS A PLACE line, use the `lacuna-organize` skill: look, set, show the plan, and move only after a yes.
 4. If it prints a CLEAN-UP PLAN for a PDF, show that list word for word and ask before running `clean.py "<note>" --yes`. Never run `--yes` without their OK.
-5. Say in one line what became which note, and that the originals are in `Library/`.
+5. If it or `organize.py` prints NO RESULTS IN IT?, settle the notes with no exam results or misses in them the way it says.
+6. Say in one line what became which note, and that the originals are in `Library/`.
 
 Files named: $ARGUMENTS
 Only material the student owns goes in, and nothing about a real patient.

@@ -13,7 +13,7 @@ Run `python3 System/ingest.py`. It files each one that says its subject in its n
 If it prints a **CLEAN-UP PLAN** for a converted PDF, show the student that list as printed (pages and header lines it would leave out, with their first words) and ask whether it's OK. Only on their yes, run `python3 System/clean.py "<note>" --yes`, adding `--keep 2,7` for pages they want kept or `--keep-headers` to keep every header line. Never leave out pages without their OK; if they don't answer, leave the note as it is. Nothing is lost either way: the original PDF stays unchanged in `Library/`.
 
 ## 2. Log what's in the review queue
-For each line in `System/review-queue.md` (skip if missing or empty). If a path is gone, they moved it: search `Sources/` for the name. An outline, book chapter or note has nothing to log: remove its line without reading it all. Read these in full:
+For each line in `System/review-queue.md` (skip if missing or empty). If a path is gone, they moved it: search `Sources/` for the name. An outline, book chapter or note has nothing to log: settle those without reading them whole, all in one go, with `python3 System/ingest.py plain "<note>" "<note>"`. Read these in full:
 
 - **A practice exam, quiz or real score:**
   - Ask how they took it if they didn't say: timed? one sitting? looked anything up? Without that, the score doesn't count as a prediction.
@@ -25,7 +25,7 @@ python3 System/record.py <<'JSON'
  "timed": true, "looked_up": false, "conditions": "timed, one sitting, alone", "habit": "the one habit to change next time",
  "misses": [{"q": 12, "system": "behavioral", "topic": "lithium-toxicity", "picked": "propranolol → lithium level",
              "rule": "Tremor plus confusion on lithium: check the level", "reason": "wrong-branch", "reason_by": "student"}],
- "right": ["nms", "serotonin-syndrome"]}
+ "right": ["nms", "serotonin-syndrome"], "file": "Sources/Psychiatry/psych form 3 results.md"}
 JSON
 ```
 
@@ -35,10 +35,11 @@ JSON
   - `topic`: **reuse a code from `Weak Spots/` whenever it fits**, because repeats are the whole point. A new code also gets `also_called`: 2 or 3 other names for it, the textbook's first. `picked` is "picked → answer" (`?` if unknown). `reason` is knowledge / misread / wrong-branch / guideline / ai-override (see `Tutor/Error Types.md`); `reason_by` is `student` if they said why they missed it, in any words. If they didn't, choose the likeliest `reason` and leave `reason_by` out.
   - **Never copy question text.** `rule` is one line in your own words: the cue, then the action.
   - `right`: codes already in the record that they got right this time. Leave out anything they flagged or looked up: that answer was assisted.
+  - `file`: the file the results came from, in `Sources/` or still in `Inbox/`, once everything in it is saved. Use its path as the queue lists it. That takes it off the queue, and filing it later won't put it back. If the reply has a `check` about it, do what that says. Leave it out if they typed the results in the chat.
   - Settle each `same_or_different` it returns, as in the `lacuna-tutor` skill: compare what each topic tests, then send `{"action": "topic", "new": "...", "same_as": "..." or null}` for each, as one list.
 - **A new exam date:** update `System/config.json` and set `approx` to false.
 
-Remove each finished line from the queue; leave anything unclear and say so.
+Sending `file`, or `plain`, takes the line off the queue. Remove any other finished line by hand; leave anything unclear and say so.
 
 ## 3. Rebuild
 Run `python3 System/lacuna.py`. Fix every PROBLEM line. Spot-check two new topics against the source. This also rebuilds every link and each subject's page (`Weak Spots/<Subject> misses.md`): their notes on it, and every miss by block.

@@ -5,10 +5,11 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 import unittest
 from pathlib import Path
 
-from test_engine import TODAY, Vault
+from test_engine import REPO, TODAY, Vault
 
 DONE = dict(question="A cue: first step?", answer="B, because of the cue", why="Right reason", note="none", graded_by="a test")
 
@@ -46,6 +47,262 @@ class RecordCase(unittest.TestCase):
 
 
 NEW = dict(system="cardio", picked="tilt table → stop the trigger", rule="Faints turning the head: carotid sinus", reason="knowledge")
+
+
+class LoggedFileTest(RecordCase):
+    """A practice exam's file, once it's logged, isn't asked about again, whether it's filed before or after."""
+    FORM = "Practice form 1 results.txt"
+
+    def exam(self, **more):
+        return self.save(dict(action="exam", subject="Internal Medicine", exam="Form 1", date=TODAY, kind="form", score=85, timed=True, looked_up=False, **more))
+
+    def drop(self, text="17 of 20 right. Missed: Q4\n"):
+        (self.v.dir / "Inbox" / self.FORM).write_text(text, encoding="utf8")
+
+    def file_it(self):
+        self.v.run("organize.py", "set", f"Inbox/{self.FORM}", "Cardiovascular")
+        out = self.v.run("organize.py", "apply", "--yes").stdout
+        self.assertIn("Moved 1 file", out)
+
+    def asked(self):
+        self.v.run("lacuna.py")
+        return [x for x in self.v.read("Dashboard.md").splitlines() if "not logged yet" in x]
+
+    def test_logged_and_then_filed(self):
+        self.drop()
+        got = self.exam(file=f"Inbox/{self.FORM}")
+        self.assertTrue(got["saved"])
+        self.assertNotIn("check", got)
+        self.file_it()
+        self.assertEqual(self.asked(), [])
+        self.assertFalse((self.v.dir / "System/review-queue.md").exists())
+        self.v.run("organize.py", "undo")                # back in Inbox, then filed again
+        self.file_it()
+        self.assertEqual(self.asked(), [])
+
+    def test_filed_and_then_logged(self):
+        self.drop()
+        self.file_it()
+        self.assertEqual(len(self.asked()), 1)
+        note = next(self.v.dir.glob("Sources/**/Practice form 1 results.md")).relative_to(self.v.dir).as_posix()
+        queue = self.v.dir / "System/review-queue.md"
+        queue.write_text(queue.read_text(encoding="utf8") + "- Sources/Cardiovascular/other form 2.md\n", encoding="utf8")
+        self.assertTrue(self.exam(file=note)["saved"])
+        self.assertEqual([x for x in queue.read_text(encoding="utf8").splitlines() if x.startswith("- ")], ["- Sources/Cardiovascular/other form 2.md"])
+
+    def queue(self, text=None):
+        p = self.v.dir / "System/review-queue.md"
+        if text is not None:
+            p.write_text(text, encoding="utf8")
+        return p.read_text(encoding="utf8").splitlines()
+
+    def note(self):
+        return next(self.v.dir.glob("Sources/**/Practice form 1 results.md"))
+
+    def test_filed_logged_undone_and_filed_again(self):
+        self.drop()
+        self.file_it()
+        self.exam(file=self.note().relative_to(self.v.dir).as_posix())
+        self.v.run("organize.py", "undo")
+        self.file_it()
+        self.assertEqual(self.asked(), [])
+
+    def test_a_queue_with_no_last_line_break(self):
+        self.queue("- Sources/Cardiovascular/form 2.md")
+        self.drop()
+        self.exam(file=f"Inbox/{self.FORM}")
+        self.assertEqual(self.queue()[0], "- Sources/Cardiovascular/form 2.md")
+        self.queue("- Sources/Cardiovascular/form 2.md")
+        self.file_it()
+        self.assertEqual(self.queue()[0], "- Sources/Cardiovascular/form 2.md")
+
+    def test_a_note_moved_by_hand_before_it_is_logged(self):
+        self.drop()
+        self.file_it()
+        to = self.v.dir / "Sources/Respiratory" / self.note().name
+        to.parent.mkdir()
+        self.note().rename(to)
+        self.assertEqual(len(self.asked()), 1)           # moving it doesn't make it logged
+        self.assertNotIn("check", self.exam(file=to.relative_to(self.v.dir).as_posix()))
+        self.assertEqual(self.asked(), [])
+
+    def filed(self, *files):
+        """Files put in Inbox and filed together: [(name, subject, text)]. The queue's lines afterwards."""
+        places = []
+        for name, sub, text in files:
+            p = self.v.dir / "Inbox" / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf8")
+            places += [f"Inbox/{name}", sub]
+        self.v.run("organize.py", "set", *places)
+        self.v.run("organize.py", "apply", "--yes")
+        return self.lines()
+
+    def lines(self):
+        return [x[2:] for x in self.queue() if x.startswith("- ")]
+
+    def plain(self, *notes):
+        return self.v.run("ingest.py", "plain", *notes)
+
+    def test_a_path_that_is_gone_clears_nothing(self):
+        """The name it had in Inbox could be any of several notes by now."""
+        self.filed((self.FORM, "Cardiovascular", "first\n"))
+        before = self.filed((self.FORM, "Cardiovascular", "second\n"))
+        self.assertEqual(len(before), 2)
+        for name in (f"Inbox/{self.FORM}", self.FORM):
+            self.assertIn("check", self.exam(file=name))
+            self.assertEqual(self.lines(), before)
+
+    def test_another_file_with_the_same_name_is_asked_about(self):
+        self.drop()
+        self.exam(file=f"Inbox/{self.FORM}")
+        self.drop("12 of 20 right. Missed: Q9\n")
+        self.file_it()
+        self.assertEqual(len(self.asked()), 1)
+
+    def test_two_files_with_one_name_are_told_apart(self):
+        files = ("a/results.txt", "Cardiovascular", "Missed: Q4\n"), ("b/results.txt", "Cardiovascular", "An outline\n")
+        second = next(x for x in self.filed(*files) if x.endswith("results 2.md"))
+        self.assertIn("An outline", self.v.read(second))
+        self.assertEqual(self.plain(second).returncode, 0)
+        self.v.run("organize.py", "undo")
+        left = self.filed(*files)
+        self.assertEqual(len(left), 1)
+        self.assertIn("Missed: Q4", self.v.read(left[0]))
+
+    def test_settling_twice_leaves_a_moved_namesake(self):
+        both = self.filed(("a/week 1.md", "Cardiovascular", "Missed: Q4\n"), ("b/week 1.md", "Respiratory", "An outline\n"))
+        a, b = (next(x for x in both if s in x) for s in ("Cardiovascular", "Respiratory"))
+        self.plain(b)
+        to = self.v.dir / "Sources/Renal/week 1.md"
+        to.parent.mkdir(exist_ok=True)
+        (self.v.dir / a).rename(to)
+        self.assertEqual(self.plain(b).returncode, 0)
+        self.assertEqual(self.lines(), [a])
+
+    def test_a_note_renamed_by_hand(self):
+        for name in ("form 1 (3).md", "form 2 (3).txt"):
+            line = self.filed((name, "Cardiovascular", f"17 of 20: {name}\n"))[0]
+            to = (self.v.dir / line).with_name(name[:6] + ".md")
+            (self.v.dir / line).rename(to)
+            self.assertNotIn("check", self.exam(file=to.relative_to(self.v.dir).as_posix()))
+            self.assertEqual(self.lines(), [])
+
+    def test_a_note_moved_and_changed_by_hand_is_not_called_settled(self):
+        line = self.filed(("form 1.md", "Cardiovascular", "17 of 20\n"))[0]
+        to = (self.v.dir / line).with_name("mine.md")
+        (self.v.dir / line).rename(to)
+        to.write_text("17 of 20, and my notes\n", encoding="utf8")
+        for _ in range(2):
+            r = self.plain(to.relative_to(self.v.dir).as_posix())
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(line, r.stdout)                # it names the line that may be this one
+        self.assertEqual(self.lines(), [line])
+
+    def test_a_name_still_on_the_queue_is_not_used_again(self):
+        """The first was moved by hand before it was logged, so its name was free on the disk."""
+        for name in ("results.txt", "scores.md"):
+            first = self.filed((name, "Cardiovascular", f"Missed: Q4 {name}\n"))[0]
+            to = self.v.dir / "Sources/Exams" / Path(first).name
+            to.parent.mkdir(exist_ok=True)
+            (self.v.dir / first).rename(to)
+            both = self.filed((name, "Cardiovascular", f"An outline {name}\n"))
+            self.assertEqual(len(set(both)), 2)
+            self.assertEqual(self.plain(next(x for x in both if x != first)).returncode, 0)
+            self.assertEqual(self.lines(), [first])
+            got = self.exam(file=to.relative_to(self.v.dir).as_posix())
+            if name.endswith(".md"):
+                self.assertNotIn("check", got)
+                self.assertEqual(self.lines(), [])
+            else:                                        # two originals with one name: it says which line to look at, and never guesses
+                self.assertIn(first, got["check"])
+                self.assertEqual(self.lines(), [first])
+                self.queue("")
+
+    def test_an_accented_name_written_two_ways_is_one_name(self):
+        nfd, nfc = (unicodedata.normalize(f, "résumé.md") for f in ("NFD", "NFC"))
+        first = self.filed((nfd, "Cardiovascular", "Missed: Q4\n"))[0]
+        to = self.v.dir / "Sources/Exams/mine.md"
+        to.parent.mkdir(exist_ok=True)
+        (self.v.dir / first).rename(to)
+        second = next(x for x in self.filed((nfc, "Cardiovascular", "An outline\n")) if x != first)
+        self.assertEqual(self.plain(second).returncode, 0)
+        self.assertEqual(self.lines(), [first])
+
+    def test_one_path_listed_twice_is_not_cleared(self):
+        """An older version could list a second file under the first one's name."""
+        line = self.filed(("form 1.md", "Cardiovascular", "17 of 20\n"))[0]
+        q = self.v.dir / "System/review-queue.md"
+        q.write_text(q.read_text(encoding="utf8") + f"- {line}\n", encoding="utf8")
+        r = self.plain(line)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("twice", r.stdout)
+        self.assertEqual(self.lines(), [line, line])
+
+    def test_a_converted_note_put_back_in_inbox(self):
+        line = self.filed((self.FORM, "Cardiovascular", "17 of 20\n"))[0]
+        (self.v.dir / line).rename(self.v.dir / "Inbox/r.md")
+        self.assertNotIn("check", self.exam(file="Inbox/r.md"))
+        self.v.run("organize.py", "set", "Inbox/r.md", "Cardiovascular")
+        self.v.run("organize.py", "apply", "--yes")
+        self.assertEqual(self.lines(), [])
+
+    def test_a_note_on_the_queue_that_is_gone_can_be_settled(self):
+        line = self.filed(("form 1.md", "Cardiovascular", "17 of 20\n"))[0]
+        (self.v.dir / line).unlink()
+        self.assertEqual(self.plain(line).returncode, 0)
+        self.assertEqual(self.lines(), [])
+
+    def test_accents_typed_the_other_way(self):
+        line = self.filed((unicodedata.normalize("NFD", "examén.md"), "Cardiovascular", "17 of 20\n"))[0]
+        self.assertEqual(self.plain(unicodedata.normalize("NFC", line)).returncode, 0)
+        self.assertEqual(self.lines(), [])
+
+    def test_a_name_too_long_or_unreadable_stops_nothing(self):
+        line = self.filed(("form 1.md", "Cardiovascular", "17 of 20\n"))[0]
+        r = self.plain("Sources/" + "x" * 300 + ".md", line)
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual(self.asked(), [])
+        self.queue("- Sources/Cardiovascular/form 2.md\n")
+        for name in ("Inbox/" + "y" * 300, "Inbox/a\0b", "Inbox/bad\udce9.txt", ["a"], {"x": 1}):
+            got = self.exam(file=name)
+            self.assertTrue(got["saved"])
+            self.assertIn("check", got)
+        self.assertEqual(self.lines(), ["Sources/Cardiovascular/form 2.md"])
+
+    def test_a_damaged_list_of_settled_files_stops_nothing(self):
+        kept = self.v.dir / "System/.settled.json"
+        for bad in ("", "[1]", '{"done": 3, "from": []}', '{"done": [[1]], "from": {"a": [2]}}'):
+            kept.write_text(bad, encoding="utf8")
+            line = self.filed(("form 1.md", "Cardiovascular", "17 of 20\n"))[0]
+            self.assertEqual(self.plain(line).returncode, 0, bad)
+            self.assertEqual(self.lines(), [])
+            (self.v.dir / line).unlink()
+        kept.unlink()
+        kept.mkdir()
+        line = self.filed(("form 3.md", "Cardiovascular", "17 of 20\n"))[0]
+        self.assertEqual(self.plain(line).returncode, 0)
+        self.assertEqual(self.lines(), [])
+
+    def test_an_update_never_replaces_the_list(self):
+        sys.path.insert(0, str(REPO / "System"))
+        import migrate, update
+        self.assertIn("System/.settled.json", update.STUDENT_FILES)
+        self.assertIn("System/.settled.json", migrate.STUDENT_FILES)
+
+    def test_a_file_that_is_not_there_does_not_stop_the_save(self):
+        for name in ("Inbox/nothing.txt", "../../outside.txt", "/etc/hosts"):
+            got = self.exam(file=name)
+            self.assertTrue(got["saved"])
+            self.assertIn("check", got)
+        self.assertFalse((self.v.dir / "System/review-queue.md").exists())
+
+    def test_a_refused_exam_marks_nothing(self):
+        self.drop()
+        self.assertFalse(self.exam(file=f"Inbox/{self.FORM}", misses=[dict(q=1, topic="x")])["saved"])
+        self.file_it()
+        self.assertEqual(len(self.asked()), 1)
 
 
 class FirstAnswerTest(unittest.TestCase):

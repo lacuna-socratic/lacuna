@@ -599,11 +599,13 @@ def apply():
     if not moves:
         print("Nothing to move.")
         return 0
-    batch, changes, done, failed = new_batch(), {}, [], []
+    batch, changes, done, failed, marks = new_batch(), {}, [], [], {}
     for rel, dest in moves:
         src = ROOT / rel
         try:
+            mark = ingest.fingerprint(src) if rel.startswith("Inbox/") else ""
             if src.suffix.lower() == ".md":
+                dest = ingest.free(dest) if mark else dest
                 move(src, dest, batch)
                 changes[rel] = rel_of(dest)
                 note = rel_of(dest)
@@ -613,8 +615,10 @@ def apply():
             failed.append(f"{rel}: {e}")
             continue
         done.append((rel, note))
+        if mark:
+            marks[note] = mark
     requeue(changes)
-    ingest.queue([note for rel, note in done if rel.startswith("Inbox/")])
+    ingest.queue(marks)
     kept = [r for r in rows if r["kind"] == LEAVE]       # what the student said to leave isn't asked about again
     if kept:
         write_rows(PLAN, PLAN_FIELDS, kept)
