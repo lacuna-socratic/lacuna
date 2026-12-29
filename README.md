@@ -2,97 +2,77 @@
 
 **Lacuna finds the gaps in what you know, and closes them.**
 
-A free study vault and AI tutor for any exam, built from your own notes. It comes ready for Step 2 CK, COMLEX Level 2-CE and the clerkship shelves, and setup adapts it to any other exam or subject.
+Lacuna is a free, open-source study system that pairs LLM-driven Socratic tutoring, grounded in the student's own notes, with a local engine that tracks every miss and schedules spaced retests until it's mastered.
 
-Lacuna is one folder you keep on your computer. Open it in [Obsidian](https://obsidian.md) to read your notes and see what to study next. Open it with an AI such as Claude, and the AI becomes your tutor: it quizzes you on your weak spots, teaches only from your notes, and keeps score. Everything stays in plain files you own.
+It comes ready for Step 2 CK, COMLEX Level 2-CE and the clerkship shelves, and setup adapts it to any other exam or subject.
 
-Website: https://lacunamethod.net · Method: [METHOD.md](.lacuna/docs/METHOD.md)
+![Lacuna's tutor asks about potassium in DKA, corrects a wrong answer from the student's notes, saves the miss, says when a topic isn't in the notes, and updates the Dashboard](https://raw.githubusercontent.com/lacuna-socratic/lacuna-site/claude/project-thread-72rjaj/public/demo.gif)
 
-<!-- Demo GIF goes here -->
+*A demo with made-up notes.*
+
+[**Set it up**](#set-it-up) · [Try a question](#try-a-question) · [Website](https://lacunamethod.net) · [How the method works](.lacuna/docs/METHOD.md)
+
+## Try a question
+
+> A 27-year-old has light vaginal bleeding and mild cramping six weeks after her last period. Her blood pressure is 118/74, her pulse is 78 and her abdomen is soft. A pregnancy test is positive. Transvaginal ultrasound shows nothing in the uterus and nothing beside it. Her β-hCG is 900 mIU/mL.
+>
+> **What's the next best step?**
+>
+> **A.** Give methotrexate<br>
+> **B.** Repeat the β-hCG in 48 hours<br>
+> **C.** Take her for laparoscopy<br>
+> **D.** Reassure her and see her in four weeks<br>
+> **E.** Perform dilation and curettage
+
+Pick one, and decide whether you're sure or guessing.
+
+<details>
+<summary><b>Hint</b></summary>
+<br>
+
+At a β-hCG of 900, would you expect to see a normal early pregnancy on ultrasound yet?
+
+</details>
+
+<details>
+<summary><b>Answer</b></summary>
+<br>
+
+**B. Repeat the β-hCG in 48 hours.** At 900 it's too early to count on seeing a normal pregnancy (the usual cutoff is somewhere from 1,500 to 3,500, depending on the hospital). So this could be a normal early pregnancy, a miscarriage or an ectopic. She's stable, so there's time for a second level to help tell them apart.
+
+**The trap is A.** Methotrexate now could end a normal pregnancy.
+
+Got it wrong? Lacuna would save the miss with the reason, then ask you again, cold, on another day. Guessed right? That earns no credit.
+
+</details>
+
+## Set it up
+
+You need a computer, Claude's desktop app and a paid Claude plan. It takes about ten minutes, with no terminal.
+
+1. **Add Lacuna to Claude.** Open **Customize → Plugins → Add → Add marketplace**, paste `lacuna-socratic/lacuna`, then press **Install** on Lacuna.
+2. **Open a new folder.** Make one in Documents, then open it in Claude's **Code** tab.
+3. **Say "set up Lacuna here".** Claude asks about your exam and does the rest with you.
+
+That's it. To study, open the same folder and say **"teach me"**. To add notes, drop them in `Inbox/` and say **"sync"**.
+
+**Using ChatGPT or another AI?** Open a new folder in its desktop app and send this:
+
+```
+Read https://lacunamethod.net/start.txt and follow it to set up or update Lacuna in this folder.
+```
+
+More help: [step-by-step guide](https://lacunamethod.net/install) · [ChatGPT and Gemini](https://lacunamethod.net/install#connect) · [update or remove](https://lacunamethod.net/install#update) · [move an older vault to the plugin](https://lacunamethod.net/install#move) · [download the ZIP](https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip)
 
 ## What it does
 
-- **Your notes become the textbook.** Drop your notes in `Inbox/`, in any mess. Lacuna files them by subject (for Step, by body system or clerkship, your choice), shows you every move first, and links each one to the topics you've missed. The tutor teaches only from them, cites the file and line, and tells you when something isn't there.
-- **Every miss is tagged with why.** Didn't know it, misread it, right idea but wrong next step, missed a cutoff, or switched after asking an AI.
-- **The Dashboard picks what's next.** Your biggest gaps, weighted by how much of the exam each system covers.
-- **Cold retests, spaced out.** A topic only counts as fixed after two cold right answers on different days and a right answer on a later practice exam.
-- **Honest about guesses.** A lucky guess earns no credit, and topics you were *sure* about and got wrong get their own list.
-- **Shows what's untested.** Systems with no evidence yet are listed, so silence isn't mistaken for strength.
+- **Teaches from your notes first.** It cites the file and line. When your notes don't cover something, it tells you, then teaches it from general knowledge, marked as such.
+- **Records why you missed it.** You didn't know it, misread it, picked the wrong next step, missed a cutoff, or switched after asking an AI.
+- **Picks what's next.** Your Dashboard puts your biggest gaps first, weighted by how much of the exam each system covers.
+- **Retests you cold.** A topic counts as fixed only after two cold right answers on different days, then a right answer on a later practice exam.
+- **Doesn't count guesses.** Topics you were sure about and got wrong get their own list, and so do systems you haven't been tested on.
 
-## Quickstart
-
-No terminal. You need Claude's desktop app and a paid Claude plan.
-
-1. **Add Lacuna to Claude.** Open **Customize**, then **Plugins**, **Add**, **Add marketplace**, and paste `lacuna-socratic/lacuna`.
-2. **Press Install on Lacuna.** ("Lacuna Research" is an unrelated plugin by someone else.)
-3. **Make a folder for your vault**, in Documents or a backed-up folder like iCloud Drive or OneDrive. Not Downloads or the Desktop.
-4. **Open that folder in the Code tab** and start a new session.
-5. **Say "set up Lacuna here".** It asks about your exam, one question at a time, builds your Dashboard, and walks you through opening the folder in [Obsidian](https://obsidian.md).
-
-Then drop your notes in `Inbox/`, say **"sync"**, and say **"teach me"**. Three more to try:
-
-- "Organize my vault."
-- "I just finished a practice exam. Log my misses."
-- "Quiz me on my weakest topic."
-
-**Already have a vault from the ZIP?** Do steps 1 and 2, open your vault in the Code tab and say **"move my vault to the plugin"**. Claude shows what it will remove, only Lacuna's own copied files, and asks first; your notes, misses, scores and settings stay. Vaults that don't move keep working, and "update Lacuna" still updates them.
-
-**Updating the plugin:** Customize → Plugins → Add → Manage marketplaces → Check for updates. Your vault isn't touched.
-
-**Using Claude Code in a terminal?** `/plugin marketplace add lacuna-socratic/lacuna`, then `/plugin install lacuna@lacuna-socratic`, then `/lacuna setup` in your vault's folder.
-
-### With ChatGPT, Gemini or another AI
-
-Make a folder, open it in your AI, and send this. It sets Lacuna up, or updates it if it's already there:
-
-> Read https://lacunamethod.net/start.txt and follow it to set up or update Lacuna in this folder.
-
-Rather do it by hand? [Download the ZIP](https://github.com/lacuna-socratic/lacuna/releases/latest/download/lacuna.zip), unzip it into your folder, and say **"set me up"**.
-
-Step by step: [the install guide](https://lacunamethod.net/install). Want to look around first? Say **"show me a demo"** once Lacuna is set up.
-
-## Works with
-
-Use one AI chat or project for Lacuna, attached to your vault folder, and study only there. That's where you add files and get tutored. Step by step for each app: [Connect your AI](https://lacunamethod.net/install#connect).
-
-| AI | How it connects |
-|---|---|
-| Claude (recommended) | Desktop app, Code tab, with the plugin. The plugin hasn't been tested in Cowork yet |
-| ChatGPT | Desktop app: make a project, then Edit project → Add folder. Setup asks you to paste `Tutor/Skills/project-instructions.md` |
-| Gemini | Mac app, or Windows app on Windows 11 24H2 or later: click **Task** below the text box, then add the vault (Mac: Connected folders → Add Mac folder; Windows: Folder → Add new folder). Google limits this to adults with a personal account, outside the EEA, UK, Switzerland and Nigeria. We haven't tested whether Gemini can run Lacuna's scripts. Without them, paste a prompt from `Tutor/Skills/` and upload your brief each session |
-
-It works with what you already have: your own notes, including your notes on the questions you missed, a review book you own, and NBME or COMSAE practice exams. It doesn't come with any of them.
-
-## What's in this repo
-
-The top level of this repo **is** the vault, so the folder you download Lacuna into becomes your vault.
-
-| Path | What it is |
-|---|---|
-| `Start Here.md`, `Dashboard.md`, `Sources/`, `Inbox/`, `Sessions/`, `Tutor/`, … | The Obsidian vault. Your own notes and data in it stay out of git |
-| `System/` | The engine (Python 3.9+, no installs) |
-| `.claude/skills/` | Claude skills: setup, tutor, sync, organize, coach, tidy, outline builders |
-| `Tutor/Skills/` | The same method as plain prompts for any AI tool |
-| `AGENTS.md` | What the AI follows in your vault, including setup |
-| `.lacuna/` | For developers: tests, sample data, the method and the content check. Hidden in Obsidian |
-| `.claude-plugin/`, `skills/`, `hooks/` | The Claude Code plugin and its marketplace. Left out of the ZIP |
-
-You can move or rename your vault folder any time. Nothing stores where it lives.
-
-When Claude opens the folder, a small hook in `.claude/settings.json` runs `System/lacuna.py hello` to print a one-line status. About once a week it also checks for a new version (see [Privacy](#privacy)).
-
-The website lives in its own repo, [lacuna-socratic/lacuna-site](https://github.com/lacuna-socratic/lacuna-site).
-
-## What the plugin runs
-
-The plugin is the same files as the ZIP. Everything it runs is local Python with no dependencies, and none of it sends anything about you anywhere.
-
-- **When a session starts**, `System/lacuna.py plugin-hello` prints Lacuna's rules and a one-line status for the AI to read. In a folder Lacuna didn't set up, it prints nothing. About once a week it checks in the background whether a newer version is out, so you can be told.
-- **When Claude is about to stop**, `System/guard.py` reads that session's transcript, which Claude Code keeps on your computer. If you're being tutored and have answered three or more questions since your answers were last saved, it asks Claude to save them first. It writes nothing and runs nothing else.
-- **The commands** (`/lacuna`, `/quiz`, `/log-misses`, `/import`) and the skills in `.claude/skills/` run the scripts in `System/` on your vault folder. They read and write only that folder, and refuse to run in one Lacuna didn't set up.
-- **Updates** come through Claude's Plugins page. The plugin never downloads anything itself. Only a vault from the ZIP uses `System/update.py`, which downloads the latest release from GitHub when you ask it to. That download and the weekly version check go to github.com, the only network address in Lacuna's code, and `plugin.json` declares it.
-
-No account, no analytics, no data collected. Lacuna is a study aid for exams, not medical advice, and it isn't for real patient information.
+Everything stays in one folder of plain files on your computer. You can read them in [Obsidian](https://obsidian.md), which is free.
 
 ## What it isn't
 
@@ -111,7 +91,16 @@ Lacuna is provided as is, without warranty of any kind (see the licenses). AI tu
 
 ## Privacy
 
-Lacuna has no accounts, no server and no telemetry. Its scripts never send your notes or answers anywhere, and your vault's notes, misses and settings stay in your folder. About once a week, Lacuna asks GitHub for the number of the latest version, so it can tell you about an update. That request holds nothing about you or your vault; like any web page you open, GitHub sees your internet address. To turn it off, tell your AI "stop checking for updates". The AI app you connect reads the files you let it read, under that app's own privacy terms. The website sets no cookies, is hosted on Cloudflare, and may count page views with cookie-free Cloudflare Web Analytics. GitHub counts ZIP downloads.
+Lacuna has no server, no accounts and no tracking, and it collects nothing. Your AI app reads the notes you use with it, under that app's own privacy terms. Lacuna's scripts contact only GitHub, to download Lacuna and to check for a new version about once a week. They send nothing from your vault.
+
+Full details: [what Lacuna reads, writes, runs and sends](.github/SECURITY.md) · [privacy, including this project's website](https://lacunamethod.net/technicals#legal)
+
+## Look inside
+
+- [What each file and folder is](https://lacunamethod.net/technicals#vault)
+- [What the plugin runs, and when](https://lacunamethod.net/technicals#plugin)
+- [How the engine works](.lacuna/docs/ENGINE.md)
+- [The website's code](https://github.com/lacuna-socratic/lacuna-site)
 
 ## Licenses
 
