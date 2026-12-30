@@ -204,10 +204,10 @@ def big_subjects(rels):
     return {s for s, k in n.items() if k > SPLIT_AT}
 
 
-def filed(rel, table=None, big=()):
+def filed(rel, big=()):
     """Where a note is filed: its kind folder, or "Notes" when it's right in its subject's folder and that subject is
-    small enough to need no kinds. None when it isn't filed yet. A folder the student named under "layers" in
-    config.json counts, so nobody is asked to move notes they already sorted."""
+    small enough to need no kinds. None when it isn't filed yet. A folder of the student's own counts, whatever it's
+    called, so nobody is asked to move notes they already sorted."""
     parts = Path(rel).parts
     if len(parts) < 3 or parts[0] != "Sources" or parts[1].lower() == "general":
         return None
@@ -216,13 +216,7 @@ def filed(rel, table=None, big=()):
     for k in KINDS:
         if parts[2].lower() == k.lower():
             return k
-    import find
-    table = find.layers() if table is None else table
-    name = " ".join(find.normalize(parts[2]))
-    listed = (" ".join(find.normalize(n)) for names in table.values() for n in names)
-    if any(n and re.search(rf"(^| ){re.escape(n)}( |$)", name) for n in listed):
-        return parts[2]
-    return None if parts[1].lower() in big else "Notes"
+    return parts[2]
 
 
 def child(folder, name):
@@ -282,11 +276,10 @@ def waiting():
 
 def unfiled_notes():
     """Notes in no subject, or loose in a big one, without the ones the student said to leave where they are."""
-    import find
-    table, left = find.layers(), left_alone()
+    left = left_alone()
     every = notes()
     big = big_subjects(every)
-    return [r for r in every if r not in left and not filed(r, table, big)]
+    return [r for r in every if r not in left and not filed(r, big)]
 
 
 def candidates():

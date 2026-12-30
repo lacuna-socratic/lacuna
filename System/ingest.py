@@ -2,7 +2,7 @@
 """Turns each new file in Inbox/ into a Markdown note in Sources/. Uses no AI, so it costs nothing.
 
   python3 System/ingest.py
-  python3 System/ingest.py reread [--yes | --no]     notes made before v0.7.1 that lost a raised number
+  python3 System/ingest.py reread [--yes | --no]     older notes that lost a raised number
 
 - A .md file moves to Sources/<Subject>/ (a book or deck to its Books/ or Decks/ folder).
 - PowerPoint, Word, Excel, OpenDocument, RTF, EPUB, web page, text, CSV and transcript (.vtt, .srt) files have
@@ -19,35 +19,42 @@ The subject comes from the file's name ("psych outline", "Contracts lecture"). A
 Every move is logged, so "undo the last organize" can put it back.
 Each new note is listed in System/review-queue.md so your AI can log any scores or misses in it.
 
-Until v0.7.1, a raised 9 after 10 was read as 109. System/lacuna.py names the notes that still have such a line, by reading
+Until v0.7.1, and in a PDF until v0.8.0, a raised 9 after 10 was read as 109. System/lacuna.py names the notes that still have such a line, by reading
 the originals in Library/ again. "reread --yes" corrects those lines, only after the student has said yes and only in a note
 nobody has edited. In the others it shows the lines, for the student to decide.
 "reread --no" leaves them and stops asking. What was checked is kept in System/.reread.json, so each file is read once.
 """
-import collections, contextlib, functools, json, os, re, shutil, subprocess, sys, time, unicodedata
+import collections, contextlib, functools, json, os, re, shutil, sys, time, unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vault import ROOT  # noqa: E402  the vault: this folder's parent, or with the plugin the folder you're in
-import clean, formats, organize, vault  # noqa: E402
+import clean, formats, organize, pdftext, vault  # noqa: E402
 
 
 def from_pdf(p):
-    """The PDF's text with each page marked, so search can cite pages and clean.py can tidy them."""
-    pages = None
-    if shutil.which("pdftotext"):
-        r = subprocess.run(["pdftotext", "-layout", "-enc", "UTF-8", str(p), "-"], capture_output=True, text=True, encoding="utf8", errors="replace")
-        if r.returncode == 0 and r.stdout.strip():
-            pages = r.stdout.split("\f")
-            if pages and not pages[-1].strip():
-                pages.pop()
-    if pages is None:
-        try:
-            import pypdf
-            pages = [(pg.extract_text() or "") for pg in pypdf.PdfReader(str(p)).pages]
-        except ImportError:
-            return None
-    return mark_pages(pages)
+    """The PDF's text with each page marked, so search can cite pages and clean.py can tidy them. None without a reader."""
+    got = pdftext.read(p)
+    if got is None:
+        return None
+    pages, unsure = got
+    check = ", ".join(dict.fromkeys(f"{x} on page {n}" for n, x in unsure))
+    if pdftext.blind():
+        return ("*This computer's PDF reader can't tell a raised number from a plain one, so 10^9 may read as 109 here. "
+                "Check numbers against the page.*\n\n" + mark_pages(pages)) if any(t.strip() for t in pages) else ""
+    return (f"*Check against the page, because a raised number here may have lost its place: {check}.*\n\n" if check else "") + mark_pages(pages)
+
+
+def both(p):
+    """(what an older note should say, what an older version made of the file)."""
+    if p.suffix.lower() != ".pdf":
+        return formats.both(p)
+    if pdftext.shutil.which("pdftotext") and not pdftext.gives_places():       # the two readings wouldn't line up
+        raise LookupError(p.name)
+    now, old = pdftext.read(p), pdftext.read(p, raised=False)
+    if now is None or old is None:
+        raise LookupError(p.name)
+    return mark_pages(now[0]), mark_pages(old[0])
 
 
 def mark_pages(pages):
@@ -109,7 +116,7 @@ def queue(added):
 
 REREAD = ROOT / "System" / ".reread.json"
 MADE_FROM = re.compile(r"^\*Converted from `([^`/\\]+)` \(original in Library/([^/\\\n]+)/\)", re.M)
-CAN_RAISE = {ext for ext, how in formats.CONVERT.items() if how not in (formats.text_of, formats.from_table, formats.from_captions)}
+CAN_RAISE = {ext for ext, how in formats.CONVERT.items() if how not in (formats.text_of, formats.from_table, formats.from_captions)} | {".pdf"}
 
 
 def lines_of(text):
@@ -147,14 +154,19 @@ def lost_in(text):
     end = len(mine)
     while end > top and not mine[end - 1]:
         end -= 1
+    whole = [[x.strip() for x in as_now(p).strip().split("\n")] for p in files]
+    if mine[top:end] in whole and not any(old == mine[top:end] != now for now, old in got):      # made by this version, which keeps every raised number
+        return {}, []
     exact = [now for now, old in got if old == mine[top:end]]
     if exact and all(now == exact[0] for now in exact):
         return {top + i: b for i, (a, b) in enumerate(zip(mine[top:end], exact[0])) if a != b}, []
-    return {}, suspects(mine, max(got, key=lambda g: (len(set(mine) & {*g[0], *g[1]}), g[0] != g[1])))
+    near = max(range(len(got)), key=lambda i: (len(set(mine) & {*got[i][0], *got[i][1]}), got[i][0] != got[i][1]))
+    return {}, suspects(mine, got[near], set(whole[near]))
 
 
-def suspects(mine, read):
-    """[(line, what the original has)] for lines of an edited note that may have lost a raised number."""
+def suspects(mine, read, right):
+    """[(line, what the original has)] for lines of an edited note that may have lost a raised number. `right` are the lines
+    as this version reads them, footnotes and diagrams included."""
     def numbers(x):
         return set(re.findall(r"(?<!\d)(?:\d+[-\u2212\u2013]\d+|\d{2,})(?!\d)", x))
 
@@ -170,6 +182,8 @@ def suspects(mine, read):
                 lost.setdefault(x, []).append((set(re.findall(r"[^\W\d_]{2,}", a)), b))
     out = []
     for n, x in enumerate(mine):
+        if x in right and x not in whole:
+            continue
         words = set(re.findall(r"[^\W\d_]{2,}", x))
         # The same line, or one of theirs with that number: not when it also stands in the original as it is, unless the words fit.
         found = whole.get(x) or next((b for d in sorted(numbers(x) & set(lost)) for ws, b in lost[d][:50] if d not in fine or ws & words), None)
@@ -181,8 +195,16 @@ def suspects(mine, read):
 def read_both(p):
     """(what a file says, what an older version made of it)."""
     try:
-        return formats.both(p)
+        return both(p)
     except Exception as e:                               # locked or damaged since
+        raise LookupError(p.name) from e
+
+
+def as_now(p):
+    """What this version makes of a file."""
+    try:
+        return CONVERT[p.suffix.lower()](p) or ""
+    except Exception as e:
         raise LookupError(p.name) from e
 
 
@@ -202,13 +224,13 @@ def look_again(seconds=None, left_too=False):
         path, was = ROOT / rel, kept.get(rel)
         try:
             mark = [path.stat().st_size, path.stat().st_mtime_ns]
-            if was and (was[:2] == mark or was[2] == "leave"):
+            if was and (was[:2] == mark and was[2:] != ["fine", ""] or was[2] == "leave"):     # v0.7.1 wrote "" for a PDF
                 seen[rel] = was
             else:
                 with open(path, encoding="utf8", errors="replace") as f:
                     of = made_from(f.read(20000))
                 if not of or Path(of[0]).suffix.lower() not in CAN_RAISE:
-                    seen[rel] = [*mark, "fine", ""]
+                    seen[rel] = [*mark, "fine", "-"]
                 elif "/".join(of) in refused:
                     seen[rel] = [*mark, "leave", "/".join(of)]
                 elif time.monotonic() < until:

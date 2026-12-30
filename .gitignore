@@ -29,6 +29,7 @@ System/.answers.json
 System/.answer.json
 System/.newer.json*
 System/.reread.json*
+System/.search-index*
 
 # Obsidian's per-device state
 .obsidian/workspace*.json

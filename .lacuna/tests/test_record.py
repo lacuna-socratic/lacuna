@@ -496,7 +496,7 @@ class SafetyTest(RecordCase):
             self.assertTrue(json.loads(p.communicate()[0])["saved"])
         self.assertEqual(self.log().count("- WRONG | hcm-preload"), 8)
         self.assertIn("8 wrong", self.v.read("Dashboard.md"))
-        self.assertEqual([p.name for p in (self.v.dir / "System").iterdir() if p.name.startswith(".")], [])
+        self.assertEqual([p.name for p in (self.v.dir / "System").iterdir() if p.name.startswith(".")], [".search-index"])     # nothing half-written is left
 
     @unittest.skipIf(os.name == "nt", "file size limits are for Mac and Linux")
     def test_a_full_disk_says_not_saved_and_changes_nothing(self):
@@ -660,6 +660,184 @@ class SafetyTest(RecordCase):
         r = subprocess.run([sys.executable, "System/record.py"], cwd=self.v.dir, env=env, capture_output=True,
                            input=json.dumps(dict(subject="im", topic="hcm-preload", result="WRONG", answer="≤ 心"), ensure_ascii=False).encode("utf8"))
         self.assertIn("Said: ≤ 心", self.log())
+
+
+class StrayQuoteTest(RecordCase):
+    """A quote mark typed by hand in misses.csv used to hide every row after it, with no warning."""
+    HEAD = "id,date,subject,source,q,system,concept,picked_to_answer,rule,error,error_by,weight\r\n"
+
+    def ledger(self, *third):
+        """Five rows; `third` replaces the picked and rule fields of row 2."""
+        rows = [f'm{n},2026-12-0{n},im,Form 1,{n},cardio,topic-{n},a → b,rule {n},knowledge,student,1.0\r\n' for n in range(1, 6)]
+        rows[1] = rows[1].replace("a → b,rule 2", third[0])
+        (self.v.dir / "System/misses.csv").write_bytes((self.HEAD + "".join(rows)).encode("utf8"))
+
+    def check(self):
+        out = self.v.run("lacuna.py").stdout
+        return out, [self.status(f"topic-{n}") for n in range(1, 6)]
+
+    def test_the_rows_after_it_still_count(self):
+        for swap in ('"a → b,rule 2', 'a → b,"rule 2', '"a, or b","rule 2', '"'):
+            self.ledger(swap)
+            out, got = self.check()
+            self.assertIn("misses.csv line 3", out, swap)
+            for n in (1, 3, 4, 5):
+                self.assertEqual(got[n - 1], ("Open", 0, 1), swap)
+            if swap != '"':
+                self.assertEqual(got[1], ("Open", 0, 1), swap)
+
+    def test_in_the_last_row_too(self):
+        self.ledger("a → b,rule 2")
+        p = self.v.dir / "System/misses.csv"
+        p.write_bytes(p.read_bytes().replace(b"rule 5", b'"rule 5'))
+        out, got = self.check()
+        self.assertIn("misses.csv line 6", out)
+        self.assertEqual(got[4], ("Open", 0, 1))
+        r = self.save(dict(action="exam", subject="im", exam="Form 9", date=TODAY, timed=True, looked_up=False, score=70,
+                           misses=[dict(q=1, topic="new-one", **NEW)]))
+        self.assertTrue(r["saved"], r)
+        self.assertEqual(self.status("new-one"), ("Open", 0, 1))
+
+    def test_a_cell_with_lines_in_it_is_fine(self):
+        self.ledger('"first\nsecond, ""quoted""",rule 2')
+        out, got = self.check()
+        self.assertNotIn("misses.csv line", out)
+        self.assertEqual(got, [("Open", 0, 1)] * 5)
+
+    def test_a_big_file_with_a_stray_quote(self):
+        """Python stops at a cell over 128 KB, and a stray quote turns the rest of the file into one."""
+        self.ledger('"a → b,rule 2')
+        p = self.v.dir / "System/misses.csv"
+        extra = "".join(f"x{n},2026-12-01,im,Form 2,{n},cardio,topic-1,a → b,{'long rule ' * 8},knowledge,student,1.0\r\n" for n in range(1500))
+        p.write_bytes(p.read_bytes() + extra.encode("utf8"))
+        out, got = self.check()
+        self.assertIn("misses.csv line 3", out)
+        self.assertNotIn("can't be read", out)
+        self.assertEqual((got[1], got[4]), (("Open", 0, 1), ("Open", 0, 1)))
+
+    def test_swallowed_rows_with_the_last_cell_missing(self):
+        rows = ['m1,2026-12-01,im,Form 1,1,cardio,topic-1,a → b,rule 1,knowledge,student,"1.0', "m2,2026-12-02,im,Form 1,2,cardio,topic-2,a → b,rule 2,knowledge,student",
+                'm3,2026-12-03,im,Form 1,3,cardio,topic-3,a → b,rule 3,knowledge,student"', "m4,2026-12-04,im,Form 1,4,cardio,topic-4,a → b,rule 4,knowledge,student,1.0"]
+        (self.v.dir / "System/misses.csv").write_bytes((self.HEAD + "\r\n".join(rows) + "\r\n").encode("utf8"))
+        self.assertIn("misses.csv line 2", self.check()[0])
+
+    def test_a_line_in_a_cell_that_starts_with_a_date(self):
+        self.ledger('"picked\n2026-01-01, then b",rule 2')
+        out, got = self.check()
+        self.assertNotIn("misses.csv line", out)
+        self.assertEqual(got, [("Open", 0, 1)] * 5)
+
+    def test_an_exam_that_cannot_be_read_back_is_not_saved(self):
+        before = (self.v.dir / "System/misses.csv").read_bytes()
+        out = subprocess.run([sys.executable, "-c", (
+            "import sys, json; sys.path.insert(0, 'System'); import record\n"
+            "real = record.append\n"
+            "record.append = lambda path, text, head='': real(path, text.replace('new-one', 'gone-one').replace('form-9', 'x') if path.name == 'misses.csv' else text, head)\n"
+            "print(json.dumps(record.save(json.loads(sys.stdin.read()))))")], cwd=self.v.dir, env=dict(os.environ, LACUNA_TODAY=TODAY), text=True, encoding="utf8", capture_output=True,
+            input=json.dumps(dict(action="exam", subject="im", exam="Form 9", date=TODAY, timed=True, looked_up=False, score=70, misses=[dict(q=1, topic="new-one", **NEW)])))
+        got = json.loads(out.stdout)
+        self.assertFalse(got["saved"], got)
+        self.assertEqual((self.v.dir / "System/misses.csv").read_bytes(), before)
+        self.assertNotIn("Form 9", self.v.read("System/exams.csv"))
+
+
+class SmallLimitsTest(RecordCase):
+    def add(self, *rows):
+        with open(self.v.dir / "System/misses.csv", "a", encoding="utf8", newline="") as f:
+            f.write("".join(r + "\r\n" for r in rows))
+
+    def test_capitals_in_a_topic_code(self):
+        self.add("x1,2026-12-01,im,Form 1,1,cardio,SIADH,a → b,rule,knowledge,student,1", "x2,2026-12-02,im,Form 1,2,cardio,siadh,a → b,rule,knowledge,student,1",
+                 "x3,2026-12-02,im,Form 1,3,cardio,C,a → b,rule,knowledge,student,1", "x4,2026-12-02,im,Form 1,4,cardio,C#,a → b,rule,knowledge,student,1")
+        before = (self.v.dir / "System/misses.csv").read_bytes()
+        self.v.run("lacuna.py")
+        self.assertEqual(self.status("siadh"), ("Open", 0, 2))
+        self.assertIsNone(self.status("SIADH"))
+        self.assertEqual((self.status("c"), self.status("c#")), (("Open", 0, 1), ("Open", 0, 1)))
+        self.assertTrue(self.answer("siadh", "CORRECT", **DONE)["saved"])
+        self.assertEqual(self.status("siadh"), ("Retesting", 1, 2))
+        self.assertEqual((self.v.dir / "System/misses.csv").read_bytes(), before)
+
+    def test_a_weight_with_a_comma(self):
+        self.add('w1,2026-06-01,im,Form 1,1,cardio,weighed,a → b,rule,knowledge,student,"1,5"', "w2,2026-06-01,im,Form 1,2,cardio,heavy,a → b,rule,knowledge,student,lots",
+                 "w3,2026-06-01,im,Form 1,3,cardio,endless,a → b,rule,knowledge,student,nan")
+        out = self.v.run("lacuna.py").stdout
+        self.assertNotIn("w1", out)
+        self.assertIn("w2 has the weight 'lots'", out)
+        self.assertIn("w3 has the weight 'nan'", out)
+        got = json.loads(subprocess.run([sys.executable, "-c", "import sys, json; sys.path.insert(0, 'System'); import lacuna\n"
+              "print(json.dumps({r['id']: [str(r['d']), r['w']] for r in lacuna.read(lacuna.load_cfg()).misses}))"], cwd=self.v.dir, capture_output=True, text=True).stdout)
+        self.assertEqual([got[k] for k in ("w1", "w2", "w3")], [["2026-06-01", 1.5], ["2026-06-01", 1.0], ["2026-06-01", 1.0]])
+
+    def test_a_typed_note_on_a_topic_never_missed_is_kept(self):
+        self.answer("fresh-one", "CORRECT", system="cardio", rule="A rule", **DONE)
+        r = self.v.run("log.py", "im", "HINT | fresh-one | needed the ECG | unsure")
+        self.assertIn("SAVED", r.stdout)
+        self.assertIn("needed the ECG", self.log())
+        self.assertEqual(self.status("fresh-one")[0], "Open")
+
+    def test_two_long_questions_that_start_alike(self):
+        same = "A long stem " * 40
+        one = self.answer("siadh-workup", "WRONG", **dict(DONE, question=same + "first step?"))
+        two = self.answer("siadh-workup", "WRONG", **dict(DONE, question=same + "next test?"))
+        again = self.answer("siadh-workup", "WRONG", **dict(DONE, question=same + "next test?"))
+        self.assertTrue(one["saved"] and two["saved"])
+        self.assertNotIn("already", two)
+        self.assertTrue(again.get("already"))
+
+    def test_a_follow_up_on_an_unknown_topic_says_so(self):
+        r = self.answer("siadh-workpu", "CORRECT", follow_up=True, **DONE)
+        self.assertTrue(r["saved"])
+        self.assertIn("isn't a topic yet", r["check"])
+        self.assertNotIn("check", self.answer("siadh-workup", "CORRECT", follow_up=True, **DONE))
+
+    def test_right_so_far_is_newest_first(self):
+        for day, code, times in (("2026-12-01", "aaa", 3), ("2026-12-11", "bbb", 1)):
+            for n in range(times):
+                self.answer(code, "CORRECT", today=f"2026-12-{int(day[-2:]) + n:02}", system="cardio", rule="A rule", **dict(DONE, question=f"q{n}"))
+        page = self.v.read("Dashboard.md")
+        self.assertLess(page.index("BBB"), page.index("AAA"))
+
+    def test_scores_without_a_kind_and_odd_question_numbers(self):
+        (self.v.dir / "System/exams.csv").write_text("date,subject,exam,score\n2026-12-01,im,Form 1,70\n", encoding="utf8")
+        self.add("s1,2026-12-01,im,Form 1,4²,cardio,odd-number,a → b,rule,knowledge,student,1")
+        r = self.v.run("lacuna.py")
+        self.assertEqual(r.stderr, "")
+        self.assertIn("exams.csv has lost the column(s) kind, conditions", r.stdout)
+        self.assertIn("Form 1", self.v.read("Dashboard.md"))
+        self.assertEqual(self.status("odd-number"), ("Open", 0, 1))
+
+
+class OtherNamesTest(RecordCase):
+    def new(self, code, **more):
+        return self.answer(code, "WRONG", **{**DONE, **NEW, "question": code, **more})
+
+    def test_other_names_find_a_renamed_topic(self):
+        self.new("aortic-stenosis-severity", rule="Crescendo murmur with syncope: refer for valve replacement")
+        got = self.new("tight-outflow-fainting", rule="Slow-rising carotids, collapse climbing stairs: TAVR", also_called=["aortic stenosis", "AS"])
+        self.assertEqual(got["same_or_different"]["closest"][0]["topic"], "aortic-stenosis-severity")
+        self.assertIn("- ALSO | tight-outflow-fainting | aortic stenosis, AS", self.v.read("Sessions/_topics.md"))
+
+    def test_the_names_are_kept_for_the_next_topic(self):
+        self.new("tight-outflow-fainting", rule="Slow-rising carotids, collapse climbing stairs: TAVR", also_called="aortic stenosis, AS")
+        got = self.new("aortic-stenosis-severity", rule="Crescendo murmur with syncope: refer for valve replacement")
+        self.assertEqual(got["same_or_different"]["closest"][0]["topic"], "tight-outflow-fainting")
+        self.assertNotIn("AS", got["same_or_different"]["closest"][0]["tests"])      # shown as what it tests, not a pile of names
+
+    def test_names_can_come_later_and_are_asked_for_once(self):
+        got = self.new("tight-outflow-fainting")
+        self.assertIn("also_called", got["missing"])
+        self.answer("tight-outflow-fainting", "CORRECT", also_called=["aortic stenosis", "aortic | stenosis", "", 7], **DONE)
+        self.assertIn("- ALSO | tight-outflow-fainting | aortic stenosis, aortic / stenosis, 7", self.v.read("Sessions/_topics.md"))
+        got = self.answer("tight-outflow-fainting", "CORRECT", today="2026-12-15", **DONE)
+        self.assertNotIn("also_called", got.get("missing", []))
+
+    def test_an_exam_miss_can_have_them(self):
+        self.new("tight-outflow-fainting", also_called=["aortic stenosis"])
+        entry = dict(EXAM, misses=[dict(EXAM["misses"][0], topic="aortic-valve-narrow", also_called=["aortic stenosis"])], right=[])
+        got = self.save(entry)
+        self.assertTrue(got["saved"], got)
+        self.assertEqual(got["same_or_different"][0]["closest"][0]["topic"], "tight-outflow-fainting")
 
 
 class OlderVersionTest(RecordCase):

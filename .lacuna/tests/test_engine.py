@@ -560,6 +560,16 @@ class LogTest(unittest.TestCase):
         finally:
             v.close()
 
+    def test_another_tools_generated_dashboard_is_kept(self):
+        v = Vault()
+        try:
+            (v.dir / "Dashboard.md").write_text("# My Vault\n\n*Updated Mon Dec 1, 2026. This page rebuilds itself; don't edit it.*\n\nmine\n", encoding="utf8")
+            self.assertIn("NOTE", v.run("lacuna.py", "setup", "--defaults").stdout)
+            self.assertIn("mine", v.read("Dashboard (your note).md"))
+            self.assertNotIn("NOTE", v.run("lacuna.py").stdout)
+        finally:
+            v.close()
+
     def test_a_subject_no_file_can_be_named(self):
         for subject, name in (("OB/GYN", "OB-GYN"), ("a\\b: c?", "a-b- c"), ("../../out", "out"), ("Peds\nweek 1", "Peds week 1")):
             r = self.v.run("log.py", subject, "CORRECT | hcm-preload | cold")

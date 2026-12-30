@@ -185,6 +185,94 @@ class FormatsTest(FileCase):
         self.assertEqual([organize.same_subject(x, subs) for x in ("C", "c", "C#", "OB/GYN", "C- (2)")], ["C", "C", "C- (2)", "OB-GYN", "C- (2)"])
 
 
+class LeftOutTest(FileCase):
+    """Text that used to be left out of a note without a word."""
+    D = 'xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"'
+
+    def deck(self, **more):
+        return self.zipped("a.pptx", **{
+            "ppt/presentation.xml": f'<p:presentation {A}><p:sldIdLst><p:sldId id="8" r:id="a"/></p:sldIdLst></p:presentation>',
+            "ppt/_rels/presentation.xml.rels": rels(a=("slide", "slides/slide1.xml")), **more})
+
+    def test_powerpoint_diagram(self):
+        point = "<dgm:pt modelId='{}' type='{}'><dgm:t><a:p><a:r><a:t>{}</a:t></a:r></a:p></dgm:t></dgm:pt>"
+        frame = '<p:graphicFrame><a:graphic><a:graphicData><dgm:relIds r:dm="d" r:lo="l"/></a:graphicData></a:graphic></p:graphicFrame>'
+        path = self.deck(**{
+            "ppt/slides/slide1.xml": f"<p:sld {A} {self.D}>{shape('title', (0, 'Low sodium'))}{frame}</p:sld>",
+            "ppt/slides/_rels/slide1.xml.rels": rels(d=("diagramData", "../diagrams/data1.xml")),
+            "ppt/diagrams/data1.xml": f"<dgm:dataModel {A} {self.D}><dgm:ptLst>" + point.format(1, "node", "Check osmolality") + point.format(2, "pres", "") + point.format(3, "node", "Then volume") + "</dgm:ptLst></dgm:dataModel>"})
+        self.assertEqual(formats.from_pptx(path), "## Slide 1: Low sodium\n\n- Check osmolality\n- Then volume")
+
+    def test_a_damaged_diagram_does_not_stop_the_deck(self):
+        point = "<dgm:pt modelId='{0}'><dgm:t><a:p><a:r><a:t>n{0}</a:t></a:r></a:p></dgm:t></dgm:pt>"
+        frame = '<p:graphicFrame><a:graphic><a:graphicData><dgm:relIds r:dm="d"/></a:graphicData></a:graphic></p:graphicFrame>'
+
+        def read(data):
+            return formats.from_pptx(self.deck(**{"ppt/slides/slide1.xml": f"<p:sld {A} {self.D}>{shape('title', (0, 'Low sodium'))}{frame}</p:sld>",
+                                                  "ppt/slides/_rels/slide1.xml.rels": rels(d=("diagramData", "../diagrams/data1.xml")), "ppt/diagrams/data1.xml": data}))
+
+        def model(points, order):
+            return (f"<dgm:dataModel {A} {self.D}><dgm:ptLst>" + "".join(map(point.format, range(points))) + "</dgm:ptLst><dgm:cxnLst>"
+                    + "".join(f"<dgm:cxn srcId='{n}' destId='{n + 1}' srcOrd='{order}'/>" for n in range(points - 1)) + "</dgm:cxnLst></dgm:dataModel>")
+        self.assertEqual(read("<dgm:dataModel"), "*Left out, look at the original: a diagram on slide 1.*\n\n## Slide 1: Low sodium")
+        self.assertIn("- n0\n  - n1", read(model(2, "x")))
+        self.assertIn("- n1499", read(model(1500, 0)))
+
+    def test_text_nested_without_end_in_a_slide(self):
+        deep = "<a:x>" * 3000 + "<a:r><a:t>deep words</a:t></a:r>" + "</a:x>" * 3000
+        slide = f"<p:sld {A}><p:sp><p:txBody><a:p>{deep}</a:p></p:txBody></p:sp></p:sld>"
+        self.assertIn("deep words", formats.from_pptx(self.deck(**{"ppt/slides/slide1.xml": slide})))
+
+    def test_damaged_files_are_quick(self):
+        start = time.monotonic()
+        formats.from_html_text("x <" + "a" * 40000 + " y")
+        formats.from_html_text('<p a="' * 20000)
+        formats.from_html_text('<p a="b" ' * 20000)
+        formats.from_html_text("<p " + 'a="b" ' * 5000)
+        n = 20000
+        for doc, notes in (("<w:rPr>" * n, ""), ("<w:footnoteReference " * n, ""), ("x", '<w:footnote w:id="1">' * n)):
+            formats.from_docx(self.zipped("a.docx", **{"word/document.xml": f"<w:document>{doc}</w:document>", "word/footnotes.xml": notes}))
+        self.assertLess(time.monotonic() - start, 3)
+
+    def test_powerpoint_chart_is_named(self):
+        frame = '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="1" name="Chart 1" descr="Sodium by day"/></p:nvGraphicFramePr><a:graphic><a:graphicData><c:chart xmlns:c="c" r:id="x"/></a:graphicData></a:graphic></p:graphicFrame>'
+        self.assertEqual(formats.from_pptx(self.deck(**{"ppt/slides/slide1.xml": f"<p:sld {A}>{frame}</p:sld>"})),
+                         "*Left out, look at the original: a chart on slide 1.*\n\n## Slide 1\n\n*Chart: Sodium by day*")
+
+    def test_word_footnotes(self):
+        def note(n, text, kind=""):
+            return f"<w:footnote {kind} w:id='{n}'><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>{text}</w:t></w:r></w:p></w:footnote>"
+        ref = "<w:r><w:rPr><w:vertAlign w:val='superscript'/></w:rPr><w:footnoteReference w:id='{}'/></w:r>"
+        end = "<w:r><w:endnoteReference w:id='1'/></w:r>"
+        path = self.zipped("a.docx", **{
+            "word/document.xml": f"<w:document><w:body><w:p><w:r><w:t>Correct slowly</w:t></w:r>{ref.format(7)}<w:r><w:t>. Give salt</w:t></w:r>{ref.format(2)}{end}</w:p></w:body></w:document>",
+            "word/footnotes.xml": "<w:footnotes>" + note(0, "line", "w:type='separator'") + note(2, "3% only") + note(7, "8 mmol/L a day &amp; no more") + "</w:footnotes>",
+            "word/endnotes.xml": "<w:endnotes>" + note(1, "See chapter 4").replace("footnote", "endnote") + "</w:endnotes>"})
+        self.assertEqual(formats.from_docx(path).strip(), "Correct slowly [1]. Give salt [2] [end 1]\n\nFootnote 1: 8 mmol/L a day & no more\nFootnote 2: 3% only\nEndnote 1: See chapter 4")
+
+    def test_opendocument_footnotes(self):
+        path = self.zipped("n.odt", **{"content.xml": '<d xmlns:t="t"><t:p>Correct slowly<t:note><t:note-citation>1</t:note-citation><t:note-body><t:p>8 a day</t:p></t:note-body></t:note>.</t:p></d>'})
+        self.assertEqual(formats.from_odt(path), "Correct slowly [1].\n\nFootnote 1: 8 a day")
+
+    def test_less_than_in_a_web_page(self):
+        for page, want in (("<p>Na <120 mEq then >5</p>", "Na <120 mEq then >5"), ("<p>K <3 or > 6</p>", "K <3 or > 6"), ("<p>if x<y and <b>z</b></p>", "if x<y and z"),
+                           ("<p>a<my-tag>b</my-tag> c<o:p></o:p></p>", "ab c"), ("<p>pH < 7.1 and HCO3 <10</p>", "pH < 7.1 and HCO3 <10"),
+                           ("<p title='a > b'>text</p><img alt='x>y' src=1>", "text"),
+                           ('<p title="K <3.5 mEq/L">text</p><img alt="Na <120 & <b>K</b>" src=1> end', "text\n end"), ("<abbr title = 'a<b>c'>x</abbr>", "x"),
+                           ('<p>HR <age = "<120 bpm" and RR >20 end</p>', 'HR <age = "<120 bpm" and RR >20 end'),
+                           ('<p>say "Na <120" and K <3 or "x"</p>', 'say "Na <120" and K <3 or "x"')):
+            self.assertEqual(formats.from_html_text(page), want, page)
+
+    def test_fractions(self):
+        frac = "<m:f><m:fPr/><m:num><m:r><m:t>{}</m:t></m:r></m:num><m:den><m:r><m:t>{}</m:t></m:r></m:den></m:f>"
+        doc = "<w:document><w:p><m:oMath><m:r><m:t>x=</m:t></m:r>" + frac.format("Na+K", "2") + "</m:oMath></w:p></w:document>"
+        self.assertEqual(formats.from_docx(self.zipped("a.docx", **{"word/document.xml": doc})).strip(), "x=(Na+K)/(2)")
+        M = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
+        slide = f"<p:sld {A} {M}><p:sp><p:txBody><a:p><m:oMath>{frac.format('a', 'b')}</m:oMath></a:p></p:txBody></p:sp></p:sld>"
+        self.assertEqual(formats.from_pptx(self.deck(**{"ppt/slides/slide1.xml": slide})), "## Slide 1\n\n- (a)/(b)")
+        self.assertEqual(formats.from_html_text("<math><mi>x</mi><mo>=</mo><mfrac><mrow><mi>a</mi><mo>+</mo><mi>c</mi></mrow><mfrac><mn>1</mn><mn>2</mn></mfrac></mfrac></math>"), "x=(a+c)/((1)/(2))")
+
+
 W = "<w:r><w:t>{}</w:t></w:r>"
 WUP = '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>{}</w:t></w:r>'
 WLOW = '<w:r><w:rPr><w:vertAlign w:val="subscript"/></w:rPr><w:t>{}</w:t></w:r>'
@@ -356,6 +444,22 @@ class RereadTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"# {name}\n\n*Converted from `{name}.html` (original in Library/{sub}/). Pictures and layout don't carry over.*\n\n{text}\n", encoding="utf8")
         return path
+
+    def test_a_note_this_version_made_is_never_named(self):
+        """An older version left footnotes out, so a 109 in one looked like a 10^9 that had lost its raised part."""
+        run = "<w:r><w:t>{}</w:t></w:r>"
+        up = '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>9</w:t></w:r>'
+        doc = f"<w:document><w:body><w:p>{run.format('Platelets are 10')}{up}{run.format('/L in health')}<w:r><w:footnoteReference w:id='1'/></w:r></w:p></w:body></w:document>"
+        note = f"<w:footnotes><w:footnote w:id='1'><w:p>{run.format('Platelets fell with heart rate 109 in health')}</w:p></w:footnote></w:footnotes>"
+        with zipfile.ZipFile(self.v.dir / "Inbox/Cardiovascular new.docx", "w") as z:
+            z.writestr("word/document.xml", doc)
+            z.writestr("word/footnotes.xml", note)
+        self.assertIn("Added", self.v.run("ingest.py").stdout)
+        path = self.v.dir / "Sources/Cardiovascular/Cardiovascular new.md"
+        self.assertIn("heart rate 109", path.read_text(encoding="utf8"))
+        self.assertNotIn("Cardiovascular new.md", self.v.run("lacuna.py").stdout)
+        path.write_text(path.read_text(encoding="utf8") + "\nmy own line\n", encoding="utf8")
+        self.assertIn("No note has a line", self.v.run("ingest.py", "reread").stdout)
 
     PAGE = "<p>Normal 109 mg</p><p>Platelets 10<sup>9</sup>/L</p><p>Last</p>"
 

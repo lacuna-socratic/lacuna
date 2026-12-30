@@ -295,6 +295,19 @@ class Moves(LawVault):
         self.assertIn("Everything is filed", self.organize().stdout)
 
     @unittest.skipIf(os.name == "nt", "symlinks need rights on Windows")
+    def test_the_students_own_folders_count_as_filed(self):
+        base = self.v.dir / "Sources"
+        for n in range(12):
+            for rel in (f"Torts/My summaries/deep/s{n}.md", f"Contracts/loose{n}.md", f"General/x/g{n}.md"):
+                (base / rel).parent.mkdir(parents=True, exist_ok=True)
+                (base / rel).write_text(f"# note {rel}\n\ntext {rel}\n", encoding="utf8")
+        out = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, 'System'); import organize; print('\\n'.join(organize.unfiled_notes()))"],
+                             cwd=self.v.dir, capture_output=True, text=True).stdout.splitlines()
+        self.assertEqual(sorted({x.split("/")[1] for x in out}), ["Contracts", "General"])
+        self.assertEqual(len(out), 24)
+        self.v.run("lacuna.py")
+        self.assertIn("**My summaries:**", self.v.read("Weak Spots/Torts misses.md"))
+
     def test_links_out_of_the_vault_are_not_followed(self):
         outside = Vault()
         self.addCleanup(outside.close)
