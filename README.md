@@ -6,7 +6,7 @@ Lacuna is a free, open-source study system that pairs LLM-driven Socratic tutori
 
 It comes ready for Step 2 CK, COMLEX Level 2-CE and the clerkship shelves, and setup adapts it to any other exam or subject.
 
-![Lacuna's tutor asks about potassium in DKA, corrects a wrong answer from the student's notes, saves the miss, says when a topic isn't in the notes, and updates the Dashboard](https://raw.githubusercontent.com/lacuna-socratic/lacuna-site/claude/project-thread-72rjaj/public/demo.gif)
+![Lacuna's tutor asks about potassium in DKA, corrects a wrong answer from the student's notes, saves the miss, says when a topic isn't in the notes, and updates the Dashboard](https://lacunamethod.net/demo.gif)
 
 *A demo with made-up notes.*
 
