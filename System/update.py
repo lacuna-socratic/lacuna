@@ -50,7 +50,7 @@ STUDENT_FOLDERS = ("Sources/", "Inbox/", "Sessions/", "Weak Spots/", "Archive/",
 STUDENT_FILES = {"System/config.json", "System/synonyms.txt", "System/misses.csv", "System/exams.csv", "System/brief.md",
                  "System/tidy-report.md", "System/review-queue.md", "System/tidy-keep.txt", "System/.answers.json",
                  "System/organize-log.csv", "System/organize-plan.csv", "System/.search-index", "System/.answer.json", "System/.newer.json",
-                 "System/.reread.json"}
+                 "System/.reread.json", "System/.settled.json"}
 # Shipped as a starting point for the student to change: kept as they are once changed.
 YOURS_TO_EDIT = {"Tutor/Rules.md", "Tutor/Plan.md", "Tutor/Playbook.md", "Tutor/Coach Log.md",
                  ".obsidian/app.json", ".obsidian/appearance.json", ".obsidian/graph.json", ".claude/settings.json"}

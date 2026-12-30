@@ -24,7 +24,7 @@ Text is all it needs, so quotes and symbols in an answer are safe. Leave out wha
   fix      {"topic": code, "result": the right grade}, plus "id" for an older answer. "result": "VOID" takes an answer back.
            The first line stays in the log; the correction is added under it.
   exam     a practice exam, quiz or real score: subject, exam, date, kind (form, quiz or real), score, timed, looked_up, conditions,
-           habit, misses [{q, system, topic, picked, rule, reason, reason_by, also_called}], right [codes]. All of it is saved, or none.
+           habit, file (the one in Inbox or Sources they came from, once everything in it is saved), misses [{q, system, topic, picked, rule, reason, reason_by, also_called}], right [codes]. All of it is saved, or none.
   habit    {"text": "the one habit to change next time"}
 
 Any other program can call save() with the same entries and gets the same answers back, so every AI follows the same rules.
@@ -617,7 +617,7 @@ def exam(cfg, R, a):
                 raise ValueError
         except ValueError:
             problems.append(f"score '{score}' must be a plain number. 18 of 25 is 72")
-    known = "action subject exam source date kind score timed looked_up conditions habit misses right"
+    known = "action subject exam source date kind score timed looked_up conditions habit misses right file"
     problems += [f"unknown field '{k}' (use {', '.join(known.split())})" for k in unknown(a, known)]
     misses = [dict({k: v for k, v in m.items() if k != "picked_to_answer"}, picked=m.get("picked") or m.get("picked_to_answer")) for m in misses]
     known = "q system topic picked rule reason reason_by also_called"
@@ -748,6 +748,14 @@ def exam(cfg, R, a):
         out["same_or_different"] = asks
     if notes:
         out["note"] = "; ".join(notes)
+    if a.get("file"):
+        import ingest
+        try:
+            wrong = ingest.settle(a["file"])
+        except (OSError, ValueError) as e:               # the exam is saved: never report it as lost over this
+            wrong = f"couldn't update the queue ({e.__class__.__name__})"
+        if wrong:
+            out["check"] = f"The exam is saved. But its file may be asked about again: {wrong}"
     return out
 
 

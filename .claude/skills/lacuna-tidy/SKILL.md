@@ -5,7 +5,7 @@ description: "Settle a Lacuna vault's housekeeping list (System/tidy-report.md):
 
 # Tidy
 
-Run `python3 System/tidy.py check`, then settle each item. Don't read whole notes: compare with the script below. Move with `git mv` if the vault uses git, otherwise a plain move, so it can be undone. **Never delete or edit a note.**
+Run `python3 System/tidy.py check`, then settle each item. Don't read whole notes: compare with the script below. Move with `git mv` if the vault uses git, otherwise a plain move, so it can be undone. If `System/review-queue.md` lists a note you move or rename, change its path there too. **Never delete or edit a note.**
 
 ## Exact copies
 Keep the one that's filed best (in its subject's folder, with the plainer name). Move the others to `Archive/`, making the folder if needed.

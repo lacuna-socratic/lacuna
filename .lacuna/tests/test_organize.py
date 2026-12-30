@@ -170,6 +170,36 @@ class Inbox(LawVault):
         self.assertTrue((self.v.dir / "Inbox/Contracts outline.md").exists())
         self.assertNotIn("Sources/", self.v.read("System/review-queue.md"))
 
+    def asked(self):
+        return [x.split("logged yet: ")[1].split(" (say")[0] for x in self.v.read("Dashboard.md").splitlines() if "not logged yet" in x]
+
+    def test_the_tutor_clears_notes_with_no_results(self):
+        self.put("Inbox/Contracts outline.md")
+        self.put("Inbox/torts practice exam 2.txt", "Question 1\n")
+        out = self.v.run("ingest.py").stdout
+        self.assertIn("NO RESULTS IN IT?", out)
+        self.assertIn("ingest.py plain", out)
+        self.v.run("lacuna.py")
+        self.assertEqual(len(self.asked()), 2)           # nothing is hidden on a guess: the tutor looks first
+        r = self.v.run("ingest.py", "plain", "Sources/Contracts/Contracts outline.md")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(self.asked(), ["Sources/Torts/torts practice exam 2.md"])       # and the Dashboard is up to date
+        self.assertTrue((self.v.dir / "Sources/Contracts/Contracts outline.md").exists())
+
+    def test_filing_asks_the_tutor_too(self):
+        self.put("Inbox/notes (3).md")
+        self.organize("set", "Inbox/notes (3).md", "Torts")
+        self.assertIn("ingest.py plain", self.organize("apply", "--yes").stdout)
+
+    def test_a_slip_in_a_name_clears_the_others(self):
+        self.put("Inbox/Contracts outline.md")
+        self.put("Inbox/Torts outline.md", "# Battery\n")
+        self.v.run("ingest.py")
+        r = self.v.run("ingest.py", "plain", "Sources/Contracts/Contract outline.md", "Sources/Torts/Torts outline.md")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("PROBLEM: Sources/Contracts/Contract outline.md", r.stdout)
+        self.assertEqual(self.asked(), ["Sources/Contracts/Contracts outline.md"])
+
     def test_look_set_apply(self):
         self.put("Inbox/Lecture 4.txt", "Consideration is a bargained-for exchange.\n")
         self.put("Inbox/deep/folder/notes.md", "# Battery\n")
