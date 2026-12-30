@@ -2,7 +2,7 @@
 
 **Lacuna finds the gaps in what you know, and closes them.**
 
-Lacuna is a free, open-source study system that pairs LLM-driven Socratic tutoring, grounded in the student's own notes, with a local engine that tracks every miss and schedules spaced retests until it's mastered.
+Lacuna is a free, open-source study system that pairs LLM-driven Socratic tutoring, grounded in the student's own notes, with a local engine that tracks every miss and schedules spaced retests until it's mastered. It also builds a prerequisite ontology from those misses to find the one concept behind several of them.
 
 It comes ready for Step 2 CK, COMLEX Level 2-CE and the clerkship shelves, and setup adapts it to any other exam or subject.
 
@@ -69,7 +69,8 @@ More help: [step-by-step guide](https://lacunamethod.net/install) · [ChatGPT an
 - **Teaches from your notes first.** It cites the file and line. When your notes don't cover something, it tells you, then teaches it from general knowledge, marked as such.
 - **Records why you missed it.** You didn't know it, misread it, picked the wrong next step, missed a cutoff, or switched after asking an AI.
 - **Picks what's next.** Your Dashboard puts your biggest gaps first, weighted by how much of the exam each system covers.
-- **Retests you cold.** A topic counts as fixed only after two cold right answers on different days, then a right answer on a later practice exam.
+- **Missing Link: find the one concept behind several of your misses.** When several misses rest on one basic, Lacuna checks that basic and draws a path: the basic, the topics that rest on it, and what to do next.
+- **Retests you cold.** A topic counts as fixed only after two cold right answers on different days, then a right answer on a later practice exam. Fixed topics still come back for a check.
 - **Doesn't count guesses.** Topics you were sure about and got wrong get their own list, and so do systems you haven't been tested on.
 
 Everything stays in one folder of plain files on your computer. You can read them in [Obsidian](https://obsidian.md), which is free.
