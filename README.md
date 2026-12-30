@@ -50,7 +50,7 @@ Got it wrong? Lacuna would save the miss with the reason, then ask you again, co
 
 You need a computer, Claude's desktop app and a paid Claude plan. It takes about ten minutes, with no terminal.
 
-1. **Add Lacuna to Claude.** Open **Customize → Plugins → Add → Add marketplace**, paste `lacuna-socratic/lacuna`, then press **Install** on Lacuna.
+1. **Add Lacuna to Claude.** Open **Customize → Plugins → Add → Add marketplace**, paste `https://github.com/lacuna-socratic/lacuna`, then press **Install** on Lacuna.
 2. **Open a new folder.** Make one in Documents, then open it in Claude's **Code** tab.
 3. **Say "set up Lacuna here".** Claude asks about your exam and does the rest with you.
 
